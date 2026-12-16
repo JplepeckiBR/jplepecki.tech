@@ -1,0 +1,17 @@
+{
+  "name": "jplepecki-tools",
+  "version": "1.0.0",
+  "description": "Private tools for jplepecki.tech (Cloudflare Pages + Functions)",
+  "scripts": {
+    "dev": "wrangler pages dev public",
+    "db:local": "wrangler d1 migrations apply jp-tools --local",
+    "db:remote": "wrangler d1 migrations apply jp-tools --remote",
+    "deploy": "wrangler pages deploy public --project-name jp-tools --branch main"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "qrcode-generator": "^2.0.4",
+    "wrangler": "^4.174.0"
+  },
+  "private": true
+}

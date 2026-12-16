@@ -1,0 +1,129 @@
+/* Her page: envelopes on the green cutting mat. */
+body {
+  background-color: var(--mat);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.3) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.11) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  background-position: -1px -1px;
+  color: var(--text);
+}
+/* Rotated cards poke a few px past the edge; never let that become sideways scroll. */
+html, body { overflow-x: clip; }
+
+.desk {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) 18px max(56px, env(safe-area-inset-bottom));
+}
+
+.loading { text-align: center; color: var(--text); opacity: 0.8; font-size: 13px; margin: 48px 0; }
+
+/* ---- intro note ---------------------------------------------------------- */
+.note {
+  position: relative;
+  background: var(--paper-bright) url('/paper-grain.svg');
+  color: var(--text-on-paper);
+  padding: 26px 22px 20px;
+  box-shadow: var(--shadow-object);
+  transform: rotate(-1deg);
+  margin: 10px 4px 34px;
+}
+.note h1 { font-weight: 600; font-size: 26px; line-height: 1.2; margin: 0 0 8px; }
+.note p { margin: 0; font-size: 17px; line-height: 1.6; white-space: pre-line; }
+.tape {
+  position: absolute; top: -12px; left: 50%; width: 96px; height: 24px;
+  transform: translateX(-50%) rotate(2deg);
+  background: var(--tape);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+/* ---- envelopes ----------------------------------------------------------- */
+.stack { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+.stack > li { min-width: 0; }
+
+.envelope article {
+  position: relative;
+  overflow: hidden;
+  background: var(--kraft) url('/paper-grain.svg');
+  color: var(--text-on-paper);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-object);
+  padding: 74px 22px 22px;
+}
+.envelope:nth-child(odd) article { transform: rotate(0.6deg); }
+.envelope:nth-child(even) article { transform: rotate(-0.8deg); }
+
+/* The flap: a triangle that reads as an envelope back. */
+.flap {
+  position: absolute; inset: 0 0 auto 0; height: 62px;
+  background: var(--kraft-dark);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.seal {
+  /* Wax-coloured seal where the flap meets. Outside the flap so its clip-path doesn't cut it. */
+  position: absolute; z-index: 1; left: 50%; top: 40px; width: 26px; height: 26px;
+  transform: translateX(-50%); border-radius: 50%;
+  background: #8e2a1f; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.when { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.04em; color: var(--muted-on-paper); text-transform: uppercase; }
+.title { margin: 0 0 16px; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+
+.label { margin: 0; font-size: 12px; color: var(--muted-on-paper); }
+.clock { margin: 2px 0 16px; font-size: clamp(24px, 7.5vw, 34px); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.clock .unit { font-size: 0.5em; font-weight: 400; margin: 0 0.45em 0 0.1em; color: var(--muted-on-paper); }
+
+.unlock { display: flex; gap: 8px; }
+.unlock input {
+  flex: 1 1 0; width: 100%; min-width: 0; height: 46px; padding: 0 12px;
+  border: 1.5px solid rgba(30, 34, 32, 0.35); border-radius: var(--radius);
+  background: rgba(251, 250, 246, 0.75); color: var(--text-on-paper);
+  font-family: var(--font-mono);
+}
+.unlock input::placeholder { color: #7d827e; }
+.unlock button {
+  height: 46px; padding: 0 18px; border: 0; border-radius: var(--radius);
+  background: var(--text-on-paper); color: var(--paper-bright);
+  font-family: var(--font-mono); font-weight: 600; cursor: pointer;
+}
+.unlock button:disabled { opacity: 0.6; cursor: wait; }
+
+/* Ready to open: accent tape across the corner. */
+.envelope.ready article::before {
+  content: 'ready'; position: absolute; z-index: 1; top: 16px; right: -34px; width: 130px; padding: 4px 0;
+  transform: rotate(35deg); text-align: center;
+  background: var(--accent); color: var(--text-on-paper);
+  font: 600 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.envelope.ready .label, .envelope.ready .clock { display: none; }
+
+/* Replies: a sticky note for "too early", red pencil for "wrong". */
+.reply {
+  margin-top: 16px; padding: 14px 16px; transform: rotate(-1.4deg);
+  background: var(--sticky); color: var(--text-on-paper);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  animation: drop 0.25s ease-out;
+}
+.reply.wrong { background: var(--paper-bright); border-left: 4px solid var(--danger); }
+.reply-text { margin: 0; font-size: 17px; line-height: 1.5; white-space: pre-line; }
+.reply-meta { margin: 6px 0 0; font-size: 11px; color: rgba(30, 34, 32, 0.7); }
+.reply-meta:empty { display: none; }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) rotate(-1.4deg); } }
+
+/* ---- opened letter ------------------------------------------------------- */
+.envelope.open article {
+  background: var(--paper-bright) url('/paper-grain.svg');
+  padding-top: 24px;
+}
+.envelope.open .flap, .envelope.open .seal { display: none; }
+.envelope.open .sealed { display: none; }
+.letter .body { font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.letter .body:empty { display: none; }
+.video { margin: 4px -8px 18px; background: #000; border-radius: var(--radius); overflow: hidden; }
+.video video { width: 100%; max-height: 75vh; }
+
+.signoff { margin: 36px 6px 0; text-align: center; font-style: italic; font-size: 18px; color: var(--text); white-space: pre-line; }

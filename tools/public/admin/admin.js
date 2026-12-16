@@ -1,0 +1,575 @@
+import qrcode from '/admin/qrcode.mjs';
+
+// Unlock times are entered and shown in her time zone, wherever JP is editing from.
+const HER_TZ = 'America/New_York';
+const MY_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const CHUNK = 10 * 1024 * 1024; // R2 needs equal-size parts of at least 5 MB
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+
+let state = null;
+let seenEvents = Number(localStorage.getItem('countdown:seenEvents') || 0);
+
+// ---------------------------------------------------------------- utilities
+
+async function api(path, { method = 'GET', body, raw } = {}) {
+  const res = await fetch(`/api/admin/${path}`, {
+    method,
+    headers: raw ? {} : body ? { 'content-type': 'application/json' } : {},
+    body: raw ?? (body ? JSON.stringify(body) : undefined),
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== 'login') {
+    showLogin();
+    throw new Error('Signed out.');
+  }
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+let toastTimer;
+function toast(msg, error = false) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.toggle('error', error);
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), error ? 5000 : 2200);
+}
+
+// Wall-clock parts of a UTC instant in a given zone.
+function partsIn(ms, tz) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    })
+      .formatToParts(new Date(ms))
+      .map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, ...p };
+}
+
+function offsetAt(ms, tz) {
+  const p = partsIn(ms, tz);
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ms / 60000) * 60000;
+}
+
+// "2026-12-28" + "20:00" in Boston -> UTC ms. Second pass handles DST edges.
+function zonedToUtc(date, time, tz) {
+  const [y, mo, d] = date.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  let utc = guess - offsetAt(guess, tz);
+  const second = guess - offsetAt(utc, tz);
+  if (second !== utc) utc = second;
+  return utc;
+}
+
+const fmt = (ms, tz, opts) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...opts }).format(new Date(ms));
+const fmtShort = (ms, tz) =>
+  fmt(ms, tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function relative(ms) {
+  const diff = ms - Date.now();
+  const s = Math.abs(diff) / 1000;
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const txt = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+  return diff >= 0 ? `in ${txt}` : `${txt} ago`;
+}
+
+const mb = (n) => `${(n / 1024 / 1024).toFixed(n > 100 * 1024 * 1024 ? 0 : 1)} MB`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- auth
+
+function showLogin() {
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+  $('#login input').focus();
+}
+
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('button', e.target);
+  btn.disabled = true;
+  $('#login-error').textContent = '';
+  try {
+    await api('login', { method: 'POST', body: { password: e.target.password.value } });
+    e.target.reset();
+    await load();
+  } catch (err) {
+    $('#login-error').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#logout').addEventListener('click', async () => {
+  await api('logout', { method: 'POST' }).catch(() => {});
+  showLogin();
+});
+
+// ---------------------------------------------------------------- tabs
+
+function selectTab(name) {
+  for (const b of $$('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const p of $$('.panel')) p.hidden = p.dataset.panel !== name;
+  if (name === 'activity') loadActivity();
+  if (name === 'setup') renderSetup();
+  history.replaceState(null, '', `#${name}`);
+}
+for (const b of $$('.tabs button')) b.addEventListener('click', () => selectTab(b.dataset.tab));
+
+// ---------------------------------------------------------------- envelopes
+
+function statusOf(entry, nextId) {
+  if (entry.events.open) return ['opened', 'opened'];
+  if (entry.unlock_at <= Date.now()) return ['ready', 'next'];
+  if (entry.id === nextId) return ['next', 'next'];
+  return ['sealed', ''];
+}
+
+function renderHead(li, entry, nextId) {
+  const [label, cls] = statusOf(entry, nextId);
+  const status = $('.status', li);
+  status.textContent = label;
+  status.className = `status mono ${cls}`;
+  $('.entry-title', li).textContent = entry.title || 'Untitled envelope';
+  $('.entry-when', li).textContent = `${fmtShort(entry.unlock_at, HER_TZ)} · ${relative(entry.unlock_at)}`;
+  const flags = [];
+  flags.push(entry.video_key ? 'video' : '<span class="warn">no video</span>');
+  flags.push(entry.password ? `pw “${escapeHtml(entry.password)}”` : 'no password');
+  if (entry.events.early) flags.push(`<span class="warn">${entry.events.early} early ${entry.events.early === 1 ? 'try' : 'tries'}</span>`);
+  if (entry.events.wrong) flags.push(`${entry.events.wrong} wrong`);
+  $('.entry-flags', li).innerHTML = flags.join(' · ');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function fillEditor(form, entry) {
+  const { date, time } = partsIn(entry.unlock_at, HER_TZ);
+  form.title.value = entry.title;
+  form.date.value = date;
+  form.time.value = time;
+  form.password.value = entry.password;
+  form.body.value = entry.body;
+  form.early_message.value = entry.early_message;
+  form.wrong_message.value = entry.wrong_message;
+  updateLocalHint(form);
+  setDirty(form, false);
+}
+
+function updateLocalHint(form) {
+  const hint = $('.local-time', form);
+  if (!form.date.value || !form.time.value) return (hint.textContent = '');
+  const ms = zonedToUtc(form.date.value, form.time.value, HER_TZ);
+  const bits = [relative(ms)];
+  if (offsetAt(ms, MY_TZ) !== offsetAt(ms, HER_TZ)) bits.unshift(`= ${fmtShort(ms, MY_TZ)} your time`);
+  hint.textContent = bits.join(' · ');
+}
+
+function setDirty(form, dirty) {
+  form.dataset.dirty = dirty ? '1' : '';
+  $('.dirty', form).hidden = !dirty;
+}
+
+function readEditor(form) {
+  return {
+    title: form.title.value.trim(),
+    unlock_at: zonedToUtc(form.date.value, form.time.value, HER_TZ),
+    password: form.password.value.trim(),
+    body: form.body.value,
+    early_message: form.early_message.value.trim(),
+    wrong_message: form.wrong_message.value.trim(),
+  };
+}
+
+async function showVideo(li, entry) {
+  const v = $('video', li);
+  const has = Boolean(entry.video_key);
+  $('.video-empty', li).hidden = has;
+  $('.remove-video', li).hidden = !has;
+  $('.file-label', li).textContent = has ? 'Replace video' : 'Upload video';
+  v.hidden = !has;
+  if (has && v.dataset.key !== entry.video_key) {
+    const { url } = await api(`entries/${entry.id}/preview`);
+    v.src = url;
+    v.dataset.key = entry.video_key;
+  } else if (!has) {
+    v.removeAttribute('src');
+  }
+}
+
+function buildEntry(entry, nextId) {
+  const li = $('#tpl-entry').content.firstElementChild.cloneNode(true);
+  li.dataset.id = entry.id;
+  const head = $('.entry-head', li);
+  const form = $('.editor', li);
+  renderHead(li, entry, nextId);
+  fillEditor(form, entry);
+
+  head.addEventListener('click', () => {
+    const open = form.hidden;
+    form.hidden = !open;
+    head.setAttribute('aria-expanded', String(open));
+    li.classList.toggle('expanded', open);
+    if (open) showVideo(li, current(entry.id)).catch((e) => toast(e.message, true));
+  });
+
+  form.addEventListener('input', (e) => {
+    if (e.target.type === 'file') return;
+    setDirty(form, true);
+    if (e.target.name === 'date' || e.target.name === 'time') updateLocalHint(form);
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('button[type=submit]', form);
+    btn.disabled = true;
+    try {
+      const { entry: saved } = await api(`entries/${entry.id}`, { method: 'PUT', body: readEditor(form) });
+      Object.assign(current(entry.id), saved);
+      setDirty(form, false);
+      toast('Saved');
+      renderList({ keepOpen: entry.id });
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('.delete', form).addEventListener('click', async () => {
+    const e = current(entry.id);
+    if (!confirm(`Delete “${e.title || 'Untitled envelope'}”${e.video_key ? ' and its video' : ''}? This can't be undone.`)) return;
+    try {
+      await api(`entries/${entry.id}`, { method: 'DELETE' });
+      state.entries = state.entries.filter((x) => x.id !== entry.id);
+      renderList();
+      toast('Deleted');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $('.remove-video', form).addEventListener('click', async () => {
+    if (!confirm('Remove this video? The file is deleted.')) return;
+    try {
+      await api(`entries/${entry.id}/video`, { method: 'DELETE' });
+      Object.assign(current(entry.id), { video_key: null, video_type: null, video_size: null });
+      await showVideo(li, current(entry.id));
+      renderHead(li, current(entry.id), nextIdOf());
+      toast('Video removed');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  $('input[type=file]', form).addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) upload(li, entry.id, file);
+  });
+
+  return li;
+}
+
+const current = (id) => state.entries.find((x) => x.id === id);
+const nextIdOf = () => state.entries.find((e) => e.unlock_at > Date.now())?.id;
+
+function renderList({ keepOpen } = {}) {
+  const list = $('#list');
+  const nextId = nextIdOf();
+  list.replaceChildren(...state.entries.map((e) => buildEntry(e, nextId)));
+  const empty = state.entries.length === 0;
+  $('#empty').hidden = !empty;
+  $('#add-entry').hidden = empty;
+  if (empty) {
+    const plan = $('#plan-form');
+    if (!plan.date.value) plan.date.value = partsIn(Date.now() + 86400000, HER_TZ).date;
+  }
+  if (keepOpen) $(`.entry[data-id="${keepOpen}"] .entry-head`)?.click();
+}
+
+$('#plan-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = $('button', f);
+  btn.disabled = true;
+  try {
+    const count = Math.min(12, Math.max(1, Number(f.count.value)));
+    const [y, m, d] = f.date.value.split('-').map(Number);
+    for (let i = 0; i < count; i++) {
+      // Step by calendar days in her zone so DST doesn't shift the hour.
+      const day = new Date(Date.UTC(y, m - 1, d + i * 7)).toISOString().slice(0, 10);
+      const { entry } = await api('entries', {
+        method: 'POST',
+        body: { title: i === 0 ? 'Open me first' : `Week ${i}`, unlock_at: zonedToUtc(day, f.time.value, HER_TZ) },
+      });
+      state.entries.push(entry);
+    }
+    state.entries.sort((a, b) => a.unlock_at - b.unlock_at);
+    renderList();
+    toast(`${count} envelopes created`);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('#add-entry').addEventListener('click', async () => {
+  const last = state.entries.at(-1);
+  const unlock_at = last ? last.unlock_at + 7 * 86400000 : Date.now() + 86400000;
+  try {
+    const { entry } = await api('entries', { method: 'POST', body: { title: '', unlock_at } });
+    state.entries.push(entry);
+    state.entries.sort((a, b) => a.unlock_at - b.unlock_at);
+    renderList({ keepOpen: entry.id });
+    $(`.entry[data-id="${entry.id}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// ---------------------------------------------------------------- upload
+
+async function upload(li, entryId, file) {
+  if (!file.type.startsWith('video/') && !/\.(mov|mp4|m4v|webm)$/i.test(file.name)) {
+    return toast('That is not a video file.', true);
+  }
+  if (file.size > 4 * 1024 ** 3) return toast('Over 4 GB. Trim or compress it first.', true);
+
+  const box = $('.progress', li);
+  const bar = $('.bar', box);
+  const text = $('.progress-text', box);
+  const fileBtn = $('.file-btn', li);
+  box.hidden = false;
+  fileBtn.style.pointerEvents = 'none';
+  fileBtn.style.opacity = '0.5';
+
+  // Keep the phone awake; iOS pauses uploads when the screen locks.
+  let lock = null;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
+
+  const total = Math.max(1, Math.ceil(file.size / CHUNK));
+  let started;
+  try {
+    text.textContent = 'Starting upload… keep this screen open';
+    started = await api('upload/start', { method: 'POST', body: { entryId, filename: file.name, type: file.type } });
+    const parts = [];
+    const t0 = Date.now();
+    for (let n = 1; n <= total; n++) {
+      const blob = file.slice((n - 1) * CHUNK, Math.min(n * CHUNK, file.size));
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const q = new URLSearchParams({ key: started.key, uploadId: started.uploadId, n: String(n) });
+          parts.push(await api(`upload/part?${q}`, { method: 'PUT', raw: blob }));
+          break;
+        } catch (err) {
+          if (attempt >= 5) throw err;
+          text.textContent = `Connection hiccup, retrying part ${n} (${attempt}/4)…`;
+          await sleep(1500 * attempt);
+        }
+      }
+      const done = Math.min(n * CHUNK, file.size);
+      const rate = done / ((Date.now() - t0) / 1000);
+      const eta = Math.round((file.size - done) / rate);
+      bar.style.width = `${(done / file.size) * 100}%`;
+      text.textContent = `${mb(done)} of ${mb(file.size)} · ${eta > 60 ? `${Math.ceil(eta / 60)} min` : `${eta}s`} left · keep this screen open`;
+    }
+    text.textContent = 'Finishing…';
+    await api('upload/complete', {
+      method: 'POST',
+      body: { key: started.key, uploadId: started.uploadId, parts, entryId, type: file.type || 'video/mp4', size: file.size },
+    });
+    Object.assign(current(entryId), { video_key: started.key, video_type: file.type, video_size: file.size });
+    await showVideo(li, current(entryId));
+    renderHead(li, current(entryId), nextIdOf());
+    toast('Video uploaded');
+    box.hidden = true;
+  } catch (err) {
+    if (started) api('upload/abort', { method: 'POST', body: started }).catch(() => {});
+    text.textContent = `Upload failed: ${err.message}. Pick the file again to retry.`;
+    toast('Upload failed', true);
+  } finally {
+    bar.style.width = '0';
+    fileBtn.style.pointerEvents = '';
+    fileBtn.style.opacity = '';
+    lock?.release?.().catch?.(() => {});
+  }
+}
+
+// ---------------------------------------------------------------- activity
+
+const KIND = {
+  visit: ['Opened the page', ''],
+  early: ['Tried too early', 'early'],
+  wrong: ['Wrong password', 'wrong'],
+  open: ['Opened', 'open'],
+};
+
+async function loadActivity() {
+  const { events } = await api('events');
+  const counts = { visit: 0, early: 0, wrong: 0, open: 0 };
+  for (const e of events) counts[e.kind] = (counts[e.kind] || 0) + 1;
+  $('#stats').innerHTML = [
+    ['visits', counts.visit],
+    ['early', counts.early],
+    ['wrong', counts.wrong],
+    ['opened', counts.open],
+  ]
+    .map(([l, n]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`)
+    .join('');
+
+  const tl = $('#timeline');
+  tl.replaceChildren();
+  let lastDay = '';
+  for (const ev of events) {
+    const day = fmt(ev.at, MY_TZ, { weekday: 'long', month: 'short', day: 'numeric' });
+    if (day !== lastDay) {
+      const h = document.createElement('li');
+      h.className = 'day';
+      h.textContent = day;
+      tl.append(h);
+      lastDay = day;
+    }
+    const [label, cls] = KIND[ev.kind] || [ev.kind, ''];
+    const li = document.createElement('li');
+    li.className = 'event';
+    const what = ev.entry_title !== null && ev.entry_id ? `${label}: “${ev.entry_title || 'Untitled'}”` : label;
+    const meta = [];
+    if (ev.kind === 'early' && ev.entry_unlock_at) {
+      meta.push(`${relative(Date.now() + (ev.entry_unlock_at - ev.at)).replace('in ', '')} before it opened`);
+    }
+    if (ev.typed && ev.kind !== 'open') meta.push(`typed “${ev.typed}”`);
+    if (ev.device) meta.push(ev.device);
+    li.innerHTML = `<time>${escapeHtml(fmt(ev.at, MY_TZ, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</time>
+      <div><p class="what ${cls}">${escapeHtml(what)}</p><p class="meta">${escapeHtml(meta.join(' · '))}</p></div>`;
+    tl.append(li);
+  }
+  $('#timeline-empty').hidden = events.length > 0;
+  seenEvents = events.length ? events[0].id : seenEvents;
+  try { localStorage.setItem('countdown:seenEvents', String(seenEvents)); } catch {}
+  $('#activity-badge').hidden = true;
+}
+
+async function checkNewActivity() {
+  try {
+    const { events } = await api('events');
+    const fresh = events.filter((e) => e.id > seenEvents && e.kind !== 'visit').length;
+    $('#activity-badge').textContent = fresh;
+    $('#activity-badge').hidden = fresh === 0;
+  } catch { /* ignore */ }
+}
+
+$('#refresh-activity').addEventListener('click', () => loadActivity().then(() => toast('Updated')));
+$('#clear-activity').addEventListener('click', async () => {
+  if (!confirm('Clear the whole activity log? Early-try counts reset too.')) return;
+  await api('events', { method: 'DELETE' });
+  await loadActivity();
+  await reloadState();
+  toast('Log cleared');
+});
+
+// ---------------------------------------------------------------- setup
+
+function secretUrl() {
+  return `${location.origin}/l/${state.secret_path}`;
+}
+
+function renderSetup() {
+  const url = secretUrl();
+  $('#secret-link').textContent = url;
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  const f = $('#settings-form');
+  for (const k of ['title', 'intro', 'signoff']) f[k].value = state.settings[k] || '';
+}
+
+function download(name, href) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+$('#copy-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(secretUrl());
+    toast('Link copied');
+  } catch {
+    toast('Copy failed. Long-press the link instead.', true);
+  }
+});
+
+$('#dl-svg').addEventListener('click', () => {
+  const svg = $('#qr svg').outerHTML;
+  download('countdown-qr.svg', URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
+});
+
+$('#dl-png').addEventListener('click', () => {
+  const qr = qrcode(0, 'M');
+  qr.addData(secretUrl());
+  qr.make();
+  download('countdown-qr.png', qr.createDataURL(24, 4));
+});
+
+$('#settings-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const body = { title: f.title.value.trim(), intro: f.intro.value.trim(), signoff: f.signoff.value.trim() };
+  try {
+    await api('settings', { method: 'PUT', body });
+    state.settings = { ...state.settings, ...body };
+    toast('Saved');
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// ---------------------------------------------------------------- boot
+
+async function reloadState() {
+  state = await api('state');
+  renderList();
+  $('#view-her').href = secretUrl();
+}
+
+async function load() {
+  try {
+    await reloadState();
+  } catch (err) {
+    if (err.message !== 'Signed out.') {
+      document.body.innerHTML = `<p style="padding:24px;font-family:monospace">${escapeHtml(err.message)}</p>`;
+    }
+    return;
+  }
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  selectTab(['envelopes', 'activity', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'envelopes');
+  checkNewActivity();
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if ($$('.editor').some((f) => f.dataset.dirty)) e.preventDefault();
+});
+
+// Relative times ("in 3d 4h") drift; refresh heads every minute without touching open editors.
+setInterval(() => {
+  if (!state) return;
+  const nextId = nextIdOf();
+  for (const li of $$('.entry')) renderHead(li, current(Number(li.dataset.id)), nextId);
+}, 60000);
+
+load();

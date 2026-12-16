@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#2e5c48">
+  <title>For you</title>
+  <link rel="preload" href="/fonts/source-serif-4-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/jetbrains-mono-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/her/page.css">
+</head>
+<body>
+  <main class="desk">
+    <header class="note" id="intro" hidden>
+      <span class="tape" aria-hidden="true"></span>
+      <h1 id="intro-title"></h1>
+      <p id="intro-text"></p>
+    </header>
+
+    <p class="loading mono" id="loading">unsealing…</p>
+    <p class="loading mono" id="error" hidden>Couldn't reach the envelopes. Check your connection and pull to refresh.</p>
+
+    <ol class="stack" id="stack" aria-label="Envelopes"></ol>
+
+    <p class="signoff" id="signoff" hidden></p>
+  </main>
+
+  <template id="tpl-envelope">
+    <li class="envelope">
+      <article>
+        <div class="flap" aria-hidden="true"></div>
+        <div class="seal" aria-hidden="true"></div>
+        <p class="when mono"></p>
+        <h2 class="title"></h2>
+
+        <div class="sealed">
+          <p class="label mono">opens in</p>
+          <p class="clock mono" aria-live="off"></p>
+          <form class="unlock">
+            <label class="sr-only">Password</label>
+            <input name="password" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="password">
+            <button type="submit">Open</button>
+          </form>
+          <div class="reply" role="status" aria-live="polite" hidden>
+            <p class="reply-text"></p>
+            <p class="reply-meta mono"></p>
+          </div>
+        </div>
+
+        <div class="letter" hidden>
+          <div class="video" hidden>
+            <video controls playsinline preload="metadata"></video>
+          </div>
+          <div class="body"></div>
+        </div>
+      </article>
+    </li>
+  </template>
+
+  <script type="module" src="/her/page.js"></script>
+</body>
+</html>

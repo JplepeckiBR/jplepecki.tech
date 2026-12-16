@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#151918">
+  <title>Tools · Countdown</title>
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <!-- Sign in -->
+  <main class="login" id="login" hidden>
+    <form class="login-card" id="login-form">
+      <p class="eyebrow mono">jplepecki.tech / tools</p>
+      <h1>Sign in</h1>
+      <label class="field">
+        <span>Admin password</span>
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary" type="submit">Sign in</button>
+      <p class="form-error" id="login-error" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- App -->
+  <div class="app" id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow mono">tools</p>
+        <h1>Countdown</h1>
+      </div>
+      <a class="btn ghost small" id="view-her" target="_blank" rel="noopener">View her page</a>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="envelopes" aria-selected="true">Envelopes</button>
+      <button role="tab" data-tab="activity" aria-selected="false">Activity <span class="badge" id="activity-badge" hidden></span></button>
+      <button role="tab" data-tab="setup" aria-selected="false">Link &amp; QR</button>
+    </nav>
+
+    <!-- Envelopes -->
+    <section class="panel" data-panel="envelopes">
+      <div class="empty" id="empty" hidden>
+        <h2>Plan the envelopes</h2>
+        <p>Set when the first one opens, then how many follow, one a week. You can edit every one after.</p>
+        <form id="plan-form" class="plan">
+          <label class="field">
+            <span>First one opens (Boston time)</span>
+            <div class="row">
+              <input type="date" name="date" required>
+              <input type="time" name="time" required value="20:00">
+            </div>
+          </label>
+          <label class="field">
+            <span>Total envelopes</span>
+            <input type="number" name="count" min="1" max="12" value="5" inputmode="numeric" required>
+          </label>
+          <button class="btn primary" type="submit">Create envelopes</button>
+        </form>
+      </div>
+
+      <ol class="list" id="list"></ol>
+      <button class="btn add" id="add-entry" hidden>+ Add envelope</button>
+    </section>
+
+    <!-- Activity -->
+    <section class="panel" data-panel="activity" hidden>
+      <div class="stats" id="stats"></div>
+      <ol class="timeline" id="timeline"></ol>
+      <p class="muted" id="timeline-empty" hidden>Nothing yet. Visits, early tries, wrong passwords and first opens show up here.</p>
+      <div class="actions-row">
+        <button class="btn ghost small" id="refresh-activity">Refresh</button>
+        <button class="btn ghost small danger-text" id="clear-activity">Clear log</button>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="panel" data-panel="setup" hidden>
+      <div class="card">
+        <h2>Secret link</h2>
+        <p class="muted">Anyone with this link can see the envelopes and their countdowns. Content still only opens on time, with the password.</p>
+        <div class="linkbox">
+          <code id="secret-link" class="mono"></code>
+          <button class="btn small" id="copy-link">Copy</button>
+        </div>
+        <div class="qr" id="qr"></div>
+        <div class="actions-row">
+          <button class="btn small" id="dl-svg">Download SVG (print)</button>
+          <button class="btn small ghost" id="dl-png">Download PNG</button>
+        </div>
+      </div>
+
+      <form class="card" id="settings-form">
+        <h2>Her page</h2>
+        <label class="field">
+          <span>Title on the note at the top</span>
+          <input name="title" maxlength="120" placeholder="e.g. While I'm away">
+        </label>
+        <label class="field">
+          <span>Note text</span>
+          <textarea name="intro" rows="4" placeholder="A few lines she sees first."></textarea>
+        </label>
+        <label class="field">
+          <span>Sign-off at the bottom</span>
+          <input name="signoff" maxlength="200" placeholder="Optional">
+        </label>
+        <button class="btn primary" type="submit">Save page text</button>
+      </form>
+
+      <button class="btn ghost small" id="logout">Sign out</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="tpl-entry">
+    <li class="entry">
+      <button class="entry-head" type="button" aria-expanded="false">
+        <span class="status mono"></span>
+        <span class="entry-title"></span>
+        <span class="entry-when mono"></span>
+        <span class="entry-flags mono"></span>
+      </button>
+      <form class="editor" hidden>
+        <label class="field">
+          <span>Title on the envelope <em>she sees this before it opens</em></span>
+          <input name="title" maxlength="140">
+        </label>
+
+        <div class="field">
+          <span>Opens at (Boston time)</span>
+          <div class="row">
+            <input type="date" name="date" required aria-label="Date">
+            <input type="time" name="time" required aria-label="Time">
+          </div>
+          <p class="hint mono local-time"></p>
+        </div>
+
+        <label class="field">
+          <span>Password <em>leave empty to open on time without one</em></span>
+          <input name="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </label>
+
+        <label class="field">
+          <span>Message</span>
+          <textarea name="body" rows="6"></textarea>
+        </label>
+
+        <div class="field">
+          <span>Video</span>
+          <div class="video-slot">
+            <video controls playsinline preload="none" hidden></video>
+            <p class="muted video-empty">No video yet.</p>
+            <div class="progress" hidden><div class="bar"></div><p class="mono progress-text"></p></div>
+            <div class="actions-row">
+              <label class="btn small file-btn">
+                <span class="file-label">Upload video</span>
+                <input type="file" accept="video/*" class="sr-only">
+              </label>
+              <button type="button" class="btn small ghost danger-text remove-video" hidden>Remove video</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="jokes">
+          <summary>Jokes &amp; replies</summary>
+          <label class="field">
+            <span>When she tries too early <em>{countdown} and {attempt} get filled in</em></span>
+            <textarea name="early_message" rows="3" placeholder="Default: Too early. This one opens in {countdown}."></textarea>
+          </label>
+          <label class="field">
+            <span>When she gets the password wrong</span>
+            <textarea name="wrong_message" rows="2" placeholder="Default: Wrong password. Check the list I gave you."></textarea>
+          </label>
+        </details>
+
+        <div class="editor-bar">
+          <button type="button" class="btn ghost small danger-text delete">Delete</button>
+          <span class="dirty mono" hidden>unsaved</span>
+          <button type="submit" class="btn primary">Save</button>
+        </div>
+      </form>
+    </li>
+  </template>
+
+  <script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

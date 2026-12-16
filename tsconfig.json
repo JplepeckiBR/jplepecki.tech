@@ -3,8 +3,17 @@
   "compilerOptions": {
     "allowJs": true,
     "resolveJsonModule": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "archive/local-build"]
+  "include": [
+    ".astro/types.d.ts",
+    "**/*"
+  ],
+  "exclude": [
+    "dist",
+    "archive/local-build",
+    "tools"
+  ]
 }
