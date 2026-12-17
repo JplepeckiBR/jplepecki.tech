@@ -1,5 +1,5 @@
 # Cloudflare Pages project for jplepecki.tech tools (served at tools.jplepecki.tech).
-# The ids below are filled in when the D1 database and R2 bucket are created.
+# Bindings for the jp-tools D1 database and R2 bucket in JP's Cloudflare account.
 name = "jp-tools"
 pages_build_output_dir = "public"
 compatibility_date = "2026-11-01"
@@ -7,7 +7,7 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "jp-tools"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "adbfc7fc-6703-4a15-8116-75e0cbe918e8"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
