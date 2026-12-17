@@ -86,19 +86,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- auth
 
-function showLogin() {
+let setupMode = false;
+
+async function showLogin() {
   $('#app').hidden = true;
   $('#login').hidden = false;
-  $('#login input').focus();
+  try {
+    setupMode = (await api('setup')).needsSetup;
+  } catch {
+    setupMode = false;
+  }
+  const f = $('#login-form');
+  $('#login-title').textContent = setupMode ? 'Set up' : 'Sign in';
+  $('#setup-note').hidden = !setupMode;
+  $('#confirm-field').hidden = !setupMode;
+  f.confirm.required = setupMode;
+  f.password.autocomplete = setupMode ? 'new-password' : 'current-password';
+  f.password.minLength = setupMode ? 10 : 0;
+  $('#pw-label').textContent = setupMode ? 'New admin password' : 'Admin password';
+  $('#login-btn').textContent = setupMode ? 'Create password' : 'Sign in';
+  f.password.focus();
 }
 
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('button', e.target);
-  btn.disabled = true;
   $('#login-error').textContent = '';
+  if (setupMode && e.target.password.value !== e.target.confirm.value) {
+    $('#login-error').textContent = "The two passwords don't match.";
+    return;
+  }
+  btn.disabled = true;
   try {
-    await api('login', { method: 'POST', body: { password: e.target.password.value } });
+    await api(setupMode ? 'setup' : 'login', { method: 'POST', body: { password: e.target.password.value } });
     e.target.reset();
     await load();
   } catch (err) {

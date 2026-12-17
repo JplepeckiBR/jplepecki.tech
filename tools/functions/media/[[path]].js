@@ -1,12 +1,13 @@
 // Streams a video from R2, only with a short-lived signed token issued after the
 // server has checked the unlock time. Supports Range requests, which iPhone
 // Safari needs to play video at all.
-import { checkToken } from '../../lib/core.js';
+import { checkToken, getConfig } from '../../lib/core.js';
 
 export async function onRequestGet({ request, env, params }) {
   const key = (params.path || []).map(decodeURIComponent).join('/');
   const token = new URL(request.url).searchParams.get('t');
-  if (!key.startsWith('countdown/') || !(await checkToken(env.SESSION_SECRET, `media:${key}`, token))) {
+  const cfg = await getConfig(env);
+  if (!key.startsWith('countdown/') || !(await checkToken(cfg.sessionSecret, `media:${key}`, token))) {
     return new Response('Not found', { status: 404 });
   }
 

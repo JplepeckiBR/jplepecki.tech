@@ -1,4 +1,5 @@
 // Shared helpers for the tools Functions. Plain JS, no dependencies.
+import { SCHEMA } from './schema.js';
 
 const enc = new TextEncoder();
 
@@ -68,17 +69,68 @@ export function getCookie(request, name) {
   return null;
 }
 
-export async function isAdmin(request, env) {
-  return checkToken(env.SESSION_SECRET, 'admin', getCookie(request, 'jp_admin'));
+// ---- self-configuration -------------------------------------------------------
+// The app needs no hand-typed secrets: on first request it creates its tables and
+// generates the secret link key and the signing secret, stored in D1 (keys starting
+// with "_" are internal and never sent to the browser). Env vars of the same name,
+// if set in Cloudflare, take priority.
+
+let cached = null;
+
+function randomKey(bytes = 16) {
+  return b64url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
-export function requireEnv(env) {
-  const missing = ['SECRET_PATH', 'ADMIN_PASSWORD', 'SESSION_SECRET'].filter(
-    (k) => !env[k] || String(env[k]).length < 12,
-  );
-  if (!env.DB) missing.push('DB binding');
-  if (!env.MEDIA) missing.push('MEDIA binding');
-  return missing;
+export async function getConfig(env) {
+  if (!env.DB || !env.MEDIA) throw new Error('Missing DB or MEDIA binding');
+  if (cached) return cached;
+  await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+  // INSERT OR IGNORE then re-read: if two first requests race, both end up with the same values.
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_secret_path', ?)").bind(randomKey(16)),
+    env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_session_secret', ?)").bind(randomKey(32)),
+  ]);
+  const { results } = await env.DB.prepare(
+    "SELECT key, value FROM settings WHERE key IN ('_secret_path', '_session_secret')",
+  ).all();
+  const row = Object.fromEntries(results.map((r) => [r.key, r.value]));
+  cached = {
+    secretPath: env.SECRET_PATH || row._secret_path,
+    sessionSecret: env.SESSION_SECRET || row._session_secret,
+  };
+  return cached;
+}
+
+export async function isAdmin(request, cfg) {
+  return checkToken(cfg.sessionSecret, 'admin', getCookie(request, 'jp_admin'));
+}
+
+// ---- admin password (PBKDF2, stored in D1 unless ADMIN_PASSWORD env is set) -----
+
+const ITER = 100000; // Workers' PBKDF2 maximum
+
+async function pbkdf2(password, salt, iter) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: iter }, key, 256);
+  return b64url(bits);
+}
+
+export async function hashPassword(password) {
+  const salt = randomKey(16);
+  return `pbkdf2$${ITER}$${salt}$${await pbkdf2(password, salt, ITER)}`;
+}
+
+export async function getAdminHash(env) {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = '_admin_hash'").first();
+  return r?.value || null;
+}
+
+export async function verifyAdminPassword(env, password) {
+  if (env.ADMIN_PASSWORD) return safeEqual(password, env.ADMIN_PASSWORD);
+  const stored = await getAdminHash(env);
+  if (!stored) return false;
+  const [, iter, salt, hash] = stored.split('$');
+  return safeEqual(await pbkdf2(password, salt, Number(iter)), hash);
 }
 
 // Rough device label for the activity log. Not fingerprinting, just "iPhone · Safari".

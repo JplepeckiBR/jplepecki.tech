@@ -16,8 +16,11 @@ database or a server-side rule lives here.
   issued after the unlock time and password check. Range requests are supported (iPhone Safari needs them).
 - The secret link is 128 bits of randomness. A wrong key returns the same 404 as any missing page.
   Everything sends `noindex`, and `robots.txt` disallows all.
-- Admin is a single password (`ADMIN_PASSWORD`) → HttpOnly, SameSite=Strict signed cookie for 45 days.
-  8 failed logins in 15 minutes locks login for 15 minutes.
+- Admin is a single password, chosen on the first visit to `/admin/` and stored as a PBKDF2 hash in D1
+  (or set `ADMIN_PASSWORD` as a Cloudflare secret to override). Signing in gives an HttpOnly,
+  SameSite=Strict signed cookie for 45 days. 8 failed logins in 15 minutes locks login for 15 minutes.
+- **Forgot the admin password:** in the D1 console run `DELETE FROM settings WHERE key = '_admin_hash';`
+  and visit `/admin/` again to choose a new one. Envelopes and the secret link are not affected.
 - Every visit (max one per 20 min), early try, wrong password and first open is logged with time,
   what she typed and a rough device label. See the Activity tab.
 - Unlock times are entered and shown in **Boston time** (`HER_TZ` in `admin.js`), wherever JP edits from.
@@ -37,27 +40,24 @@ public/             static files (admin UI, her page, fonts)
 
 ## Bindings and secrets
 
-- D1 database `jp-tools` → binding `DB`
+- D1 database `jp-tools` → binding `DB` (tables are created automatically on the first request)
 - R2 bucket `jp-tools-media` → binding `MEDIA`
-- Secrets: `SECRET_PATH`, `ADMIN_PASSWORD`, `SESSION_SECRET` (each 12+ chars;
-  generate with `node -e "console.log(require('crypto').randomBytes(16).toString('base64url'))"`)
+- No secrets to set. On first run the app generates the secret link key (`_secret_path`) and the
+  signing secret (`_session_secret`) and keeps them in D1's `settings` table. Never delete
+  `_secret_path` once the QR is printed: the printed code would stop working.
+  `SECRET_PATH`, `SESSION_SECRET` and `ADMIN_PASSWORD` env vars still override, if ever needed.
 
 ## Run locally
 
 ```bash
 cd tools
 npm ci
-cp .dev.vars.example .dev.vars
-npx wrangler d1 migrations apply jp-tools --local
 npx wrangler pages dev public
 ```
 
-Admin: http://localhost:8788/admin/ · her page: http://localhost:8788/l/localtestkey_abcdefghijklmnop
+Open http://localhost:8788/admin/, choose a password, and get her link from the Link & QR tab.
 
 ## Deploy
 
-See `docs/HOSTING-PLAN.md` at the repo root for first-time setup. After that:
-
-```bash
-cd tools && npx wrangler pages deploy public --project-name jp-tools --branch main
-```
+Cloudflare Pages Git integration: project `jp-tools`, production branch `main`, root directory
+`tools`, no build command, output `public`. Every push to `main` deploys. See `docs/HOSTING-PLAN.md`.

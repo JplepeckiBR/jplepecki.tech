@@ -1,0 +1,35 @@
+// Generated from migrations/0001_countdown.sql. Applied automatically on first request,
+// so a fresh D1 database needs no manual migration step.
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS entries (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  title         TEXT    NOT NULL DEFAULT '',
+  unlock_at     INTEGER NOT NULL,
+  password      TEXT    NOT NULL DEFAULT '',
+  body          TEXT    NOT NULL DEFAULT '',
+  early_message TEXT    NOT NULL DEFAULT '',
+  wrong_message TEXT    NOT NULL DEFAULT '',
+  video_key     TEXT,
+  video_type    TEXT,
+  video_size    INTEGER,
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS events (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry_id  INTEGER,
+  kind      TEXT    NOT NULL,
+  typed     TEXT,
+  device    TEXT,
+  at        INTEGER NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS events_at ON events (at DESC)`,
+  `CREATE INDEX IF NOT EXISTS events_entry ON events (entry_id, kind)`,
+  `CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS login_failures (
+  at INTEGER NOT NULL
+)`,
+];

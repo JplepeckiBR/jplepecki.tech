@@ -1,5 +1,5 @@
 // Admin API: login, envelopes CRUD, chunked video upload to R2, activity log, settings.
-import { json, notFound, safeEqual, makeToken, isAdmin, requireEnv } from '../../../lib/core.js';
+import { json, notFound, makeToken, isAdmin, getConfig, getAdminHash, hashPassword, verifyAdminPassword } from '../../../lib/core.js';
 
 const SESSION_DAYS = 45;
 const ENTRY_FIELDS = ['title', 'unlock_at', 'password', 'body', 'early_message', 'wrong_message'];
@@ -37,8 +37,12 @@ async function deleteVideo(env, key) {
 }
 
 export async function onRequest({ request, env, params }) {
-  const missing = requireEnv(env);
-  if (missing.length) return json({ error: `Server not configured: ${missing.join(', ')}` }, 500);
+  let cfg;
+  try {
+    cfg = await getConfig(env);
+  } catch (e) {
+    return json({ error: `Server not configured: ${e.message}` }, 500);
+  }
 
   const route = (params.path || []).join('/');
   const method = request.method;
@@ -46,18 +50,36 @@ export async function onRequest({ request, env, params }) {
   const now = Date.now();
 
   // ---- auth --------------------------------------------------------------
+  const needsSetup = async () => !env.ADMIN_PASSWORD && !(await getAdminHash(env));
+
+  if (route === 'setup' && method === 'GET') {
+    return json({ needsSetup: await needsSetup() });
+  }
+
+  // First visit only: choose the admin password. Once set, this endpoint is closed.
+  if (route === 'setup' && method === 'POST') {
+    if (!(await needsSetup())) return json({ error: 'Admin password is already set.' }, 409);
+    const { password } = await readJson(request);
+    if (String(password || '').length < 10) return json({ error: 'Use at least 10 characters.' }, 400);
+    await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_admin_hash', ?)")
+      .bind(await hashPassword(String(password)))
+      .run();
+    const token = await makeToken(cfg.sessionSecret, 'admin', SESSION_DAYS * 86400 * 1000);
+    return json({ ok: true }, 200, { 'set-cookie': cookie(token, SESSION_DAYS * 86400) });
+  }
+
   if (route === 'login' && method === 'POST') {
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE at > ?')
       .bind(now - 15 * 60 * 1000)
       .first();
     if (n >= 8) return json({ error: 'Too many tries. Wait 15 minutes.' }, 429);
     const { password } = await readJson(request);
-    if (!(await safeEqual(password || '', env.ADMIN_PASSWORD))) {
+    if (!(await verifyAdminPassword(env, String(password || '')))) {
       await env.DB.prepare('INSERT INTO login_failures (at) VALUES (?)').bind(now).run();
       return json({ error: 'Wrong password.' }, 401);
     }
     await env.DB.prepare('DELETE FROM login_failures').run();
-    const token = await makeToken(env.SESSION_SECRET, 'admin', SESSION_DAYS * 86400 * 1000);
+    const token = await makeToken(cfg.sessionSecret, 'admin', SESSION_DAYS * 86400 * 1000);
     return json({ ok: true }, 200, { 'set-cookie': cookie(token, SESSION_DAYS * 86400) });
   }
 
@@ -65,7 +87,7 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) });
   }
 
-  if (!(await isAdmin(request, env))) return json({ error: 'Not signed in.' }, 401);
+  if (!(await isAdmin(request, cfg))) return json({ error: 'Not signed in.' }, 401);
 
   // ---- overview ----------------------------------------------------------
   if (route === 'state' && method === 'GET') {
@@ -78,8 +100,8 @@ export async function onRequest({ request, env, params }) {
     for (const c of counts.results) (tally[c.entry_id] ||= {})[c.kind] = c.n;
     return json({
       now,
-      secret_path: env.SECRET_PATH,
-      settings: Object.fromEntries(settings.results.map((r) => [r.key, r.value])),
+      secret_path: cfg.secretPath,
+      settings: Object.fromEntries(settings.results.filter((r) => !r.key.startsWith('_')).map((r) => [r.key, r.value])),
       entries: entries.results.map((e) => ({ ...e, events: tally[e.id] || {} })),
     });
   }
@@ -181,7 +203,7 @@ export async function onRequest({ request, env, params }) {
       .bind(key, String(type || 'video/mp4'), Number(size) || null, now, id)
       .run();
     if (old?.video_key && old.video_key !== key) await deleteVideo(env, old.video_key);
-    const t = await makeToken(env.SESSION_SECRET, `media:${key}`, 12 * 3600 * 1000);
+    const t = await makeToken(cfg.sessionSecret, `media:${key}`, 12 * 3600 * 1000);
     return json({ ok: true, preview: `/media/${encodeURIComponent(key)}?t=${encodeURIComponent(t)}` });
   }
 
@@ -197,7 +219,7 @@ export async function onRequest({ request, env, params }) {
   if (preview && method === 'GET') {
     const e = await env.DB.prepare('SELECT video_key FROM entries WHERE id = ?').bind(Number(preview[1])).first();
     if (!e?.video_key) return json({ url: null });
-    const t = await makeToken(env.SESSION_SECRET, `media:${e.video_key}`, 6 * 3600 * 1000);
+    const t = await makeToken(cfg.sessionSecret, `media:${e.video_key}`, 6 * 3600 * 1000);
     return json({ url: `/media/${encodeURIComponent(e.video_key)}?t=${encodeURIComponent(t)}` });
   }
 

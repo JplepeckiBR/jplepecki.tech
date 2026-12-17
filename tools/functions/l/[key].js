@@ -1,9 +1,15 @@
 // The secret link. A wrong key gets the same 404 as any other missing page, so
 // nobody can tell the difference between "wrong link" and "nothing here".
-import { safeEqual, notFound } from '../../lib/core.js';
+import { safeEqual, notFound, getConfig } from '../../lib/core.js';
 
 export async function onRequestGet({ request, env, params }) {
-  if (!env.SECRET_PATH || !(await safeEqual(params.key, env.SECRET_PATH))) return notFound();
+  let cfg;
+  try {
+    cfg = await getConfig(env);
+  } catch {
+    return notFound();
+  }
+  if (!(await safeEqual(params.key, cfg.secretPath))) return notFound();
   let page = await env.ASSETS.fetch(new URL('/her/page.html', request.url));
   // Pages may answer with a redirect to the extensionless URL; follow it once.
   if (page.status >= 300 && page.status < 400 && page.headers.get('location')) {

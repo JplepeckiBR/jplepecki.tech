@@ -1,7 +1,7 @@
 // Her side of the countdown. Every call must carry the secret link key in `x-key`.
 // The server is the only thing that decides whether an envelope is open; the
 // countdown in the browser is decoration.
-import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, requireEnv } from '../../../lib/core.js';
+import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, getConfig } from '../../../lib/core.js';
 
 const DEFAULT_EARLY = [
   'Too early. This one opens in {countdown}. The villa has been notified.',
@@ -41,9 +41,14 @@ async function log(env, request, entryId, kind, typed = null) {
 }
 
 export async function onRequest({ request, env, params }) {
-  if (requireEnv(env).length) return notFound();
+  let cfg;
+  try {
+    cfg = await getConfig(env);
+  } catch {
+    return notFound();
+  }
   const key = request.headers.get('x-key') || '';
-  if (!(await safeEqual(key, env.SECRET_PATH))) return notFound();
+  if (!(await safeEqual(key, cfg.secretPath))) return notFound();
 
   const route = (params.path || []).join('/');
   const now = Date.now();
@@ -113,7 +118,7 @@ export async function onRequest({ request, env, params }) {
 
     let video = null;
     if (entry.video_key) {
-      const t = await makeToken(env.SESSION_SECRET, `media:${entry.video_key}`, 12 * 3600 * 1000);
+      const t = await makeToken(cfg.sessionSecret, `media:${entry.video_key}`, 12 * 3600 * 1000);
       video = { url: `/media/${encodeURIComponent(entry.video_key)}?t=${encodeURIComponent(t)}`, type: entry.video_type };
     }
     return json({

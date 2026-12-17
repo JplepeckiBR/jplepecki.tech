@@ -14,12 +14,17 @@
   <main class="login" id="login" hidden>
     <form class="login-card" id="login-form">
       <p class="eyebrow mono">jplepecki.tech / tools</p>
-      <h1>Sign in</h1>
+      <h1 id="login-title">Sign in</h1>
+      <p class="muted" id="setup-note" hidden>First visit. Choose the password you'll use to manage everything from your phone. At least 10 characters; save it in your password manager.</p>
       <label class="field">
-        <span>Admin password</span>
+        <span id="pw-label">Admin password</span>
         <input type="password" name="password" autocomplete="current-password" required>
       </label>
-      <button class="btn primary" type="submit">Sign in</button>
+      <label class="field" id="confirm-field" hidden>
+        <span>Type it again</span>
+        <input type="password" name="confirm" autocomplete="new-password">
+      </label>
+      <button class="btn primary" type="submit" id="login-btn">Sign in</button>
       <p class="form-error" id="login-error" role="alert"></p>
     </form>
   </main>

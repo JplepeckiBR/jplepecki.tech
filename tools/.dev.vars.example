@@ -1,3 +1,6 @@
-SECRET_PATH=localtestkey_abcdefghijklmnop
-ADMIN_PASSWORD=localadminpass123
-SESSION_SECRET=localsessionsecret_0123456789abcdef
+# Optional. The app generates its own secret link key and signing secret on first run,
+# and asks for the admin password on the first visit to /admin/.
+# Set these only to override (for example to pin a known link key for local testing).
+# SECRET_PATH=
+# SESSION_SECRET=
+# ADMIN_PASSWORD=
