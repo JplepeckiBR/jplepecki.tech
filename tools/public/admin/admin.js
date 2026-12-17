@@ -492,7 +492,10 @@ function renderSetup() {
   qr.make();
   $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
   const f = $('#settings-form');
-  for (const k of ['title', 'intro', 'signoff']) f[k].value = state.settings[k] || '';
+  for (const k of ['title', 'intro', 'signoff', 'villa_text']) f[k].value = state.settings[k] || '';
+  const re = Number(state.settings.recoupling_at);
+  f.re_date.value = re ? partsIn(re, HER_TZ).date : '';
+  f.re_time.value = re ? partsIn(re, HER_TZ).time : '';
 }
 
 function download(name, href) {
@@ -528,7 +531,15 @@ $('#dl-png').addEventListener('click', () => {
 $('#settings-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
-  const body = { title: f.title.value.trim(), intro: f.intro.value.trim(), signoff: f.signoff.value.trim() };
+  const body = {
+    title: f.title.value.trim(),
+    intro: f.intro.value.trim(),
+    signoff: f.signoff.value.trim(),
+    villa_text: f.villa_text.value.trim(),
+    recoupling_at:
+      f.re_date.value && f.re_time.value ? String(zonedToUtc(f.re_date.value, f.re_time.value, HER_TZ)) : '',
+  };
+  if (Boolean(f.re_date.value) !== Boolean(f.re_time.value)) return toast('Set both the recoupling date and time, or clear both.', true);
   try {
     await api('settings', { method: 'PUT', body });
     state.settings = { ...state.settings, ...body };

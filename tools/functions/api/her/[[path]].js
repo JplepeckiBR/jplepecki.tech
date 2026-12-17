@@ -4,11 +4,11 @@
 import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, requireEnv } from '../../../lib/core.js';
 
 const DEFAULT_EARLY = [
-  'Too early. This one opens in {countdown}.',
-  'Still too early. Attempt #{attempt} has been logged.',
-  'Attempt #{attempt}. The envelope is not impressed. {countdown} to go.',
+  'Too early. This one opens in {countdown}. The villa has been notified.',
+  'Attempt #{attempt}. Producers are reviewing the footage.',
+  'Attempt #{attempt}. Keep this up and you will be dumped from the island. {countdown} to go.',
 ];
-const DEFAULT_WRONG = 'Wrong password. Check the list I gave you.';
+const DEFAULT_WRONG = "Wrong password. Not my type on paper.";
 
 function countdown(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -25,7 +25,13 @@ const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? Str
 async function settings(env) {
   const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
   const s = Object.fromEntries(results.map((r) => [r.key, r.value]));
-  return { title: s.title || '', intro: s.intro || '', signoff: s.signoff || '' };
+  return {
+    title: s.title || '',
+    intro: s.intro || '',
+    signoff: s.signoff || '',
+    villa_text: s.villa_text || '',
+    recoupling_at: Number(s.recoupling_at) || 0,
+  };
 }
 
 async function log(env, request, entryId, kind, typed = null) {

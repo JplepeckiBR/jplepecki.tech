@@ -3,7 +3,7 @@ import { json, notFound, safeEqual, makeToken, isAdmin, requireEnv } from '../..
 
 const SESSION_DAYS = 45;
 const ENTRY_FIELDS = ['title', 'unlock_at', 'password', 'body', 'early_message', 'wrong_message'];
-const SETTING_KEYS = ['title', 'intro', 'signoff'];
+const SETTING_KEYS = ['title', 'intro', 'signoff', 'villa_text', 'recoupling_at'];
 
 function cookie(value, maxAge) {
   return `jp_admin=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;

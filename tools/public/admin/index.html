@@ -103,6 +103,17 @@
           <textarea name="intro" rows="4" placeholder="A few lines she sees first."></textarea>
         </label>
         <label class="field">
+          <span>Villa phone text <em>the Love Island text at the top; empty = the Casa Amor default</em></span>
+          <textarea name="villa_text" rows="3" placeholder="JP has been sent to Casa Amor: Brazil edition. Don't worry, he's only there for the pão de queijo."></textarea>
+        </label>
+        <div class="field">
+          <span>#recoupling countdown (Boston time) <em>when you're back; clear both to hide it</em></span>
+          <div class="row">
+            <input type="date" name="re_date" aria-label="Recoupling date">
+            <input type="time" name="re_time" aria-label="Recoupling time">
+          </div>
+        </div>
+        <label class="field">
           <span>Sign-off at the bottom</span>
           <input name="signoff" maxlength="200" placeholder="Optional">
         </label>
@@ -168,11 +179,11 @@
           <summary>Jokes &amp; replies</summary>
           <label class="field">
             <span>When she tries too early <em>{countdown} and {attempt} get filled in</em></span>
-            <textarea name="early_message" rows="3" placeholder="Default: Too early. This one opens in {countdown}."></textarea>
+            <textarea name="early_message" rows="3" placeholder="Default: Too early. This one opens in {countdown}. The villa has been notified."></textarea>
           </label>
           <label class="field">
             <span>When she gets the password wrong</span>
-            <textarea name="wrong_message" rows="2" placeholder="Default: Wrong password. Check the list I gave you."></textarea>
+            <textarea name="wrong_message" rows="2" placeholder="Default: Wrong password. Not my type on paper."></textarea>
           </label>
         </details>
 

@@ -28,6 +28,11 @@ async function api(path, body) {
 }
 
 const fmtWhen = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// Postmark in Portuguese, like it was really posted in Rio: "28 DEZ".
+const fmtPostmark = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' });
+const DEFAULT_VILLA =
+  "JP has been sent to Casa Amor: Brazil edition.\nDon't worry, he's only there for the pão de queijo. One envelope a week until he's back in the villa.";
+let recouplingAt = 0;
 
 function renderClock(el, ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -91,6 +96,8 @@ function build(entry) {
   const card = { el, entry, opened: false };
   $('.when', el).textContent = fmtWhen.format(new Date(entry.unlock_at));
   $('.title', el).textContent = entry.title || 'Untitled';
+  const pm = Object.fromEntries(fmtPostmark.formatToParts(new Date(entry.unlock_at)).map((x) => [x.type, x.value]));
+  $('.pm-date', el).textContent = `${pm.day} ${pm.month.replace('.', '')}`.toUpperCase();
   const input = $('input', el);
   if (!entry.needs_password) {
     input.remove();
@@ -114,6 +121,11 @@ function build(entry) {
 
 function tick() {
   const now = Date.now() + skew;
+  if (recouplingAt) {
+    const left = recouplingAt - now;
+    if (left > 0) renderClock($('#recoupling-clock'), left);
+    else $('#recoupling').innerHTML = '<span class="hash">#recoupling</span> is today';
+  }
   for (const card of cards.values()) {
     if (card.opened) continue;
     const left = card.entry.unlock_at - now;
@@ -134,15 +146,19 @@ async function main() {
   skew = state.now - Date.now();
   $('#loading').hidden = true;
 
-  const { title, intro, signoff } = state.settings;
-  if (title || intro) {
-    $('#intro').hidden = false;
-    $('#intro-title').textContent = title;
-    $('#intro-title').hidden = !title;
-    $('#intro-text').textContent = intro;
-    $('#intro-text').hidden = !intro;
-    if (title) document.title = title;
-  }
+  const { title, intro, signoff, villa_text, recoupling_at } = state.settings;
+  $('#intro-title').textContent = title;
+  $('#intro-title').hidden = !title;
+  $('#intro-text').textContent = intro;
+  $('#intro-text').hidden = !intro;
+  if (title) document.title = title;
+
+  $('#villa-text').textContent = villa_text || DEFAULT_VILLA;
+  $('#villa').hidden = false;
+  recouplingAt = Number(recoupling_at) || 0;
+  $('#recoupling').hidden = !recouplingAt;
+
+  $('#couple').hidden = false;
   if (signoff) {
     $('#signoff').textContent = signoff;
     $('#signoff').hidden = false;

@@ -1,4 +1,5 @@
-/* Her page: envelopes on the green cutting mat. */
+/* Her page: envelopes on the green cutting mat, with a villa phone, flags and geckos. */
+:root { --pink: #ef5f86; --pink-soft: #ffb3c6; }
 body {
   background-color: var(--mat);
   background-image:
@@ -30,13 +31,13 @@ html, body { overflow-x: clip; }
   padding: 26px 22px 20px;
   box-shadow: var(--shadow-object);
   transform: rotate(-1deg);
-  margin: 10px 4px 34px;
+  margin: 58px 4px 34px;
 }
-.note h1 { font-weight: 600; font-size: 26px; line-height: 1.2; margin: 0 0 8px; }
+.note h1 { font-weight: 600; font-size: 26px; line-height: 1.2; margin: 18px 0 8px; }
 .note p { margin: 0; font-size: 17px; line-height: 1.6; white-space: pre-line; }
 .tape {
-  position: absolute; top: -12px; left: 50%; width: 96px; height: 24px;
-  transform: translateX(-50%) rotate(2deg);
+  position: absolute; top: -12px; right: 18px; width: 86px; height: 24px;
+  transform: rotate(4deg);
   background: var(--tape);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }
@@ -64,10 +65,10 @@ html, body { overflow-x: clip; }
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .seal {
-  /* Wax-coloured seal where the flap meets. Outside the flap so its clip-path doesn't cut it. */
-  position: absolute; z-index: 1; left: 50%; top: 40px; width: 26px; height: 26px;
-  transform: translateX(-50%); border-radius: 50%;
-  background: #8e2a1f; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+  /* Heart wax seal where the flap meets. Outside the flap so its clip-path doesn't cut it. */
+  position: absolute; z-index: 1; left: 50%; top: 40px; width: 30px; height: 28px;
+  transform: translateX(-50%); color: #c0283f;
+  filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, 0.28));
 }
 
 .when { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.04em; color: var(--muted-on-paper); text-transform: uppercase; }
@@ -94,9 +95,9 @@ html, body { overflow-x: clip; }
 
 /* Ready to open: accent tape across the corner. */
 .envelope.ready article::before {
-  content: 'ready'; position: absolute; z-index: 1; top: 16px; right: -34px; width: 130px; padding: 4px 0;
-  transform: rotate(35deg); text-align: center;
-  background: var(--accent); color: var(--text-on-paper);
+  content: 'new text!'; position: absolute; z-index: 4; top: 18px; left: -36px; width: 140px; padding: 4px 0;
+  transform: rotate(-35deg); text-align: center;
+  background: var(--pink); color: #fff;
   font: 600 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase;
 }
 .envelope.ready .label, .envelope.ready .clock { display: none; }
@@ -119,7 +120,7 @@ html, body { overflow-x: clip; }
   background: var(--paper-bright) url('/paper-grain.svg');
   padding-top: 24px;
 }
-.envelope.open .flap, .envelope.open .seal { display: none; }
+.envelope.open .flap, .envelope.open .seal, .envelope.open .stamp, .envelope.open .postmark { display: none; }
 .envelope.open .sealed { display: none; }
 .letter .body { font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 .letter .body:empty { display: none; }
@@ -127,3 +128,80 @@ html, body { overflow-x: clip; }
 .video video { width: 100%; max-height: 75vh; }
 
 .signoff { margin: 36px 6px 0; text-align: center; font-style: italic; font-size: 18px; color: var(--text); white-space: pre-line; }
+
+/* ---- villa phone ----------------------------------------------------------- */
+.villa {
+  position: relative; max-width: 380px; margin: 6px auto 8px; padding: 11px;
+  background: #19181c; border-radius: 34px; box-shadow: var(--shadow-object);
+  transform: rotate(1.2deg);
+}
+.villa::before {
+  /* the notch */
+  content: ''; position: absolute; z-index: 1; top: 19px; left: 50%; width: 76px; height: 20px;
+  transform: translateX(-50%); border-radius: 12px; background: #19181c;
+}
+.phone-screen { background: var(--pink); color: #2a0d17; border-radius: 24px; padding: 42px 20px 20px; }
+.text-alert {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #fff;
+  animation: buzz 0.5s ease-in-out 0.6s 3;
+}
+.text-alert .ico { width: 14px; height: 21px; flex: none; }
+.villa-text { margin: 0; font-size: 19px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.recoupling {
+  display: inline-block; margin: 14px 0 0; padding: 6px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.recoupling .hash { font-weight: 600; }
+.recoupling .unit { margin: 0 0.35em 0 0.05em; opacity: 0.7; }
+.recoupling .unit:last-child { margin-right: 0; }
+@keyframes buzz {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px) rotate(-2deg); }
+  75% { transform: translateX(3px) rotate(2deg); }
+}
+
+/* ---- postcard: flight + gecko ------------------------------------------------ */
+.gecko {
+  --g-body: #e3a059; --g-crest: #f3cf94; --g-line: #8a5427; --g-toe: #f2c58c;
+  width: 92px; height: 58px; overflow: visible;
+}
+.gecko.peek { position: absolute; top: -46px; left: 22px; }
+.flight { display: flex; align-items: center; gap: 10px; }
+.stop { display: grid; justify-items: center; gap: 4px; flex: none; }
+.stop .mono { font-size: 11px; letter-spacing: 0.1em; color: var(--muted-on-paper); }
+.flag { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.flag.us { width: 42px; height: 22px; }
+.flag.br { width: 32px; height: 22px; }
+.route { position: relative; flex: 1; height: 0; margin-bottom: 16px; border-top: 2px dashed rgba(30, 34, 32, 0.35); }
+.plane { position: absolute; left: 62%; top: -11px; width: 20px; height: 20px; transform: rotate(90deg); color: var(--text-on-paper); }
+
+/* ---- envelope stamp + postmark ---------------------------------------------- */
+.stamp {
+  position: absolute; z-index: 2; top: 12px; right: 14px;
+  display: grid; justify-items: center; gap: 2px;
+  padding: 5px 5px 3px; background: var(--paper-bright);
+  border: 3px dotted var(--kraft-dark); outline: 1px solid rgba(0, 0, 0, 0.08);
+  transform: rotate(4deg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.stamp .flag.br { width: 40px; height: 28px; box-shadow: none; }
+.stamp .mono { font-size: 7px; letter-spacing: 0.14em; color: var(--muted-on-paper); }
+.postmark {
+  position: absolute; z-index: 3; top: 22px; right: 70px; width: 54px; height: 54px;
+  display: grid; place-content: center; text-align: center; line-height: 1.15;
+  border: 1.6px solid rgba(48, 30, 30, 0.5); border-radius: 50%;
+  color: rgba(48, 30, 30, 0.55); font-size: 9px; letter-spacing: 0.08em;
+  transform: rotate(-14deg); pointer-events: none;
+}
+.postmark span:first-child { font-weight: 600; font-size: 11px; }
+.envelope:nth-child(even) .postmark { right: 74px; transform: rotate(9deg); }
+
+/* ---- coupled up footer ------------------------------------------------------- */
+.couple { margin: 44px 0 0; text-align: center; }
+.pair { display: flex; justify-content: center; align-items: flex-end; }
+.pair .gecko { width: 96px; height: 61px; }
+.pair .g2 { --g-body: #f2e3c6; --g-crest: #fffaf0; --g-line: #9a7650; --g-toe: #fbf1df; }
+.pair .heart { width: 26px; height: 24px; margin: 0 -6px 40px; color: var(--pink); animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } }
+.coupled { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.08em; color: var(--text); opacity: 0.85; }
+.couple .signoff { margin-top: 14px; }
