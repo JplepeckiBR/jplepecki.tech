@@ -447,17 +447,17 @@ function displayName(nickname, who, label) {
 async function loadDevices() {
   const { devices } = await api('devices');
   const box = $('#devices');
-  if (!devices.length) {
-    box.innerHTML = '';
-    return;
-  }
+  const testing = state.settings.log_admin === '1';
   box.innerHTML = `<div class="an-card"><h3>Who's been here</h3>
     <p class="muted">Each phone or browser that opened her page. Name them so every log line shows who it was. A device you don't recognise means someone else opened the link.</p>
+    <label class="consent-check testing"><input type="checkbox" id="log-admin" ${testing ? 'checked' : ''}>
+      <span>Testing mode: log my own visits too. Your signed-in devices count like hers. Turn off before you give her the QR.</span></label>
+    ${devices.length ? '' : '<p class="muted">No devices yet.</p>'}
     ${devices
       .map(
         (d) => `<div class="dev-row" data-id="${escapeHtml(d.device_id)}">
         <form class="dev-name"><input name="nickname" maxlength="60" placeholder="Name this device, e.g. Lilly's iPhone" value="${escapeHtml(d.nickname || '')}"><button class="btn small" type="submit">Save</button></form>
-        <p>${d.who ? `<span class="who-pill ${d.who}">${WHO[d.who]}</span>` : '<span class="who-pill">didn\'t say</span>'}
+        <p>${d.is_admin ? '<span class="who-pill you">you (admin)</span>' : d.who ? `<span class="who-pill ${d.who}">${WHO[d.who]}</span>` : '<span class="who-pill">didn\'t say</span>'}
           ${d.choice ? `<span class="consent-pill ${d.choice}">${d.choice === 'full' ? 'track everything' : 'basics'}</span>` : ''}</p>
         ${kv([
           ['device', d.label],
@@ -467,6 +467,17 @@ async function loadDevices() {
         ])}</div>`,
       )
       .join('')}</div>`;
+  $('#log-admin').addEventListener('change', async (e) => {
+    const value = e.target.checked ? '1' : '';
+    try {
+      await api('settings', { method: 'PUT', body: { log_admin: value } });
+      state.settings.log_admin = value;
+      toast(value ? 'Testing mode on: your visits are logged' : 'Testing mode off');
+    } catch (err) {
+      e.target.checked = !e.target.checked;
+      toast(err.message, true);
+    }
+  });
   for (const form of box.querySelectorAll('.dev-name')) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -662,7 +673,7 @@ async function loadActivity() {
       meta.push(`${relative(Date.now() + (ev.entry_unlock_at - ev.at)).replace('in ', '')} before it opened`);
     }
     if (ev.typed && ev.kind !== 'open') meta.push(`typed “${ev.typed}”`);
-    meta.unshift(displayName(ev.nickname, ev.who, ev.device));
+    meta.unshift(ev.nickname || (ev.is_admin ? `You (${ev.device})` : displayName(null, ev.who, ev.device)));
     li.innerHTML = `<time>${escapeHtml(fmt(ev.at, MY_TZ, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</time>
       <div><p class="what ${cls}">${escapeHtml(what)}</p><p class="meta">${escapeHtml(meta.join(' · '))}</p></div>`;
     tl.append(li);

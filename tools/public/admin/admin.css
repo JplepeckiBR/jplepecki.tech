@@ -175,3 +175,7 @@ em { font-style: normal; color: var(--text-muted); font-size: 13px; }
 .who-pill.her { border-color: #ef5f86; color: #ff9bb6; }
 .who-pill.friend { border-color: var(--accent); color: var(--accent); }
 .event .who-name { color: var(--text); }
+
+.who-pill.you { border-color: #6fa8dc; color: #9cc6ef; }
+.consent-check.testing { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; padding: 10px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: 14px; color: var(--text); cursor: pointer; }
+.consent-check.testing input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }

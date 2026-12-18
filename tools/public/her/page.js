@@ -222,7 +222,16 @@ async function main() {
   skew = state.now - Date.now();
   $('#loading').hidden = true;
   preview = Boolean(state.preview);
-  $('#preview').hidden = !preview;
+  // The server's cookie id wins, so this browser and the server always agree on who it is.
+  if (state.device_id) {
+    try {
+      localStorage.setItem('countdown:device', state.device_id);
+    } catch { /* private mode */ }
+  }
+  $('#preview').hidden = !state.admin;
+  $('#preview').textContent = preview
+    ? 'preview mode · nothing you do here is logged'
+    : 'testing mode · your visits are being logged';
 
   const { title, intro, signoff, villa_text, recoupling_at } = state.settings;
   $('#intro-title').textContent = title;

@@ -1,7 +1,7 @@
 // Her side of the countdown. Every call must carry the secret link key in `x-key`.
 // The server is the only thing that decides whether an envelope is open; the
 // countdown in the browser is decoration.
-import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, getConfig, isAdmin } from '../../../lib/core.js';
+import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, getConfig, isAdmin, getCookie } from '../../../lib/core.js';
 
 const DEFAULT_EARLY = [
   'Too early. This one opens in {countdown}. The villa has been notified.',
@@ -35,19 +35,30 @@ async function settings(env) {
 }
 
 // `preview` is true for JP's own (admin-signed-in) browser, which is never logged.
+// Device id: an HttpOnly first-party cookie set by the server (survives Safari's
+// 7-day wipe of script storage), falling back to the id the page sends.
+const DEVICE_COOKIE = 'jp_dev';
+const DEVICE_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 function deviceIdOf(request) {
-  return String(request.headers.get('x-device') || '').slice(0, 64) || null;
+  const fromCookie = getCookie(request, DEVICE_COOKIE);
+  if (fromCookie && DEVICE_ID_RE.test(fromCookie)) return fromCookie;
+  const fromHeader = String(request.headers.get('x-device') || '');
+  return DEVICE_ID_RE.test(fromHeader) ? fromHeader : null;
+}
+function deviceCookie(id) {
+  return `${DEVICE_COOKIE}=${id}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${400 * 86400}`;
 }
 
 // Remember every device that opens the page, so JP can name it in admin.
-async function touchDevice(env, request, now) {
+async function touchDevice(env, request, now, admin) {
   const id = deviceIdOf(request);
   if (!id) return;
   await env.DB.prepare(
-    `INSERT INTO devices (device_id, label, first_seen, last_seen) VALUES (?, ?, ?, ?)
-     ON CONFLICT(device_id) DO UPDATE SET last_seen = excluded.last_seen, label = excluded.label`,
+    `INSERT INTO devices (device_id, label, first_seen, last_seen, is_admin) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(device_id) DO UPDATE SET last_seen = excluded.last_seen, label = excluded.label,
+       is_admin = MAX(devices.is_admin, excluded.is_admin)`,
   )
-    .bind(id, deviceLabel(request.headers.get('user-agent') || ''), now, now)
+    .bind(id, deviceLabel(request.headers.get('user-agent') || ''), now, now, admin ? 1 : 0)
     .run();
 }
 
@@ -74,7 +85,12 @@ export async function onRequest({ request, env, params }) {
   }
   const route = (params.path || []).join('/');
   const now = Date.now();
-  const previewMode = await isAdmin(request, cfg);
+  const admin = await isAdmin(request, cfg);
+  let previewMode = false;
+  if (admin) {
+    const t = await env.DB.prepare("SELECT value FROM settings WHERE key = 'log_admin'").first();
+    previewMode = t?.value !== '1'; // testing mode logs JP's own visits like anyone else's
+  }
 
   // sendBeacon can't set headers, so the tracking endpoint takes the key in the body.
   if (route === 'track' && request.method === 'POST') {
@@ -90,14 +106,23 @@ export async function onRequest({ request, env, params }) {
 
   const key = request.headers.get('x-key') || '';
   if (!(await safeEqual(key, cfg.secretPath))) return notFound();
-  if (!previewMode) await touchDevice(env, request, now);
+  // Every device is listed in admin, JP's own included (tagged), even when its activity isn't logged.
+  await touchDevice(env, request, now, admin);
 
   if (route === 'state' && request.method === 'GET') {
     const { results } = await env.DB.prepare(
       'SELECT id, title, unlock_at, password, video_key FROM entries ORDER BY unlock_at ASC, id ASC',
     ).all();
+    let deviceId = deviceIdOf(request);
+    const headers = {};
+    if (!getCookie(request, DEVICE_COOKIE)) {
+      deviceId = deviceId || crypto.randomUUID();
+      headers['set-cookie'] = deviceCookie(deviceId);
+    }
     return json({
       now,
+      device_id: deviceId,
+      admin,
       preview: previewMode,
       settings: await settings(env),
       entries: results.map((e) => ({
@@ -108,7 +133,7 @@ export async function onRequest({ request, env, params }) {
         needs_password: e.password !== '',
         has_video: Boolean(e.video_key),
       })),
-    });
+    }, 200, headers);
   }
 
   if (route === 'visit' && request.method === 'POST') {
@@ -129,7 +154,7 @@ export async function onRequest({ request, env, params }) {
     } catch {
       return json({ error: 'bad request' }, 400);
     }
-    const deviceId = String(body.device_id || '').slice(0, 64);
+    const deviceId = deviceIdOf(request) || String(body.device_id || '').slice(0, 64);
     const choice = body.choice === 'full' ? 'full' : 'basic';
     if (!deviceId) return json({ error: 'bad request' }, 400);
     if (!previewMode) {
@@ -209,7 +234,7 @@ const KINDS = new Set(['session', 'ping', 'video', 'geo']);
 
 async function track(previewMode, env, request, body, now) {
   if (previewMode) return json({ ok: true, preview: true });
-  const deviceId = String(body.device_id || '').slice(0, 64);
+  const deviceId = deviceIdOf(request) || String(body.device_id || '').slice(0, 64);
   const sessionId = String(body.session_id || '').slice(0, 64);
   if (!deviceId || !sessionId) return json({ error: 'bad request' }, 400);
   const consent = await env.DB.prepare('SELECT choice, precise FROM consents WHERE device_id = ?').bind(deviceId).first();

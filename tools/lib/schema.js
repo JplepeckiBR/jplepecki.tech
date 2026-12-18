@@ -64,4 +64,5 @@ export const SCHEMA = [
 // a 'duplicate column' error means it already ran and is ignored.
 export const ALTERS = [
   'ALTER TABLE events ADD COLUMN device_id TEXT',
+  'ALTER TABLE devices ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0',
 ];

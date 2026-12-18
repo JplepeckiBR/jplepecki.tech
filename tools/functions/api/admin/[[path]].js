@@ -3,7 +3,7 @@ import { json, notFound, makeToken, isAdmin, getConfig, getAdminHash, hashPasswo
 
 const SESSION_DAYS = 45;
 const ENTRY_FIELDS = ['title', 'unlock_at', 'password', 'body', 'early_message', 'wrong_message'];
-const SETTING_KEYS = ['title', 'intro', 'signoff', 'villa_text', 'recoupling_at'];
+const SETTING_KEYS = ['title', 'intro', 'signoff', 'villa_text', 'recoupling_at', 'log_admin'];
 
 function cookie(value, maxAge) {
   return `jp_admin=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
@@ -226,7 +226,7 @@ export async function onRequest({ request, env, params }) {
   // ---- activity ------------------------------------------------------------
   if (route === 'events' && method === 'GET') {
     const { results } = await env.DB.prepare(
-      `SELECT ev.*, en.title AS entry_title, en.unlock_at AS entry_unlock_at, d.nickname, d.who
+      `SELECT ev.*, en.title AS entry_title, en.unlock_at AS entry_unlock_at, d.nickname, d.who, d.is_admin
        FROM events ev
        LEFT JOIN entries en ON en.id = ev.entry_id
        LEFT JOIN devices d ON d.device_id = ev.device_id
