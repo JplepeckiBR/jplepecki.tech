@@ -500,8 +500,12 @@ $('#clear-activity').addEventListener('click', async () => {
 
 // ---------------------------------------------------------------- setup
 
+// The printed QR must always point at the real domain, even when admin is opened
+// on the *.pages.dev address or a preview deployment.
+const PUBLIC_ORIGIN = 'https://tools.jplepecki.tech';
 function secretUrl() {
-  return `${location.origin}/l/${state.secret_path}`;
+  const origin = location.hostname.endsWith('.pages.dev') ? PUBLIC_ORIGIN : location.origin;
+  return `${origin}/l/${state.secret_path}`;
 }
 
 function renderSetup() {
