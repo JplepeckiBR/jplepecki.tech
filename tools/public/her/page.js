@@ -1,4 +1,9 @@
 // Her page. The key is the last path segment of the secret link.
+import { createTracker, deviceId } from '/her/track.js';
+
+const CONSENT_KEY = 'countdown:consent';
+let tracker = null;
+let preview = false;
 const KEY = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
 const STORE = 'countdown:opened';
 
@@ -71,6 +76,8 @@ function openLetter(card, entry) {
     const v = $('video', wrap);
     v.src = entry.video.url;
     wrap.hidden = false;
+    card.video = v;
+    if (tracker) tracker.watchVideo(v, entry.id);
   }
   card.opened = true;
 }
@@ -134,6 +141,64 @@ function tick() {
   }
 }
 
+// ---- consent ------------------------------------------------------------------
+function storedConsent() {
+  try {
+    return JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function startTracking(precise) {
+  if (tracker || preview) return;
+  tracker = createTracker({ key: KEY, precise });
+  for (const card of cards.values()) {
+    tracker.watchEnvelope(card.el, card.entry.id);
+    if (card.video) tracker.watchVideo(card.video, card.entry.id);
+  }
+}
+
+async function saveConsent(choice, precise) {
+  try {
+    localStorage.setItem(CONSENT_KEY, JSON.stringify({ choice, precise, at: Date.now() }));
+  } catch { /* private mode */ }
+  await api('consent', { device_id: deviceId(), choice, precise }).catch(() => {});
+}
+
+function showConsent() {
+  const c = storedConsent();
+  $('#consent-precise').checked = Boolean(c?.precise);
+  $('#consent').hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#consent-full').focus();
+}
+
+function closeConsent() {
+  $('#consent').hidden = true;
+  document.body.style.overflow = '';
+}
+
+$('#consent-full').addEventListener('click', async () => {
+  const precise = $('#consent-precise').checked;
+  $('#consent-full').disabled = true;
+  await saveConsent('full', precise);
+  $('#consent-full').disabled = false;
+  closeConsent();
+  startTracking(precise);
+});
+
+$('#consent-basic').addEventListener('click', async () => {
+  $('#consent-basic').disabled = true;
+  await saveConsent('basic', false);
+  $('#consent-basic').disabled = false;
+  closeConsent();
+  // Stop tracking on this page right away; the server already deleted the extra data.
+  if (tracker) location.reload();
+});
+
+$('#privacy-link').addEventListener('click', showConsent);
+
 async function main() {
   let state;
   try {
@@ -145,6 +210,8 @@ async function main() {
   }
   skew = state.now - Date.now();
   $('#loading').hidden = true;
+  preview = Boolean(state.preview);
+  $('#preview').hidden = !preview;
 
   const { title, intro, signoff, villa_text, recoupling_at } = state.settings;
   $('#intro-title').textContent = title;
@@ -178,6 +245,14 @@ async function main() {
   }
 
   api('visit', {}).catch(() => {});
+
+  const consent = storedConsent();
+  if (!consent) showConsent();
+  else {
+    // Re-send the stored choice so the server always agrees with this device.
+    if (!preview) api('consent', { device_id: deviceId(), choice: consent.choice, precise: consent.precise }).catch(() => {});
+    if (consent.choice === 'full') startTracking(consent.precise);
+  }
 }
 
 main();

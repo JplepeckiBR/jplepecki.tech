@@ -32,4 +32,22 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS login_failures (
   at INTEGER NOT NULL
 )`,
+  `CREATE TABLE IF NOT EXISTS consents (
+  device_id  TEXT PRIMARY KEY,
+  choice     TEXT NOT NULL,
+  precise    INTEGER NOT NULL DEFAULT 0,
+  device     TEXT,
+  at         INTEGER NOT NULL
+)`,
+  `CREATE TABLE IF NOT EXISTS analytics (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id  TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  entry_id   INTEGER,
+  data       TEXT,
+  at         INTEGER NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS analytics_session ON analytics (session_id, kind)`,
+  `CREATE INDEX IF NOT EXISTS analytics_at ON analytics (at DESC)`,
 ];

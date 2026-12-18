@@ -50,7 +50,35 @@
 <symbol id="heart" viewBox="0 0 24 22"><path d="M12 21.3 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5z" fill="currentColor"/></symbol>
 <symbol id="phone" viewBox="0 0 16 24"><rect x="1.5" y="1" width="13" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5.5" y="3.2" width="5" height="1.6" rx=".8" fill="currentColor"/></symbol>
 </svg>
+  <!-- Consent: shown once per device, before anything is tracked -->
+  <div class="consent-wrap" id="consent" hidden>
+    <section class="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+      <p class="text-alert mono"><svg class="ico" aria-hidden="true"><use href="#phone"/></svg> I've got a text!</p>
+      <h2 id="consent-title">Villa rules: producers are watching</h2>
+      <p>Before you open anything, choose how much this page records. JP sees it all in his admin page.</p>
+      <p class="consent-sub mono">track everything records:</p>
+      <ul>
+        <li>when you visit, for how long, and how far you scroll</li>
+        <li>which envelopes you look at, and for how long</li>
+        <li>how you watch each vlog: plays, pauses, skips, rewatches, how much you watched</li>
+        <li>your device: model, browser, screen, language, battery, connection</li>
+        <li>your approximate location (city and network), from your internet connection</li>
+      </ul>
+      <label class="consent-check">
+        <input type="checkbox" id="consent-precise">
+        <span>Also share my precise location (your phone will ask)</span>
+      </label>
+      <div class="consent-actions">
+        <button type="button" class="btn-full" id="consent-full">I'm in, track everything</button>
+        <button type="button" class="btn-basic" id="consent-basic">Just the basics</button>
+      </div>
+      <p class="consent-foot">Basics means only: when you open the page, open an envelope, or try a password. You can change your mind any time from the link at the bottom; switching to basics deletes the extra data.</p>
+    </section>
+  </div>
+
   <main class="desk">
+    <p class="preview mono" id="preview" hidden>preview mode · nothing you do here is logged</p>
+
     <!-- Villa phone: the Love Island bit -->
     <section class="villa" id="villa" hidden aria-label="Villa phone">
       <div class="phone-screen">
@@ -87,6 +115,7 @@
       </div>
       <p class="coupled mono">coupled up · BOS ⇄ RIO</p>
       <p class="signoff" id="signoff" hidden></p>
+      <button type="button" class="privacy-link mono" id="privacy-link">villa rules · what JP can see</button>
     </footer>
   </main>
 

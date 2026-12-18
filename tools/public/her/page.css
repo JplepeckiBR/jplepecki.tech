@@ -205,3 +205,38 @@ html, body { overflow-x: clip; }
 @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } }
 .coupled { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.08em; color: var(--text); opacity: 0.85; }
 .couple .signoff { margin-top: 14px; }
+
+/* ---- consent ------------------------------------------------------------------ */
+.consent-wrap {
+  position: fixed; inset: 0; z-index: 50; overflow-y: auto;
+  display: grid; place-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  background: rgba(14, 22, 18, 0.72); backdrop-filter: blur(3px);
+}
+.consent {
+  width: 100%; max-width: 440px; padding: 22px 20px 18px;
+  background: var(--pink); color: #2a0d17; border-radius: 26px;
+  border: 10px solid #19181c; box-shadow: var(--shadow-object);
+}
+.consent h2 { margin: 0 0 8px; font-size: 23px; line-height: 1.2; }
+.consent p { margin: 0 0 10px; font-size: 16px; line-height: 1.5; }
+.consent-sub { font-size: 12px !important; text-transform: uppercase; letter-spacing: 0.08em; margin: 14px 0 6px !important; }
+.consent ul { margin: 0 0 14px; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+.consent li { margin-bottom: 3px; }
+.consent-check { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+.consent-check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: #19181c; }
+.consent-actions { display: grid; gap: 8px; }
+.consent-actions button {
+  min-height: 48px; border-radius: 12px; border: 0; cursor: pointer;
+  font-family: var(--font-mono); font-size: 15px; font-weight: 600;
+}
+.btn-full { background: #19181c; color: #fff; }
+.btn-basic { background: rgba(255, 255, 255, 0.55); color: #2a0d17; }
+.consent-foot { margin: 12px 0 0 !important; font-size: 13px !important; opacity: 0.85; }
+.consent-actions button:disabled { opacity: 0.6; cursor: wait; }
+
+.preview { margin: 0 0 14px; padding: 6px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); color: var(--accent); font-size: 12px; text-align: center; }
+.privacy-link {
+  margin: 22px auto 0; display: block; padding: 8px 12px; border: 0; background: none; cursor: pointer;
+  color: var(--text); opacity: 0.7; font-size: 12px; text-decoration: underline; text-underline-offset: 3px;
+}

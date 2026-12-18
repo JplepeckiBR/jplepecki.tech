@@ -435,7 +435,148 @@ const KIND = {
   open: ['Opened', 'open'],
 };
 
+// ---- opt-in analytics ----------------------------------------------------------------
+const dur = (ms) => {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+const when = (ms) => fmt(ms, MY_TZ, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const kv = (pairs) =>
+  `<dl class="kv">${pairs
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd>`)
+    .join('')}</dl>`;
+
+function deviceName(info) {
+  if (!info) return 'Unknown device';
+  const model = info.ua_hints?.model;
+  return model ? `${model} · ${info.device || ''}` : info.device || 'Unknown device';
+}
+function place(net) {
+  if (!net) return null;
+  return [net.city, net.region, net.country].filter(Boolean).join(', ') || null;
+}
+
+async function loadAnalytics() {
+  const a = await api('analytics');
+  const out = [];
+
+  // consent
+  const c = a.consents;
+  out.push(`<div class="an-card"><h3>Her privacy choice</h3>${
+    c.length
+      ? c
+          .map(
+            (x) =>
+              `<p><span class="consent-pill ${x.choice}">${x.choice === 'full' ? 'track everything' : 'just the basics'}</span> ${
+                x.choice === 'full' ? (x.precise ? '· precise location on' : '· precise location off') : ''
+              }<br><span class="muted">${escapeHtml(x.device || '')} · chosen ${escapeHtml(when(x.at))}</span></p>`,
+          )
+          .join('')
+      : '<p class="muted">She hasn\'t opened the page yet, so no choice has been made.</p>'
+  }</div>`);
+
+  if (!a.sessions.length) {
+    out.push('<div class="an-card"><h3>Analytics</h3><p class="muted">Nothing yet. This fills in once she opens the page and picks “track everything”.</p></div>');
+    $('#analytics').innerHTML = out.join('');
+    return;
+  }
+
+  // totals
+  const total = a.sessions.reduce((n, s) => n + s.active_ms, 0);
+  const longest = a.sessions.reduce((m, s) => Math.max(m, s.active_ms), 0);
+  out.push(`<div class="stats">${[
+    ['sessions', a.sessions.length],
+    ['time on page', dur(total)],
+    ['avg visit', dur(total / a.sessions.length)],
+    ['longest', dur(longest)],
+  ]
+    .map(([l, n]) => `<div class="stat"><b>${escapeHtml(String(n))}</b><span>${l}</span></div>`)
+    .join('')}</div>`);
+
+  // when she visits, by hour in her time zone
+  const hours = Array(24).fill(0);
+  for (const s of a.sessions) hours[Number(partsIn(s.start, HER_TZ).hour) % 24]++;
+  const peak = Math.max(...hours, 1);
+  out.push(`<div class="an-card"><h3>When she visits (Boston time)</h3>
+    <div class="hours">${hours.map((n, h) => `<div title="${h}:00 · ${n}" style="height:${(n / peak) * 100}%"></div>`).join('')}</div>
+    <div class="hours-axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div>`);
+
+  // videos
+  if (a.videos.length) {
+    out.push(`<div class="an-card"><h3>Vlogs</h3>${a.videos
+      .map(
+        (v) => `<div class="vid"><div class="bar-row"><div class="label"><span>${escapeHtml(v.title)}</span><span>${v.max_pct}% watched</span></div>
+        <div class="bar"><i style="width:${v.max_pct}%"></i></div></div>
+        <p class="meta">${v.plays} plays · ${v.finishes} finished · ${Math.max(0, v.plays - 1)} rewatches · ${dur(v.play_time_s * 1000)} watching · ${v.pauses} pauses · ${v.seeks} skips${v.fullscreen ? ' · fullscreen' : ''}</p>
+        <p class="meta">last watched ${escapeHtml(when(v.last))}</p></div>`,
+      )
+      .join('')}</div>`);
+  }
+
+  // attention per envelope
+  if (a.dwell.length) {
+    const top = a.dwell[0].ms || 1;
+    out.push(`<div class="an-card"><h3>Envelopes she looked at longest</h3>${a.dwell
+      .map(
+        (d) => `<div class="bar-row"><div class="label"><span>${escapeHtml(d.title)}</span><span>${dur(d.ms)}</span></div>
+        <div class="bar"><i style="width:${(d.ms / top) * 100}%"></i></div></div>`,
+      )
+      .join('')}</div>`);
+  }
+
+  // devices
+  out.push(`<div class="an-card"><h3>Devices</h3>${a.devices
+    .map((d) => {
+      const i = d.info || {};
+      const geo = d.geo && d.geo.lat ? `${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)} (±${d.geo.accuracy_m} m)` : null;
+      return `<div class="session"><p><b>${escapeHtml(deviceName(i))}</b></p>${kv([
+        ['area', place(i.net)],
+        ['network', i.net?.isp],
+        ['precise', geo],
+        ['sessions', `${d.sessions} · ${dur(d.active_ms)} total`],
+        ['first / last', `${when(d.first)} → ${when(d.last)}`],
+        ['screen', i.screen ? `${i.screen.w}×${i.screen.h} @${i.screen.dpr}x` : null],
+        ['os version', i.ua_hints?.platformVersion ? `${i.ua_hints.platform} ${i.ua_hints.platformVersion}` : null],
+        ['language', (i.languages || []).join(', ')],
+        ['time zone', i.tz],
+        ['battery', i.battery ? `${i.battery.level}%${i.battery.charging ? ' · charging' : ''}` : null],
+        ['connection', i.connection ? [i.connection.type, i.connection.effective].filter(Boolean).join(' · ') : null],
+        ['theme', i.dark === undefined ? null : i.dark ? 'dark mode' : 'light mode'],
+        ['home screen app', i.standalone ? 'yes' : null],
+      ])}${geo ? `<p><a href="https://www.openstreetmap.org/?mlat=${d.geo.lat}&mlon=${d.geo.lon}#map=15/${d.geo.lat}/${d.geo.lon}" target="_blank" rel="noopener">open map</a></p>` : ''}</div>`;
+    })
+    .join('')}</div>`);
+
+  // sessions
+  out.push(`<div class="an-card"><h3>Visits</h3>${a.sessions
+    .map((s) => {
+      const i = s.info || {};
+      const dwell = Object.entries(s.dwell || {})
+        .sort((x, y) => y[1] - x[1])
+        .map(([id, ms]) => `${a.titles[id] || 'Untitled'} ${dur(ms)}`)
+        .join(' · ');
+      return `<details class="session"><summary>${escapeHtml(when(s.start))} <span>· ${escapeHtml(dur(s.active_ms))} · ${escapeHtml(deviceName(i))}</span></summary>${kv([
+        ['area', place(i.net)],
+        ['time on page', `${dur(s.active_ms)} active · ${dur(s.wall_ms)} open`],
+        ['scrolled', `${s.scroll_max}%`],
+        ['looked at', dwell],
+        ['arrived', i.from_qr ? 'by scanning the QR / opening the link' : i.referrer || null],
+        ['battery', i.battery ? `${i.battery.level}%${i.battery.charging ? ' · charging' : ''}` : null],
+        ['connection', i.connection ? [i.connection.type, i.connection.effective].filter(Boolean).join(' · ') : null],
+        ['local time', i.local_time],
+      ])}</details>`;
+    })
+    .join('')}</div>`);
+
+  $('#analytics').innerHTML = out.join('');
+}
+
 async function loadActivity() {
+  loadAnalytics().catch((e) => ($('#analytics').innerHTML = `<p class="muted">Analytics failed to load: ${escapeHtml(e.message)}</p>`));
   const { events } = await api('events');
   const counts = { visit: 0, early: 0, wrong: 0, open: 0 };
   for (const e of events) counts[e.kind] = (counts[e.kind] || 0) + 1;
@@ -491,7 +632,7 @@ async function checkNewActivity() {
 
 $('#refresh-activity').addEventListener('click', () => loadActivity().then(() => toast('Updated')));
 $('#clear-activity').addEventListener('click', async () => {
-  if (!confirm('Clear the whole activity log? Early-try counts reset too.')) return;
+  if (!confirm('Clear the whole activity log and all analytics? Early-try counts reset too. This cannot be undone.')) return;
   await api('events', { method: 'DELETE' });
   await loadActivity();
   await reloadState();

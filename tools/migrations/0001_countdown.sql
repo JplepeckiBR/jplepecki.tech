@@ -35,3 +35,24 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS login_failures (
   at INTEGER NOT NULL
 );
+
+-- Opt-in analytics. Only written for devices whose consent choice is 'full'.
+CREATE TABLE IF NOT EXISTS consents (
+  device_id  TEXT PRIMARY KEY,
+  choice     TEXT NOT NULL,          -- full | basic
+  precise    INTEGER NOT NULL DEFAULT 0,
+  device     TEXT,
+  at         INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS analytics (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id  TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  kind       TEXT NOT NULL,          -- session | ping | video | geo
+  entry_id   INTEGER,
+  data       TEXT,                   -- JSON
+  at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS analytics_session ON analytics (session_id, kind);
+CREATE INDEX IF NOT EXISTS analytics_at ON analytics (at DESC)

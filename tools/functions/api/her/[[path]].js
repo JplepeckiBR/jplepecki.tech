@@ -1,7 +1,7 @@
 // Her side of the countdown. Every call must carry the secret link key in `x-key`.
 // The server is the only thing that decides whether an envelope is open; the
 // countdown in the browser is decoration.
-import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, getConfig } from '../../../lib/core.js';
+import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, getConfig, isAdmin } from '../../../lib/core.js';
 
 const DEFAULT_EARLY = [
   'Too early. This one opens in {countdown}. The villa has been notified.',
@@ -34,7 +34,9 @@ async function settings(env) {
   };
 }
 
-async function log(env, request, entryId, kind, typed = null) {
+// `preview` is true for JP's own (admin-signed-in) browser, which is never logged.
+async function log(preview, env, request, entryId, kind, typed = null) {
+  if (preview) return;
   await env.DB.prepare('INSERT INTO events (entry_id, kind, typed, device, at) VALUES (?, ?, ?, ?, ?)')
     .bind(entryId, kind, typed ? String(typed).slice(0, 120) : null, deviceLabel(request.headers.get('user-agent') || ''), Date.now())
     .run();
@@ -47,11 +49,24 @@ export async function onRequest({ request, env, params }) {
   } catch {
     return notFound();
   }
-  const key = request.headers.get('x-key') || '';
-  if (!(await safeEqual(key, cfg.secretPath))) return notFound();
-
   const route = (params.path || []).join('/');
   const now = Date.now();
+  const previewMode = await isAdmin(request, cfg);
+
+  // sendBeacon can't set headers, so the tracking endpoint takes the key in the body.
+  if (route === 'track' && request.method === 'POST') {
+    let body;
+    try {
+      body = JSON.parse(await request.text());
+    } catch {
+      return json({ error: 'bad request' }, 400);
+    }
+    if (!(await safeEqual(String(body.key || ''), cfg.secretPath))) return notFound();
+    return track(previewMode, env, request, body, now);
+  }
+
+  const key = request.headers.get('x-key') || '';
+  if (!(await safeEqual(key, cfg.secretPath))) return notFound();
 
   if (route === 'state' && request.method === 'GET') {
     const { results } = await env.DB.prepare(
@@ -59,6 +74,7 @@ export async function onRequest({ request, env, params }) {
     ).all();
     return json({
       now,
+      preview: previewMode,
       settings: await settings(env),
       entries: results.map((e) => ({
         id: e.id,
@@ -74,8 +90,31 @@ export async function onRequest({ request, env, params }) {
   if (route === 'visit' && request.method === 'POST') {
     // One visit per 20 minutes is enough signal.
     const last = await env.DB.prepare("SELECT at FROM events WHERE kind = 'visit' ORDER BY at DESC LIMIT 1").first();
-    if (!last || now - last.at > 20 * 60 * 1000) await log(env, request, null, 'visit');
+    if (!last || now - last.at > 20 * 60 * 1000) await log(previewMode, env, request, null, 'visit');
     return json({ ok: true });
+  }
+
+  if (route === 'consent' && request.method === 'POST') {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: 'bad request' }, 400);
+    }
+    const deviceId = String(body.device_id || '').slice(0, 64);
+    const choice = body.choice === 'full' ? 'full' : 'basic';
+    if (!deviceId) return json({ error: 'bad request' }, 400);
+    if (!previewMode) {
+      await env.DB.prepare(
+        `INSERT INTO consents (device_id, choice, precise, device, at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(device_id) DO UPDATE SET choice = excluded.choice, precise = excluded.precise, at = excluded.at`,
+      )
+        .bind(deviceId, choice, body.precise ? 1 : 0, deviceLabel(request.headers.get('user-agent') || ''), now)
+        .run();
+      // Switching to basic deletes what full mode had collected on this device.
+      if (choice === 'basic') await env.DB.prepare('DELETE FROM analytics WHERE device_id = ?').bind(deviceId).run();
+    }
+    return json({ ok: true, choice });
   }
 
   if (route === 'open' && request.method === 'POST') {
@@ -93,10 +132,12 @@ export async function onRequest({ request, env, params }) {
 
     if (now < entry.unlock_at) {
       if (body.auto) return json({ status: 'early', silent: true });
-      await log(env, request, entry.id, 'early', typed);
-      const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE entry_id = ? AND kind = 'early'")
+      await log(previewMode, env, request, entry.id, 'early', typed);
+      const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE entry_id = ? AND kind = 'early'")
         .bind(entry.id)
         .first();
+      // In preview nothing is logged, so count this try as #1.
+      const n = Math.max(1, row.n);
       const tpl = entry.early_message || DEFAULT_EARLY[Math.min(n, DEFAULT_EARLY.length) - 1];
       return json({
         status: 'early',
@@ -107,14 +148,14 @@ export async function onRequest({ request, env, params }) {
     }
 
     if (!rightPassword) {
-      if (!body.auto) await log(env, request, entry.id, 'wrong', typed);
+      if (!body.auto) await log(previewMode, env, request, entry.id, 'wrong', typed);
       return json({ status: 'wrong', message: entry.wrong_message || DEFAULT_WRONG });
     }
 
     const opened = await env.DB.prepare("SELECT 1 FROM events WHERE entry_id = ? AND kind = 'open' LIMIT 1")
       .bind(entry.id)
       .first();
-    if (!opened) await log(env, request, entry.id, 'open');
+    if (!opened) await log(previewMode, env, request, entry.id, 'open');
 
     let video = null;
     if (entry.video_key) {
@@ -128,4 +169,62 @@ export async function onRequest({ request, env, params }) {
   }
 
   return notFound();
+}
+
+// ---- opt-in analytics -------------------------------------------------------
+// Accepted only from devices whose stored consent is 'full'. The server adds
+// what Cloudflare knows about the request (approximate city, network) to the
+// first event of each session; nothing else is looked up.
+const KINDS = new Set(['session', 'ping', 'video', 'geo']);
+
+async function track(previewMode, env, request, body, now) {
+  if (previewMode) return json({ ok: true, preview: true });
+  const deviceId = String(body.device_id || '').slice(0, 64);
+  const sessionId = String(body.session_id || '').slice(0, 64);
+  if (!deviceId || !sessionId) return json({ error: 'bad request' }, 400);
+  const consent = await env.DB.prepare('SELECT choice, precise FROM consents WHERE device_id = ?').bind(deviceId).first();
+  if (consent?.choice !== 'full') return json({ ok: false, reason: 'no consent' });
+
+  const events = Array.isArray(body.events) ? body.events.slice(0, 100) : [];
+  const stmts = [];
+  for (const ev of events) {
+    if (!KINDS.has(ev.kind)) continue;
+    if (ev.kind === 'geo' && !consent.precise) continue;
+    let data = ev.data && typeof ev.data === 'object' ? ev.data : {};
+    if (ev.kind === 'session') {
+      const cf = request.cf || {};
+      data = {
+        ...data,
+        net: {
+          city: cf.city || null,
+          region: cf.region || null,
+          country: cf.country || null,
+          postal: cf.postalCode || null,
+          tz: cf.timezone || null,
+          lat: cf.latitude || null,
+          lon: cf.longitude || null,
+          isp: cf.asOrganization || null,
+          colo: cf.colo || null,
+          http: cf.httpProtocol || null,
+        },
+        ua_full: request.headers.get('user-agent') || '',
+        device: deviceLabel(request.headers.get('user-agent') || ''),
+      };
+    }
+    const text = JSON.stringify(data);
+    if (text.length > 8000) continue;
+    const at = Number.isFinite(ev.at) && Math.abs(ev.at - now) < 864e5 ? Math.round(ev.at) : now;
+    stmts.push(
+      env.DB.prepare('INSERT INTO analytics (device_id, session_id, kind, entry_id, data, at) VALUES (?, ?, ?, ?, ?, ?)').bind(
+        deviceId,
+        sessionId,
+        ev.kind,
+        Number.isFinite(ev.entry_id) ? ev.entry_id : null,
+        text,
+        at,
+      ),
+    );
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true, stored: stmts.length });
 }

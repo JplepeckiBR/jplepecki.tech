@@ -234,8 +234,87 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (route === 'events' && method === 'DELETE') {
-    await env.DB.prepare('DELETE FROM events').run();
+    await env.DB.batch([env.DB.prepare('DELETE FROM events'), env.DB.prepare('DELETE FROM analytics')]);
     return json({ ok: true });
+  }
+
+  // ---- opt-in analytics summary ----------------------------------------------
+  if (route === 'analytics' && method === 'GET') {
+    const [consents, rows, entries] = await Promise.all([
+      env.DB.prepare('SELECT * FROM consents ORDER BY at DESC').all(),
+      env.DB.prepare('SELECT device_id, session_id, kind, entry_id, data, at FROM analytics ORDER BY at ASC LIMIT 20000').all(),
+      env.DB.prepare('SELECT id, title FROM entries').all(),
+    ]);
+    const titles = Object.fromEntries(entries.results.map((e) => [e.id, e.title]));
+    const sessions = new Map();
+    const devices = new Map();
+    const videoLast = new Map(); // session|entry -> stats
+
+    for (const r of rows.results) {
+      let data = {};
+      try {
+        data = JSON.parse(r.data || '{}');
+      } catch { /* skip */ }
+      let s = sessions.get(r.session_id);
+      if (!s) {
+        s = { session_id: r.session_id, device_id: r.device_id, start: r.at, end: r.at, active_ms: 0, wall_ms: 0, scroll_max: 0, dwell: {}, info: null, geo: null };
+        sessions.set(r.session_id, s);
+      }
+      s.end = Math.max(s.end, r.at);
+      if (r.kind === 'session') s.info = data;
+      if (r.kind === 'ping') {
+        s.active_ms = Math.max(s.active_ms, data.active_ms || 0);
+        s.wall_ms = Math.max(s.wall_ms, data.wall_ms || 0);
+        s.scroll_max = Math.max(s.scroll_max, data.scroll_max || 0);
+        s.dwell = data.dwell || s.dwell;
+      }
+      if (r.kind === 'geo') s.geo = data;
+      if (r.kind === 'video' && r.entry_id) videoLast.set(`${r.session_id}|${r.entry_id}`, { entry_id: r.entry_id, at: r.at, ...data });
+    }
+
+    for (const s of sessions.values()) {
+      let d = devices.get(s.device_id);
+      if (!d) {
+        d = { device_id: s.device_id, sessions: 0, active_ms: 0, first: s.start, last: s.end, info: null, geo: null };
+        devices.set(s.device_id, d);
+      }
+      d.sessions++;
+      d.active_ms += s.active_ms;
+      d.first = Math.min(d.first, s.start);
+      d.last = Math.max(d.last, s.end);
+      if (s.info) d.info = s.info;
+      if (s.geo && !s.geo.denied) d.geo = s.geo;
+    }
+
+    const videos = {};
+    for (const v of videoLast.values()) {
+      const a = (videos[v.entry_id] ||= { entry_id: v.entry_id, title: titles[v.entry_id] || 'Untitled', sessions: 0, plays: 0, finishes: 0, play_time_s: 0, max_pct: 0, seeks: 0, pauses: 0, fullscreen: false, last: 0 });
+      a.sessions++;
+      a.plays += v.plays || 0;
+      a.finishes += v.finishes || 0;
+      a.play_time_s += v.play_time_s || 0;
+      a.seeks += v.seeks || 0;
+      a.pauses += v.pauses || 0;
+      a.max_pct = Math.max(a.max_pct, v.watched_pct || 0);
+      a.fullscreen = a.fullscreen || Boolean(v.fullscreen);
+      a.last = Math.max(a.last, v.at);
+      a.duration = v.duration || a.duration;
+    }
+
+    const dwellTotals = {};
+    for (const s of sessions.values()) for (const [id, ms] of Object.entries(s.dwell || {})) dwellTotals[id] = (dwellTotals[id] || 0) + ms;
+
+    return json({
+      now,
+      consents: consents.results,
+      devices: [...devices.values()].sort((a, b) => b.last - a.last),
+      sessions: [...sessions.values()].sort((a, b) => b.start - a.start).slice(0, 60),
+      videos: Object.values(videos),
+      dwell: Object.entries(dwellTotals)
+        .map(([id, ms]) => ({ entry_id: Number(id), title: titles[id] || 'Untitled', ms }))
+        .sort((a, b) => b.ms - a.ms),
+      titles,
+    });
   }
 
   // ---- settings -----------------------------------------------------------
