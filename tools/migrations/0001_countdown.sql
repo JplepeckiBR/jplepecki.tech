@@ -56,3 +56,14 @@ CREATE TABLE IF NOT EXISTS analytics (
 );
 CREATE INDEX IF NOT EXISTS analytics_session ON analytics (session_id, kind);
 CREATE INDEX IF NOT EXISTS analytics_at ON analytics (at DESC)
+;
+
+-- Every device that has opened her page, with the name JP gives it and who it says it is.
+CREATE TABLE IF NOT EXISTS devices (
+  device_id  TEXT PRIMARY KEY,
+  label      TEXT,                   -- "iPhone · Safari"
+  who        TEXT,                   -- self-reported on the consent screen: her | friend
+  nickname   TEXT,                   -- set by JP in admin
+  first_seen INTEGER NOT NULL,
+  last_seen  INTEGER NOT NULL
+)

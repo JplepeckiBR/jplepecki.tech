@@ -226,8 +226,10 @@ export async function onRequest({ request, env, params }) {
   // ---- activity ------------------------------------------------------------
   if (route === 'events' && method === 'GET') {
     const { results } = await env.DB.prepare(
-      `SELECT ev.*, en.title AS entry_title, en.unlock_at AS entry_unlock_at
-       FROM events ev LEFT JOIN entries en ON en.id = ev.entry_id
+      `SELECT ev.*, en.title AS entry_title, en.unlock_at AS entry_unlock_at, d.nickname, d.who
+       FROM events ev
+       LEFT JOIN entries en ON en.id = ev.entry_id
+       LEFT JOIN devices d ON d.device_id = ev.device_id
        ORDER BY ev.at DESC LIMIT 300`,
     ).all();
     return json({ now, events: results });
@@ -238,13 +240,40 @@ export async function onRequest({ request, env, params }) {
     return json({ ok: true });
   }
 
+  // ---- devices ---------------------------------------------------------------------
+  if (route === 'devices' && method === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT d.*, c.choice, c.precise,
+         (SELECT COUNT(*) FROM events e WHERE e.device_id = d.device_id AND e.kind = 'visit') AS visits,
+         (SELECT COUNT(*) FROM events e WHERE e.device_id = d.device_id AND e.kind = 'early') AS early,
+         (SELECT COUNT(*) FROM events e WHERE e.device_id = d.device_id AND e.kind = 'wrong') AS wrong,
+         (SELECT COUNT(*) FROM events e WHERE e.device_id = d.device_id AND e.kind = 'open') AS opened
+       FROM devices d LEFT JOIN consents c ON c.device_id = d.device_id
+       ORDER BY d.last_seen DESC`,
+    ).all();
+    return json({ devices: results });
+  }
+
+  const deviceMatch = route.match(/^devices\/([A-Za-z0-9-]{1,64})$/);
+  if (deviceMatch && method === 'PUT') {
+    const { nickname } = await readJson(request);
+    await env.DB.prepare('UPDATE devices SET nickname = ? WHERE device_id = ?')
+      .bind(String(nickname || '').trim().slice(0, 60) || null, deviceMatch[1])
+      .run();
+    return json({ ok: true });
+  }
+
   // ---- opt-in analytics summary ----------------------------------------------
   if (route === 'analytics' && method === 'GET') {
-    const [consents, rows, entries] = await Promise.all([
-      env.DB.prepare('SELECT * FROM consents ORDER BY at DESC').all(),
+    const [consents, rows, entries, named] = await Promise.all([
+      env.DB.prepare(
+        'SELECT c.*, d.nickname, d.who FROM consents c LEFT JOIN devices d ON d.device_id = c.device_id ORDER BY c.at DESC',
+      ).all(),
       env.DB.prepare('SELECT device_id, session_id, kind, entry_id, data, at FROM analytics ORDER BY at ASC LIMIT 20000').all(),
       env.DB.prepare('SELECT id, title FROM entries').all(),
+      env.DB.prepare('SELECT device_id, nickname, who FROM devices').all(),
     ]);
+    const names = Object.fromEntries(named.results.map((d) => [d.device_id, { nickname: d.nickname, who: d.who }]));
     const titles = Object.fromEntries(entries.results.map((e) => [e.id, e.title]));
     const sessions = new Map();
     const devices = new Map();
@@ -314,6 +343,7 @@ export async function onRequest({ request, env, params }) {
         .map(([id, ms]) => ({ entry_id: Number(id), title: titles[id] || 'Untitled', ms }))
         .sort((a, b) => b.ms - a.ms),
       titles,
+      names,
     });
   }
 

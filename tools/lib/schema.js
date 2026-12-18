@@ -50,4 +50,18 @@ export const SCHEMA = [
 )`,
   `CREATE INDEX IF NOT EXISTS analytics_session ON analytics (session_id, kind)`,
   `CREATE INDEX IF NOT EXISTS analytics_at ON analytics (at DESC)`,
+  `CREATE TABLE IF NOT EXISTS devices (
+  device_id  TEXT PRIMARY KEY,
+  label      TEXT,
+  who        TEXT,
+  nickname   TEXT,
+  first_seen INTEGER NOT NULL,
+  last_seen  INTEGER NOT NULL
+)`,
+];
+
+// Column additions for databases created before the column existed. Each runs once;
+// a 'duplicate column' error means it already ran and is ignored.
+export const ALTERS = [
+  'ALTER TABLE events ADD COLUMN device_id TEXT',
 ];

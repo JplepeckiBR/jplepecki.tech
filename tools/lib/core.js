@@ -1,5 +1,5 @@
 // Shared helpers for the tools Functions. Plain JS, no dependencies.
-import { SCHEMA } from './schema.js';
+import { SCHEMA, ALTERS } from './schema.js';
 
 const enc = new TextEncoder();
 
@@ -85,6 +85,13 @@ export async function getConfig(env) {
   if (!env.DB || !env.MEDIA) throw new Error('Missing DB or MEDIA binding');
   if (cached) return cached;
   await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+  for (const sql of ALTERS) {
+    try {
+      await env.DB.prepare(sql).run();
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e.message))) throw e;
+    }
+  }
   // INSERT OR IGNORE then re-read: if two first requests race, both end up with the same values.
   await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_secret_path', ?)").bind(randomKey(16)),

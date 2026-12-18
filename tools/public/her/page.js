@@ -25,7 +25,7 @@ function save(id, password) {
 async function api(path, body) {
   const res = await fetch(`/api/her/${path}`, {
     method: body ? 'POST' : 'GET',
-    headers: { 'x-key': KEY, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { 'x-key': KEY, 'x-device': deviceId(), ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw new Error(String(res.status));
@@ -159,16 +159,29 @@ function startTracking(precise) {
   }
 }
 
+const whoChoice = () => document.querySelector('input[name="who"]:checked')?.value || null;
+
+function syncConsentButtons() {
+  const ready = Boolean(whoChoice());
+  $('#consent-full').disabled = !ready;
+  $('#consent-basic').disabled = !ready;
+  $('#who-hint').hidden = ready;
+}
+for (const r of document.querySelectorAll('input[name="who"]')) r.addEventListener('change', syncConsentButtons);
+
 async function saveConsent(choice, precise) {
+  const who = whoChoice();
   try {
-    localStorage.setItem(CONSENT_KEY, JSON.stringify({ choice, precise, at: Date.now() }));
+    localStorage.setItem(CONSENT_KEY, JSON.stringify({ choice, precise, who, at: Date.now() }));
   } catch { /* private mode */ }
-  await api('consent', { device_id: deviceId(), choice, precise }).catch(() => {});
+  await api('consent', { device_id: deviceId(), choice, precise, who }).catch(() => {});
 }
 
 function showConsent() {
   const c = storedConsent();
   $('#consent-precise').checked = Boolean(c?.precise);
+  for (const r of document.querySelectorAll('input[name="who"]')) r.checked = r.value === c?.who;
+  syncConsentButtons();
   $('#consent').hidden = false;
   document.body.style.overflow = 'hidden';
   $('#consent-full').focus();
@@ -183,7 +196,6 @@ $('#consent-full').addEventListener('click', async () => {
   const precise = $('#consent-precise').checked;
   $('#consent-full').disabled = true;
   await saveConsent('full', precise);
-  $('#consent-full').disabled = false;
   closeConsent();
   startTracking(precise);
 });
@@ -191,7 +203,6 @@ $('#consent-full').addEventListener('click', async () => {
 $('#consent-basic').addEventListener('click', async () => {
   $('#consent-basic').disabled = true;
   await saveConsent('basic', false);
-  $('#consent-basic').disabled = false;
   closeConsent();
   // Stop tracking on this page right away; the server already deleted the extra data.
   if (tracker) location.reload();
@@ -250,7 +261,7 @@ async function main() {
   if (!consent) showConsent();
   else {
     // Re-send the stored choice so the server always agrees with this device.
-    if (!preview) api('consent', { device_id: deviceId(), choice: consent.choice, precise: consent.precise }).catch(() => {});
+    if (!preview) api('consent', { device_id: deviceId(), choice: consent.choice, precise: consent.precise, who: consent.who }).catch(() => {});
     if (consent.choice === 'full') startTracking(consent.precise);
   }
 }

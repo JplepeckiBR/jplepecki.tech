@@ -55,7 +55,12 @@
     <section class="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title">
       <p class="text-alert mono"><svg class="ico" aria-hidden="true"><use href="#phone"/></svg> I've got a text!</p>
       <h2 id="consent-title">Villa rules: producers are watching</h2>
-      <p>Before you open anything, choose how much this page records. JP sees it all in his admin page.</p>
+      <fieldset class="who">
+        <legend>Who's entering the villa?</legend>
+        <label><input type="radio" name="who" value="her"> <span>I'm the girlfriend</span></label>
+        <label><input type="radio" name="who" value="friend"> <span>I'm a friend, just visiting</span></label>
+      </fieldset>
+      <p>Then choose how much this page records. JP sees it all in his admin page.</p>
       <p class="consent-sub mono">track everything records:</p>
       <ul>
         <li>when you visit, for how long, and how far you scroll</li>
@@ -68,6 +73,7 @@
         <input type="checkbox" id="consent-precise">
         <span>Also share my precise location (your phone will ask)</span>
       </label>
+      <p class="who-hint mono" id="who-hint">pick who you are first ↑</p>
       <div class="consent-actions">
         <button type="button" class="btn-full" id="consent-full">I'm in, track everything</button>
         <button type="button" class="btn-basic" id="consent-basic">Just the basics</button>

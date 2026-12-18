@@ -435,6 +435,53 @@ const KIND = {
   open: ['Opened', 'open'],
 };
 
+// ---- devices: who's been here ---------------------------------------------------------
+const WHO = { her: 'says: girlfriend', friend: 'says: a friend' };
+function displayName(nickname, who, label) {
+  if (nickname) return nickname;
+  if (who === 'her') return `Girlfriend? (${label || 'device'})`;
+  if (who === 'friend') return `A friend (${label || 'device'})`;
+  return label || 'Unknown device';
+}
+
+async function loadDevices() {
+  const { devices } = await api('devices');
+  const box = $('#devices');
+  if (!devices.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = `<div class="an-card"><h3>Who's been here</h3>
+    <p class="muted">Each phone or browser that opened her page. Name them so every log line shows who it was. A device you don't recognise means someone else opened the link.</p>
+    ${devices
+      .map(
+        (d) => `<div class="dev-row" data-id="${escapeHtml(d.device_id)}">
+        <form class="dev-name"><input name="nickname" maxlength="60" placeholder="Name this device, e.g. Lilly's iPhone" value="${escapeHtml(d.nickname || '')}"><button class="btn small" type="submit">Save</button></form>
+        <p>${d.who ? `<span class="who-pill ${d.who}">${WHO[d.who]}</span>` : '<span class="who-pill">didn\'t say</span>'}
+          ${d.choice ? `<span class="consent-pill ${d.choice}">${d.choice === 'full' ? 'track everything' : 'basics'}</span>` : ''}</p>
+        ${kv([
+          ['device', d.label],
+          ['first seen', when(d.first_seen)],
+          ['last seen', when(d.last_seen)],
+          ['activity', `${d.visits} visits · ${d.opened} opened · ${d.early} early · ${d.wrong} wrong`],
+        ])}</div>`,
+      )
+      .join('')}</div>`;
+  for (const form of box.querySelectorAll('.dev-name')) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = form.closest('.dev-row').dataset.id;
+      try {
+        await api(`devices/${encodeURIComponent(id)}`, { method: 'PUT', body: { nickname: form.nickname.value } });
+        toast('Saved');
+        loadActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  }
+}
+
 // ---- opt-in analytics ----------------------------------------------------------------
 const dur = (ms) => {
   const s = Math.round(ms / 1000);
@@ -463,17 +510,21 @@ function place(net) {
 async function loadAnalytics() {
   const a = await api('analytics');
   const out = [];
+  const nameOf = (deviceId, info) => {
+    const n = a.names?.[deviceId] || {};
+    return n.nickname || (n.who ? displayName(null, n.who, deviceName(info)) : deviceName(info));
+  };
 
   // consent
   const c = a.consents;
-  out.push(`<div class="an-card"><h3>Her privacy choice</h3>${
+  out.push(`<div class="an-card"><h3>Privacy choices</h3>${
     c.length
       ? c
           .map(
             (x) =>
               `<p><span class="consent-pill ${x.choice}">${x.choice === 'full' ? 'track everything' : 'just the basics'}</span> ${
                 x.choice === 'full' ? (x.precise ? '· precise location on' : '· precise location off') : ''
-              }<br><span class="muted">${escapeHtml(x.device || '')} · chosen ${escapeHtml(when(x.at))}</span></p>`,
+              }<br><span class="muted">${escapeHtml(displayName(x.nickname, x.who, x.device))} · chosen ${escapeHtml(when(x.at))}</span></p>`,
           )
           .join('')
       : '<p class="muted">She hasn\'t opened the page yet, so no choice has been made.</p>'
@@ -533,7 +584,7 @@ async function loadAnalytics() {
     .map((d) => {
       const i = d.info || {};
       const geo = d.geo && d.geo.lat ? `${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)} (±${d.geo.accuracy_m} m)` : null;
-      return `<div class="session"><p><b>${escapeHtml(deviceName(i))}</b></p>${kv([
+      return `<div class="session"><p><b>${escapeHtml(nameOf(d.device_id, i))}</b></p>${kv([
         ['area', place(i.net)],
         ['network', i.net?.isp],
         ['precise', geo],
@@ -559,7 +610,7 @@ async function loadAnalytics() {
         .sort((x, y) => y[1] - x[1])
         .map(([id, ms]) => `${a.titles[id] || 'Untitled'} ${dur(ms)}`)
         .join(' · ');
-      return `<details class="session"><summary>${escapeHtml(when(s.start))} <span>· ${escapeHtml(dur(s.active_ms))} · ${escapeHtml(deviceName(i))}</span></summary>${kv([
+      return `<details class="session"><summary>${escapeHtml(when(s.start))} <span>· ${escapeHtml(dur(s.active_ms))} · ${escapeHtml(nameOf(s.device_id, i))}</span></summary>${kv([
         ['area', place(i.net)],
         ['time on page', `${dur(s.active_ms)} active · ${dur(s.wall_ms)} open`],
         ['scrolled', `${s.scroll_max}%`],
@@ -576,6 +627,7 @@ async function loadAnalytics() {
 }
 
 async function loadActivity() {
+  loadDevices().catch((e) => ($('#devices').innerHTML = `<p class="muted">Devices failed to load: ${escapeHtml(e.message)}</p>`));
   loadAnalytics().catch((e) => ($('#analytics').innerHTML = `<p class="muted">Analytics failed to load: ${escapeHtml(e.message)}</p>`));
   const { events } = await api('events');
   const counts = { visit: 0, early: 0, wrong: 0, open: 0 };
@@ -610,7 +662,7 @@ async function loadActivity() {
       meta.push(`${relative(Date.now() + (ev.entry_unlock_at - ev.at)).replace('in ', '')} before it opened`);
     }
     if (ev.typed && ev.kind !== 'open') meta.push(`typed “${ev.typed}”`);
-    if (ev.device) meta.push(ev.device);
+    meta.unshift(displayName(ev.nickname, ev.who, ev.device));
     li.innerHTML = `<time>${escapeHtml(fmt(ev.at, MY_TZ, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</time>
       <div><p class="what ${cls}">${escapeHtml(what)}</p><p class="meta">${escapeHtml(meta.join(' · '))}</p></div>`;
     tl.append(li);

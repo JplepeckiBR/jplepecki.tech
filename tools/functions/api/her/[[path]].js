@@ -35,10 +35,33 @@ async function settings(env) {
 }
 
 // `preview` is true for JP's own (admin-signed-in) browser, which is never logged.
+function deviceIdOf(request) {
+  return String(request.headers.get('x-device') || '').slice(0, 64) || null;
+}
+
+// Remember every device that opens the page, so JP can name it in admin.
+async function touchDevice(env, request, now) {
+  const id = deviceIdOf(request);
+  if (!id) return;
+  await env.DB.prepare(
+    `INSERT INTO devices (device_id, label, first_seen, last_seen) VALUES (?, ?, ?, ?)
+     ON CONFLICT(device_id) DO UPDATE SET last_seen = excluded.last_seen, label = excluded.label`,
+  )
+    .bind(id, deviceLabel(request.headers.get('user-agent') || ''), now, now)
+    .run();
+}
+
 async function log(preview, env, request, entryId, kind, typed = null) {
   if (preview) return;
-  await env.DB.prepare('INSERT INTO events (entry_id, kind, typed, device, at) VALUES (?, ?, ?, ?, ?)')
-    .bind(entryId, kind, typed ? String(typed).slice(0, 120) : null, deviceLabel(request.headers.get('user-agent') || ''), Date.now())
+  await env.DB.prepare('INSERT INTO events (entry_id, kind, typed, device, device_id, at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(
+      entryId,
+      kind,
+      typed ? String(typed).slice(0, 120) : null,
+      deviceLabel(request.headers.get('user-agent') || ''),
+      deviceIdOf(request),
+      Date.now(),
+    )
     .run();
 }
 
@@ -67,6 +90,7 @@ export async function onRequest({ request, env, params }) {
 
   const key = request.headers.get('x-key') || '';
   if (!(await safeEqual(key, cfg.secretPath))) return notFound();
+  if (!previewMode) await touchDevice(env, request, now);
 
   if (route === 'state' && request.method === 'GET') {
     const { results } = await env.DB.prepare(
@@ -89,7 +113,11 @@ export async function onRequest({ request, env, params }) {
 
   if (route === 'visit' && request.method === 'POST') {
     // One visit per 20 minutes is enough signal.
-    const last = await env.DB.prepare("SELECT at FROM events WHERE kind = 'visit' ORDER BY at DESC LIMIT 1").first();
+    const last = await env.DB.prepare(
+      "SELECT at FROM events WHERE kind = 'visit' AND (device_id = ? OR (? IS NULL AND device_id IS NULL)) ORDER BY at DESC LIMIT 1",
+    )
+      .bind(deviceIdOf(request), deviceIdOf(request))
+      .first();
     if (!last || now - last.at > 20 * 60 * 1000) await log(previewMode, env, request, null, 'visit');
     return json({ ok: true });
   }
@@ -111,6 +139,8 @@ export async function onRequest({ request, env, params }) {
       )
         .bind(deviceId, choice, body.precise ? 1 : 0, deviceLabel(request.headers.get('user-agent') || ''), now)
         .run();
+      const who = body.who === 'her' || body.who === 'friend' ? body.who : null;
+      if (who) await env.DB.prepare('UPDATE devices SET who = ? WHERE device_id = ?').bind(who, deviceId).run();
       // Switching to basic deletes what full mode had collected on this device.
       if (choice === 'basic') await env.DB.prepare('DELETE FROM analytics WHERE device_id = ?').bind(deviceId).run();
     }
