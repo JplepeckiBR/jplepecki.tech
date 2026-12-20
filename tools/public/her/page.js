@@ -1,5 +1,6 @@
 // Her page. The key is the last path segment of the secret link.
 import { createTracker, deviceId } from '/her/track.js';
+import { textOf } from '/her/texts.js';
 
 const CONSENT_KEY = 'countdown:consent';
 let tracker = null;
@@ -35,8 +36,21 @@ async function api(path, body) {
 const fmtWhen = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 // Postmark in Portuguese, like it was really posted in Rio: "28 DEZ".
 const fmtPostmark = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' });
-const DEFAULT_VILLA =
-  "JP is in Brazil for a few weeks. One envelope a week until he's back.";
+let texts = {}; // saved overrides from admin; textOf() falls back to the defaults in texts.js
+const T = (key) => textOf(texts, key);
+const fillVars = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+
+// Fill every [data-t] element under root; an empty value hides it.
+function applyTexts(root = document) {
+  for (const el of root.querySelectorAll('[data-t]')) {
+    const v = T(el.dataset.t);
+    el.textContent = v;
+    el.hidden = v === '';
+  }
+  for (const el of root.querySelectorAll('[data-t-ph]')) el.placeholder = T(el.dataset.tPh);
+  // A headline line with its text hidden shouldn't leave the phone icon alone.
+  for (const el of root.querySelectorAll('.text-alert')) el.hidden = el.querySelector('[data-t]')?.hidden ?? false;
+}
 let recouplingAt = 0;
 
 function renderClock(el, ms) {
@@ -88,7 +102,7 @@ async function tryOpen(card, password, auto = false) {
     save(card.entry.id, password);
     openLetter(card, res.entry);
   } else if (res.status === 'early' && !res.silent) {
-    const meta = [`attempt #${res.attempt}`, res.right_password ? 'right password, wrong time' : '']
+    const meta = [fillVars(T('attempt_meta'), { attempt: res.attempt }), res.right_password ? T('right_pw') : '']
       .filter(Boolean)
       .join(' · ');
     showReply(card, 'early', res.message, meta);
@@ -102,13 +116,18 @@ function build(entry) {
   const el = $('#tpl-envelope').content.firstElementChild.cloneNode(true);
   const card = { el, entry, opened: false };
   $('.when', el).textContent = fmtWhen.format(new Date(entry.unlock_at));
-  $('.title', el).textContent = entry.title || 'Untitled';
+  applyTexts(el);
+  $('article', el).dataset.ribbon = T('ready_ribbon');
+  if (!T('show_stamps')) {
+    $('.stamp', el).hidden = true;
+    $('.postmark', el).hidden = true;
+  }
+  $('.title', el).textContent = entry.title || T('untitled');
   const pm = Object.fromEntries(fmtPostmark.formatToParts(new Date(entry.unlock_at)).map((x) => [x.type, x.value]));
   $('.pm-date', el).textContent = `${pm.day} ${pm.month.replace('.', '')}`.toUpperCase();
   const input = $('input', el);
   if (!entry.needs_password) {
     input.remove();
-    $('button', el).textContent = 'Open';
   }
   $('form', el).addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -131,7 +150,10 @@ function tick() {
   if (recouplingAt) {
     const left = recouplingAt - now;
     if (left > 0) renderClock($('#recoupling-clock'), left);
-    else $('#recoupling').innerHTML = '<span class="hash">#recoupling</span> is today';
+    else {
+      $('#recoupling-clock').textContent = '';
+      $('#recoupling [data-t="recoupling_in"]').textContent = T('recoupling_done');
+    }
   }
   for (const card of cards.values()) {
     if (card.opened) continue;
@@ -233,23 +255,19 @@ async function main() {
     ? 'preview mode · nothing you do here is logged'
     : 'testing mode · your visits are being logged';
 
-  const { title, intro, signoff, villa_text, recoupling_at } = state.settings;
-  $('#intro-title').textContent = title;
-  $('#intro-title').hidden = !title;
-  $('#intro-text').textContent = intro;
-  $('#intro-text').hidden = !intro;
-  if (title) document.title = title;
-
-  $('#villa-text').textContent = villa_text || DEFAULT_VILLA;
-  $('#villa').hidden = false;
-  recouplingAt = Number(recoupling_at) || 0;
-  $('#recoupling').hidden = !recouplingAt;
-
+  texts = state.settings || {};
+  applyTexts();
+  $('#loading').hidden = true; // applyTexts filled them; they stay hidden once loaded
+  $('#error').hidden = true;
+  $('#intro').hidden = !T('show_flight') && !T('title') && !T('intro');
+  document.title = T('page_title') || ' ';
+  $('#villa').hidden = !T('show_villa');
+  $('#flight').hidden = !T('show_flight');
+  $('#pair').hidden = !T('show_couple');
+  $('[data-t="coupled"]').hidden = !T('show_couple') || T('coupled') === '';
+  recouplingAt = Number(texts.recoupling_at) || 0;
+  $('#recoupling').hidden = !recouplingAt || T('recoupling_label') === '';
   $('#couple').hidden = false;
-  if (signoff) {
-    $('#signoff').textContent = signoff;
-    $('#signoff').hidden = false;
-  }
 
   const stack = $('#stack');
   for (const entry of state.entries) stack.append(build(entry));

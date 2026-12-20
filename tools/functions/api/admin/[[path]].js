@@ -1,9 +1,10 @@
 // Admin API: login, envelopes CRUD, chunked video upload to R2, activity log, settings.
+import { TEXT_KEYS } from '../../../public/her/texts.js';
 import { json, notFound, makeToken, isAdmin, getConfig, getAdminHash, hashPassword, verifyAdminPassword } from '../../../lib/core.js';
 
 const SESSION_DAYS = 45;
 const ENTRY_FIELDS = ['title', 'unlock_at', 'password', 'body', 'early_message', 'wrong_message'];
-const SETTING_KEYS = ['title', 'intro', 'signoff', 'villa_text', 'recoupling_at', 'log_admin'];
+const SETTING_KEYS = [...TEXT_KEYS, 'recoupling_at', 'log_admin'];
 
 function cookie(value, maxAge) {
   return `jp_admin=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
@@ -349,12 +350,15 @@ export async function onRequest({ request, env, params }) {
 
   // ---- settings -----------------------------------------------------------
   if (route === 'settings' && method === 'PUT') {
+    // A value of null deletes the setting, which brings back the default.
     const input = await readJson(request);
     const stmts = SETTING_KEYS.filter((k) => k in input).map((k) =>
-      env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(
-        k,
-        String(input[k] ?? '').slice(0, 5000),
-      ),
+      input[k] === null
+        ? env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(k)
+        : env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(
+            k,
+            String(input[k]).slice(0, 5000),
+          ),
     );
     if (stmts.length) await env.DB.batch(stmts);
     return json({ ok: true });

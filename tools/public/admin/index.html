@@ -41,8 +41,9 @@
 
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="envelopes" aria-selected="true">Envelopes</button>
+      <button role="tab" data-tab="page" aria-selected="false">Her page</button>
       <button role="tab" data-tab="activity" aria-selected="false">Activity <span class="badge" id="activity-badge" hidden></span></button>
-      <button role="tab" data-tab="setup" aria-selected="false">Link &amp; QR</button>
+      <button role="tab" data-tab="setup" aria-selected="false">QR</button>
     </nav>
 
     <!-- Envelopes -->
@@ -84,6 +85,19 @@
       </div>
     </section>
 
+    <!-- Her page text -->
+    <section class="panel" data-panel="page" hidden>
+      <p class="muted">Everything she sees. Each box starts with what's on her page now; edit and save. Leave a box <b>empty</b> to hide that text. “Default” puts back the original.</p>
+      <form id="texts-form">
+        <div id="texts-groups"></div>
+        <div class="editor-bar texts-bar">
+          <a class="btn ghost small" id="texts-preview" target="_blank" rel="noopener">Preview</a>
+          <span class="dirty mono" id="texts-dirty" hidden>unsaved</span>
+          <button type="submit" class="btn primary">Save</button>
+        </div>
+      </form>
+    </section>
+
     <!-- Setup -->
     <section class="panel" data-panel="setup" hidden>
       <div class="card">
@@ -100,33 +114,6 @@
         </div>
       </div>
 
-      <form class="card" id="settings-form">
-        <h2>Her page</h2>
-        <label class="field">
-          <span>Title on the note at the top</span>
-          <input name="title" maxlength="120" placeholder="e.g. While I'm away">
-        </label>
-        <label class="field">
-          <span>Note text</span>
-          <textarea name="intro" rows="4" placeholder="A few lines she sees first."></textarea>
-        </label>
-        <label class="field">
-          <span>Villa phone text <em>the text on the pink phone at the top</em></span>
-          <textarea name="villa_text" rows="3" placeholder="JP is in Brazil for a few weeks. One envelope a week until he's back."></textarea>
-        </label>
-        <div class="field">
-          <span>#recoupling countdown (Boston time) <em>when you're back; clear both to hide it</em></span>
-          <div class="row">
-            <input type="date" name="re_date" aria-label="Recoupling date">
-            <input type="time" name="re_time" aria-label="Recoupling time">
-          </div>
-        </div>
-        <label class="field">
-          <span>Sign-off at the bottom</span>
-          <input name="signoff" maxlength="200" placeholder="Optional">
-        </label>
-        <button class="btn primary" type="submit">Save page text</button>
-      </form>
 
       <button class="btn ghost small" id="logout">Sign out</button>
     </section>
@@ -187,11 +174,11 @@
           <summary>Jokes &amp; replies</summary>
           <label class="field">
             <span>When she tries too early <em>{countdown} and {attempt} get filled in</em></span>
-            <textarea name="early_message" rows="3" placeholder="Default: Too early. This one opens in {countdown}. The villa has been notified."></textarea>
+            <textarea name="early_message" rows="3" placeholder="Empty: uses the default replies from the Her page tab"></textarea>
           </label>
           <label class="field">
             <span>When she gets the password wrong</span>
-            <textarea name="wrong_message" rows="2" placeholder="Default: Wrong password. Not my type on paper."></textarea>
+            <textarea name="wrong_message" rows="2" placeholder="Empty: uses the default from the Her page tab"></textarea>
           </label>
         </details>
 

@@ -50,7 +50,7 @@ em { font-style: normal; color: var(--text-muted); font-size: 13px; }
 
 .tabs {
   position: sticky; top: 0; z-index: 5;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
   padding: 6px 0; margin-bottom: 14px; background: var(--ink);
 }
 .tabs button {
@@ -179,3 +179,20 @@ em { font-style: normal; color: var(--text-muted); font-size: 13px; }
 .who-pill.you { border-color: #6fa8dc; color: #9cc6ef; }
 .consent-check.testing { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 12px; padding: 10px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: 14px; color: var(--text); cursor: pointer; }
 .consent-check.testing input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }
+
+/* ---- her page text editor ----------------------------------------------------- */
+.tgroup { background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 16px 14px 4px; margin-bottom: 12px; }
+.tgroup h2 { font-size: 18px; margin-bottom: 4px; }
+.tgroup > .muted { margin-bottom: 12px; }
+.tfield { margin-bottom: 14px; }
+.tfield .tlabel { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 14px; color: var(--text); }
+.tfield .tlabel button { border: 0; background: none; color: var(--copper); font-family: var(--font-mono); font-size: 12px; cursor: pointer; padding: 4px 0; white-space: nowrap; }
+.tfield textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--chip); color: var(--text); font-family: var(--font-serif); line-height: 1.45; resize: vertical; }
+.tfield textarea:focus { border-color: var(--accent); outline: none; }
+.tfield.changed textarea { border-color: #6b5a2c; }
+.tfield.hidden-text textarea { border-style: dashed; }
+.tfield .tnote { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); }
+.ttoggle { display: flex; gap: 10px; align-items: center; min-height: 44px; margin-bottom: 10px; font-size: 15px; color: var(--text); cursor: pointer; }
+.ttoggle input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; flex: none; }
+.texts-bar { margin: 0; border-radius: 6px; border: 1px solid var(--line); }
+.tabs button { font-size: 12px; padding: 0 2px; }

@@ -97,6 +97,13 @@ export async function getConfig(env) {
     env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_secret_path', ?)").bind(randomKey(16)),
     env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_session_secret', ?)").bind(randomKey(32)),
   ]);
+  const mig = await env.DB.prepare("SELECT 1 FROM settings WHERE key = '_mig_texts_v1'").first();
+  if (!mig) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM settings WHERE key = 'villa_text' AND value = ''"),
+      env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_mig_texts_v1', '1')"),
+    ]);
+  }
   const { results } = await env.DB.prepare(
     "SELECT key, value FROM settings WHERE key IN ('_secret_path', '_session_secret')",
   ).all();

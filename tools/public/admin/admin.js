@@ -1,4 +1,5 @@
 import qrcode from '/admin/qrcode.mjs';
+import { TEXT_GROUPS, textOf } from '/her/texts.js';
 
 // Unlock times are entered and shown in her time zone, wherever JP is editing from.
 const HER_TZ = 'America/New_York';
@@ -140,6 +141,7 @@ function selectTab(name) {
   for (const p of $$('.panel')) p.hidden = p.dataset.panel !== name;
   if (name === 'activity') loadActivity();
   if (name === 'setup') renderSetup();
+  if (name === 'page') renderTexts();
   history.replaceState(null, '', `#${name}`);
 }
 for (const b of $$('.tabs button')) b.addEventListener('click', () => selectTab(b.dataset.tab));
@@ -719,11 +721,6 @@ function renderSetup() {
   qr.addData(url);
   qr.make();
   $('#qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
-  const f = $('#settings-form');
-  for (const k of ['title', 'intro', 'signoff', 'villa_text']) f[k].value = state.settings[k] || '';
-  const re = Number(state.settings.recoupling_at);
-  f.re_date.value = re ? partsIn(re, HER_TZ).date : '';
-  f.re_time.value = re ? partsIn(re, HER_TZ).time : '';
 }
 
 function download(name, href) {
@@ -756,24 +753,111 @@ $('#dl-png').addEventListener('click', () => {
   download('countdown-qr.png', qr.createDataURL(24, 4));
 });
 
-$('#settings-form').addEventListener('submit', async (e) => {
+
+
+// ---------------------------------------------------------------- her page text
+
+function autosize(t) {
+  t.style.height = 'auto';
+  t.style.height = `${Math.max(44, t.scrollHeight + 2)}px`;
+}
+
+function markField(wrap, field) {
+  const t = $('textarea', wrap);
+  wrap.classList.toggle('changed', t.value !== field.def);
+  wrap.classList.toggle('hidden-text', t.value === '');
+  $('.tnote.hide', wrap).hidden = t.value !== '';
+}
+
+function setTextsDirty(d) {
+  $('#texts-form').dataset.dirty = d ? '1' : '';
+  $('#texts-dirty').hidden = !d;
+}
+
+function renderTexts() {
+  const box = $('#texts-groups');
+  box.replaceChildren();
+  $('#texts-preview').href = secretUrl();
+  for (const [gi, g] of TEXT_GROUPS.entries()) {
+    const card = document.createElement('div');
+    card.className = 'tgroup';
+    card.innerHTML = `<h2>${escapeHtml(g.title)}</h2>${g.note ? `<p class="muted">${escapeHtml(g.note)}</p>` : ''}`;
+    for (const f of g.fields) {
+      if (f.type === 'toggle') {
+        const l = document.createElement('label');
+        l.className = 'ttoggle';
+        l.innerHTML = `<input type="checkbox" data-key="${f.key}"> <span>${escapeHtml(f.label)}</span>`;
+        $('input', l).checked = textOf(state.settings, f.key);
+        card.append(l);
+        continue;
+      }
+      const w = document.createElement('div');
+      w.className = 'tfield';
+      w.innerHTML = `<div class="tlabel"><span>${escapeHtml(f.label)}</span><button type="button">default</button></div>
+        <textarea data-key="${f.key}" rows="1" spellcheck="true"></textarea>
+        ${f.vars ? `<p class="tnote">${escapeHtml(f.vars)} get filled in</p>` : ''}
+        <p class="tnote hide">empty: hidden on her page</p>`;
+      const t = $('textarea', w);
+      t.value = textOf(state.settings, f.key) ?? '';
+      $('button', w).addEventListener('click', () => {
+        t.value = f.def;
+        autosize(t);
+        markField(w, f);
+        setTextsDirty(true);
+      });
+      t.addEventListener('input', () => {
+        autosize(t);
+        markField(w, f);
+      });
+      card.append(w);
+      requestAnimationFrame(() => autosize(t));
+      markField(w, f);
+    }
+    if (gi === 0) {
+      // The countdown date isn't text, but it belongs with the pink phone.
+      const re = Number(state.settings.recoupling_at);
+      const d = document.createElement('div');
+      d.className = 'field';
+      d.innerHTML = `<span>Countdown date (Boston time) <em>clear both to hide the countdown</em></span>
+        <div class="row"><input type="date" name="re_date" aria-label="Countdown date"><input type="time" name="re_time" aria-label="Countdown time"></div>`;
+      $('[name=re_date]', d).value = re ? partsIn(re, HER_TZ).date : '';
+      $('[name=re_time]', d).value = re ? partsIn(re, HER_TZ).time : '';
+      card.append(d);
+    }
+    box.append(card);
+  }
+  setTextsDirty(false);
+}
+
+$('#texts-form').addEventListener('input', () => setTextsDirty(true));
+$('#texts-form').addEventListener('change', () => setTextsDirty(true));
+
+$('#texts-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
-  const body = {
-    title: f.title.value.trim(),
-    intro: f.intro.value.trim(),
-    signoff: f.signoff.value.trim(),
-    villa_text: f.villa_text.value.trim(),
-    recoupling_at:
-      f.re_date.value && f.re_time.value ? String(zonedToUtc(f.re_date.value, f.re_time.value, HER_TZ)) : '',
-  };
-  if (Boolean(f.re_date.value) !== Boolean(f.re_time.value)) return toast('Set both the recoupling date and time, or clear both.', true);
+  if (Boolean(f.re_date.value) !== Boolean(f.re_time.value)) return toast('Set both the countdown date and time, or clear both.', true);
+  const body = {};
+  const fields = Object.fromEntries(TEXT_GROUPS.flatMap((g) => g.fields).map((x) => [x.key, x]));
+  for (const el of f.querySelectorAll('[data-key]')) {
+    const def = fields[el.dataset.key].def;
+    if (el.type === 'checkbox') body[el.dataset.key] = el.checked === def ? null : el.checked ? '1' : '0';
+    else body[el.dataset.key] = el.value === def ? null : el.value;
+  }
+  body.recoupling_at = f.re_date.value && f.re_time.value ? String(zonedToUtc(f.re_date.value, f.re_time.value, HER_TZ)) : null;
+  const btn = $('button[type=submit]', f);
+  btn.disabled = true;
   try {
     await api('settings', { method: 'PUT', body });
-    state.settings = { ...state.settings, ...body };
-    toast('Saved');
+    for (const [k, v] of Object.entries(body)) {
+      if (v === null) delete state.settings[k];
+      else state.settings[k] = v;
+    }
+    setTextsDirty(false);
+    toast('Saved. Her page is updated');
   } catch (err) {
     toast(err.message, true);
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -796,12 +880,12 @@ async function load() {
   }
   $('#login').hidden = true;
   $('#app').hidden = false;
-  selectTab(['envelopes', 'activity', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'envelopes');
+  selectTab(['envelopes', 'page', 'activity', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'envelopes');
   checkNewActivity();
 }
 
 window.addEventListener('beforeunload', (e) => {
-  if ($$('.editor').some((f) => f.dataset.dirty)) e.preventDefault();
+  if ($$('.editor').some((f) => f.dataset.dirty) || $('#texts-form').dataset.dirty) e.preventDefault();
 });
 
 // Relative times ("in 3d 4h") drift; refresh heads every minute without touching open editors.
