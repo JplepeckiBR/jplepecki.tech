@@ -36,7 +36,7 @@ const fmtWhen = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 's
 // Postmark in Portuguese, like it was really posted in Rio: "28 DEZ".
 const fmtPostmark = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', timeZone: 'America/Sao_Paulo' });
 const DEFAULT_VILLA =
-  "JP has been sent to Casa Amor: Brazil edition.\nDon't worry, he's only there for the pão de queijo. One envelope a week until he's back in the villa.";
+  "JP is in Brazil for a few weeks. One envelope a week until he's back.";
 let recouplingAt = 0;
 
 function renderClock(el, ms) {
