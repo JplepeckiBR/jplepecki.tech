@@ -30,6 +30,8 @@ const routes = [
   ['projects', '/projects'],
   ...(projectPath ? [['project', projectPath]] : []),
   ['styleguide', '/styleguide'],
+  ['tools', '/tools'],
+  ['leiloes', '/tools/leiloes'],
 ];
 const viewports = [
   ['390', 390, 844],

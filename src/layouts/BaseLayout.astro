@@ -12,6 +12,7 @@ interface Props {
   updatedTime?: Date;
   noIndex?: boolean;
   hideFooter?: boolean;
+  lang?: string;
 }
 
 const {
@@ -24,11 +25,12 @@ const {
   updatedTime,
   noIndex,
   hideFooter = false,
+  lang = 'en',
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html {lang}>
   <head>
     <BaseHead {title} {description} {image} {type} {canonical} {publishedTime} {updatedTime} {noIndex} />
   </head>
