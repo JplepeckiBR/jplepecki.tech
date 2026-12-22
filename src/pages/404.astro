@@ -1,0 +1,21 @@
+---
+import SiteHeader from '../components/layout/SiteHeader.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Page not found" noIndex>
+  <SiteHeader />
+  <main id="main" class="missing desk-mat">
+    <div>
+      <h1>Page not found</h1>
+      <p><a href="/">Back to the home page</a></p>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .missing { display: grid; min-height: calc(100vh - 67px); padding: 24px; place-content: center; }
+  .missing div { padding: 24px; background: var(--page); box-shadow: var(--shadow-object); }
+  h1 { margin: 0 0 8px; }
+  a { display: inline-block; padding: 12px 0; }
+</style>
