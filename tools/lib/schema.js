@@ -1,4 +1,4 @@
-// Generated from migrations/0001_countdown.sql. Applied automatically on first request,
+// Generated from the files in migrations/. Applied automatically on first request,
 // so a fresh D1 database needs no manual migration step.
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS entries (
@@ -58,6 +58,15 @@ export const SCHEMA = [
   first_seen INTEGER NOT NULL,
   last_seen  INTEGER NOT NULL
 )`,
+  `CREATE TABLE IF NOT EXISTS call_requests (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  name     TEXT    NOT NULL,
+  email    TEXT    NOT NULL,
+  purpose  TEXT    NOT NULL,
+  details  TEXT    NOT NULL DEFAULT '',
+  at       INTEGER NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS call_requests_at ON call_requests (at DESC)`,
 ];
 
 // Column additions for databases created before the column existed. Each runs once;
