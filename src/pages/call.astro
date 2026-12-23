@@ -1,5 +1,135 @@
 ---
-import { CAL_URL } from '../config/site';
+import SiteHeader from '../components/layout/SiteHeader.astro';
+import { CALL_FORM_URL, CALL_PURPOSES, CAL_URL, CONTACT_EMAIL, EMAIL_URL } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
 
-return Astro.redirect(CAL_URL ?? '/', 302);
+// A plain form post, no client JS. The server (tools/functions/api/call.js) saves the answers and
+// redirects to CAL_URL, or back to #not-saved, which CSS reveals with :target.
 ---
+
+<BaseLayout title="Book a call" description="Book a 20-minute video call with João Pedro Lepecki.">
+  <SiteHeader />
+
+  <main id="main" class="call desk-mat">
+    <div class="pad">
+      <span class="pad__rings" aria-hidden="true">{Array.from({ length: 13 }, () => <span />)}</span>
+      <p class="pad__strip"><span>CALLS</span><span>20 min · video</span></p>
+
+      <div class="pad__body">
+        <h1>Book a call</h1>
+
+        <p id="not-saved" class="not-saved" role="alert">
+          Your answers didn't save. You can still <a href={CAL_URL}>pick a time</a> and email the details to{' '}
+          <a href={EMAIL_URL}>{CONTACT_EMAIL}</a>.
+        </p>
+
+        <form action={CALL_FORM_URL} method="post">
+          <label>Name
+            <input name="name" type="text" autocomplete="name" maxlength="120" required />
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="email" maxlength="254" required />
+          </label>
+          <label class="wide">What's the call about?
+            <select name="purpose" required>
+              <option value="">Choose one</option>
+              {CALL_PURPOSES.map((purpose) => <option>{purpose}</option>)}
+            </select>
+          </label>
+          <label class="wide">Details (optional)
+            <textarea name="details" rows="2" maxlength="2000"></textarea>
+          </label>
+          <div class="trap" aria-hidden="true">
+            <label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+          </div>
+          <div class="wide send">
+            <button type="submit">Next: pick a time →</button>
+            <p>Use the same email on the calendar, so your answers match your booking. Only JP sees them.</p>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .call { min-height: calc(100vh - 67px); padding: 20px 12px 48px; }
+  .pad {
+    position: relative;
+    width: min(100%, 620px);
+    margin: 0 auto;
+    padding-top: 16px;
+    border-radius: 2px;
+    background-color: var(--paper);
+    background-image: var(--texture-paper);
+    box-shadow: var(--shadow-object), var(--wear-paper);
+    color: var(--text-on-paper);
+  }
+  /* Same wire binding and red strip as the call pad on the desk (CallPad.astro). */
+  .pad__rings { position: absolute; top: -9px; right: 20px; left: 20px; display: flex; justify-content: space-between; }
+  .pad__rings span {
+    width: 8px;
+    height: 20px;
+    border: 2px solid #3a3d3b;
+    border-radius: 4px;
+    background: var(--paper);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  }
+  .pad__strip {
+    display: flex;
+    margin: 0;
+    padding: 9px 16px;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--danger);
+    color: var(--paper);
+    font: 600 12px/1.2 var(--font-mono);
+  }
+  .pad__body { padding: 14px 16px 18px; }
+  h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.15; }
+  form { display: grid; gap: 10px; }
+  label { display: grid; min-width: 0; gap: 4px; font: 13px/1.3 var(--font-mono); }
+  /* 16px text stops iOS Safari from zooming in when a field gets focus. */
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 9px 10px;
+    border: 1px solid var(--dnp);
+    border-radius: 2px;
+    background: var(--paper-bright);
+    color: var(--text-on-paper);
+    font: 16px/1.4 var(--font-serif);
+  }
+  /* Two rows keep the button on screen on small phones; the box grows as people type. */
+  textarea { resize: vertical; field-sizing: content; }
+  .pad :focus-visible { outline-color: var(--text-on-paper); outline-offset: 2px; }
+  button {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 1px solid var(--text-on-paper);
+    border-radius: 2px;
+    background: var(--accent);
+    color: var(--ink);
+    font: 600 15px var(--font-mono);
+    cursor: pointer;
+  }
+  .send p { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
+  .not-saved { display: none; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--danger); font-size: 16px; line-height: 1.45; }
+  .not-saved:target { display: block; }
+  /* Off-screen rather than display:none, which some bots skip. */
+  .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  @media (min-width: 700px) {
+    .call { padding-top: 52px; }
+    .pad__strip { padding: 10px 28px; }
+    .pad__body { padding: 22px 28px 28px; }
+    h1 { margin-bottom: 18px; font-size: 34px; }
+    form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .wide { grid-column: 1 / -1; }
+    textarea { min-height: 112px; }
+    button { width: auto; }
+  }
+</style>

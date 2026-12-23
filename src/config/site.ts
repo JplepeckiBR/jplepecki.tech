@@ -33,7 +33,21 @@ function validatedHttpsUrl(value: unknown): string | undefined {
   }
 }
 
+// If this link ever changes, change it in tools/functions/api/call.js too: that is where the
+// /call form sends people after saving their answers.
 export const CAL_URL = validatedHttpsUrl(import.meta.env.CAL_URL) ?? DEFAULT_CAL_URL;
+
+export const CALL_FORM_URL = 'https://tools.jplepecki.tech/api/call';
+
+// The "What's the call about?" menu on /call. Edit freely: the server stores whatever was chosen.
+export const CALL_PURPOSES = [
+  'Work on a project together',
+  'Internship or job',
+  'Mentorship',
+  'Startup or investment',
+  'Question about a project or post',
+  'Something else',
+];
 
 export type SocialIcon = 'linkedin' | 'x' | 'github' | 'email';
 
