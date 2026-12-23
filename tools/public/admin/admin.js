@@ -142,6 +142,7 @@ function selectTab(name) {
   if (name === 'activity') loadActivity();
   if (name === 'setup') renderSetup();
   if (name === 'page') renderTexts();
+  if (name === 'calls') loadCalls().catch((e) => toast(e.message, true));
   history.replaceState(null, '', `#${name}`);
 }
 for (const b of $$('.tabs button')) b.addEventListener('click', () => selectTab(b.dataset.tab));
@@ -704,6 +705,40 @@ $('#clear-activity').addEventListener('click', async () => {
   toast('Log cleared');
 });
 
+// ---------------------------------------------------------------- call requests
+
+// Strangers write this text, so every value goes through escapeHtml before it reaches the page.
+async function loadCalls() {
+  const { calls } = await api('calls');
+  const box = $('#calls');
+  box.innerHTML = calls.length
+    ? calls
+        .map(
+          (c) => `<article class="an-card" data-id="${c.id}">
+        <h3>${escapeHtml(c.purpose)}</h3>
+        <p><b>${escapeHtml(c.name)}</b> · <a href="mailto:${encodeURIComponent(c.email).replace('%40', '@')}">${escapeHtml(c.email)}</a></p>
+        ${c.details ? `<p class="call-details">${escapeHtml(c.details)}</p>` : '<p class="muted">No details added.</p>'}
+        <div class="actions-row"><span class="muted call-when">Sent ${escapeHtml(when(c.at))}</span>
+          <button class="btn ghost small danger-text" type="button">Delete</button></div>
+      </article>`,
+        )
+        .join('')
+    : '<p class="muted">No requests yet.</p>';
+  for (const btn of $$('button', box)) {
+    btn.addEventListener('click', async () => {
+      const card = btn.closest('[data-id]');
+      if (!confirm("Delete this request? This can't be undone.")) return;
+      try {
+        await api(`calls/${card.dataset.id}`, { method: 'DELETE' });
+        await loadCalls();
+        toast('Deleted');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  }
+}
+
 // ---------------------------------------------------------------- setup
 
 // The printed QR must always point at the real domain, even when admin is opened
@@ -880,7 +915,7 @@ async function load() {
   }
   $('#login').hidden = true;
   $('#app').hidden = false;
-  selectTab(['envelopes', 'page', 'activity', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'envelopes');
+  selectTab(['envelopes', 'page', 'activity', 'calls', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'envelopes');
   checkNewActivity();
 }
 

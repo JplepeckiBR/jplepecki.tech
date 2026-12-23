@@ -7,6 +7,7 @@ database or a server-side rule lives here.
 | Tool | Admin | Public |
 | --- | --- | --- |
 | Countdown (time-locked envelopes with video) | `/admin/` | `/l/<SECRET_PATH>` only |
+| Call requests (purpose and details from jplepecki.tech/call) | `/admin/#calls` | `POST /api/call` |
 
 ## How the countdown stays locked
 
@@ -31,6 +32,7 @@ database or a server-side rule lives here.
 functions/          Cloudflare Pages Functions (server)
   api/her/          her API (needs x-key header = SECRET_PATH)
   api/admin/        admin API (cookie session)
+  api/call.js       saves the jplepecki.tech/call form, then redirects to the booking calendar
   media/            signed video streaming from R2
   l/[key].js        the secret link
 lib/core.js         shared helpers (HMAC tokens, cookies)

@@ -348,6 +348,18 @@ export async function onRequest({ request, env, params }) {
     });
   }
 
+  // ---- call requests (jplepecki.tech/call) -----------------------------------
+  if (route === 'calls' && method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT * FROM call_requests ORDER BY at DESC LIMIT 200').all();
+    return json({ calls: results });
+  }
+
+  const callMatch = route.match(/^calls\/(\d+)$/);
+  if (callMatch && method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM call_requests WHERE id = ?').bind(Number(callMatch[1])).run();
+    return json({ ok: true });
+  }
+
   // ---- settings -----------------------------------------------------------
   if (route === 'settings' && method === 'PUT') {
     // A value of null deletes the setting, which brings back the default.

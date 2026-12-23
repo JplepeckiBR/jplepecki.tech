@@ -43,6 +43,7 @@
       <button role="tab" data-tab="envelopes" aria-selected="true">Envelopes</button>
       <button role="tab" data-tab="page" aria-selected="false">Her page</button>
       <button role="tab" data-tab="activity" aria-selected="false">Activity <span class="badge" id="activity-badge" hidden></span></button>
+      <button role="tab" data-tab="calls" aria-selected="false">Calls</button>
       <button role="tab" data-tab="setup" aria-selected="false">QR</button>
     </nav>
 
@@ -96,6 +97,12 @@
           <button type="submit" class="btn primary">Save</button>
         </div>
       </form>
+    </section>
+
+    <!-- Call requests -->
+    <section class="panel" data-panel="calls" hidden>
+      <p class="muted">What people wrote on jplepecki.tech/call before picking a time. Match them to the booking in your calendar by name or email. Someone listed here with no booking left before choosing a slot.</p>
+      <div id="calls"></div>
     </section>
 
     <!-- Setup -->
