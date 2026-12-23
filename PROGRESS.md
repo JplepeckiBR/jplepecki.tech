@@ -153,3 +153,12 @@
 - **Choice:** the "create project" step uses `continue-on-error`, so "already exists" does not block later runs.
 - **Step 3 · hourly hook:** removed `cloudflare-hourly.yml`; it only called a deploy hook. `.env.example` and the old specs still mention the hook name, left as they are.
 - **Choice:** rewrote the outdated Git-connect and deploy-hook steps in `CLOUDFLARE.md`, and changed its last step, which would have deleted `deploy.yml` and the Cloudflare deploy with it.
+- **Step 4 · PR:** opened https://github.com/JplepeckiBR/jplepecki.tech/pull/15; the `build` check passed.
+- **STOPPED before the merge:** the GitHub secret `CLOUDFLARE_API_TOKEN` does not exist (`gh.exe secret list` shows only `CLOUDFLARE_ACCOUNT_ID` and `NOTION_TOKEN`). Merging now would make every push and hourly run fail at `deploy-cloudflare`.
+- **Not done:** merge, watching the deploy run, checking the pages.dev address (live Notion content, 390px width), and recording that address. No pages.dev address exists from this work yet.
+- **Seen, not changed:** the `Cloudflare Pages` check on PR 15 fails. It is `jp-tools` building a preview of this branch; it also fails on `main` (`cd64759`) and passes on `tools/countdown`.
+
+## Needs JP · Cloudflare move
+
+1. Add the secret `CLOUDFLARE_API_TOKEN` (permission: Cloudflare Pages: Edit) at https://github.com/JplepeckiBR/jplepecki.tech/settings/secrets/actions
+2. Run `start-cloudflare-move.bat` again, or ask Claude to resume from step 4: merge PR 15, watch the deploy, check the pages.dev address, record it.
