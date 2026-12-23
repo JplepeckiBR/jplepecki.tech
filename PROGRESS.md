@@ -141,3 +141,10 @@
 - **Live Notion behavior is unverified:** fixture, filter, error, and URL-leak paths pass, but only JP can authorize a build against the real workspace and confirm actual status/property values.
 - **Production cannot be automatic yet:** Step 2 intentionally removed GitHub deployment, while Stage 5 requires JP’s Cloudflare account, DNS decision, deploy hook, and analytics configuration.
 - **Fixture dates are review data:** loop day output is useful for screenshots but must be replaced by live Notion dates before production approval.
+
+# Cloudflare Pages move (23 Dec 2026, unattended)
+
+- **Step 1 · branch:** `change/cloudflare-pages` started from `origin/main` at `cd64759`.
+- **Choice:** this clone's fetch setting only asked for the deleted branch `v5`, so `git fetch origin` failed. Set it to the standard `+refs/heads/*:refs/remotes/origin/*`.
+- **Choice:** local `main` was 31 commits behind with no upstream; fast-forwarded it to `origin/main` (no local-only commits).
+- **Choice:** `CLOUDFLARE_MOVE_BRIEF.md` and `start-cloudflare-move.bat` stay uncommitted.
