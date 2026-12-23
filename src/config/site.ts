@@ -41,6 +41,7 @@ export const CALL_FORM_URL = 'https://tools.jplepecki.tech/api/call';
 
 // The "What's the call about?" menu on /call. Edit freely: the server stores whatever was chosen.
 export const CALL_PURPOSES = [
+  'Just a chat',
   'Work on a project together',
   'Internship or job',
   'Mentorship',
