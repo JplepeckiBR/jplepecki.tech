@@ -1,0 +1,53 @@
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Listing:
+    source: str
+    url: str
+    title: str
+    address: str = ""
+    city: str = ""
+    neighbourhood: str = ""
+    kind: str = ""  # apartamento | casa | terreno | comercial | rural | garagem | outro
+    description: str = ""
+    appraisal: float | None = None
+    price_1: float | None = None
+    price_2: float | None = None
+    date_1: str = ""  # ISO, "YYYY-MM-DD HH:MM"
+    date_2: str = ""
+    occupancy: str = "desconhecido"  # livre | ocupado | desconhecido
+    edital_url: str = ""
+    registry_url: str = ""  # matrícula / RGI, when the site publishes it
+    modality: str = ""  # judicial | extrajudicial | ""
+    direct_sale: int = 0  # 1 = proposals accepted until date_1, not a bidding round
+    # Added in v2. None, "" and empty containers all mean "not stated". See docs/data-contract.md.
+    sale: str = ""  # leilao | licitacao_aberta | venda_online | venda_direta
+    closed: bool = False  # finished, sold, cancelled or suspended
+    complement: str = ""  # unit, block, lot
+    condo: str = ""
+    cep: str = ""  # 8 digits
+    area_private: float | None = None
+    area_total: float | None = None
+    area_land: float | None = None
+    bedrooms: int | None = None
+    suites: int | None = None
+    parking: int | None = None
+    share: float | None = None  # percent on sale, when below 100
+    seller: str = ""
+    auctioneer: str = ""
+    debt_iptu: str = ""  # comprador | vendedor | parcial
+    debt_condo: str = ""
+    debt_iptu_amount: float | None = None
+    debt_condo_amount: float | None = None
+    commission: float | None = None  # percent
+    financing: bool | None = None
+    fgts: bool | None = None
+    matricula: str = ""
+    cartorio: str = ""
+    case_number: str = ""
+    photos: list[str] = field(default_factory=list)
+    furnished: bool = False
+    luxury: bool = False
+    flags: list[str] = field(default_factory=list)
+    origin: dict[str, str] = field(default_factory=dict)  # field -> anuncio | edital | matricula | calculado

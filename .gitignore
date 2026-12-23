@@ -8,3 +8,9 @@ dist/
 .DS_Store
 archive/local-build/
 src/assets/notion-cache/
+__pycache__/
+.venv/
+.pytest_cache/
+apps/*/data/cache/
+apps/*/data/*.db
+apps/*/output/
