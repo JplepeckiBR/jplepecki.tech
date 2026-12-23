@@ -716,7 +716,7 @@ async function loadCalls() {
         .map(
           (c) => `<article class="an-card" data-id="${c.id}">
         <h3>${escapeHtml(c.purpose)}</h3>
-        <p><b>${escapeHtml(c.name)}</b> · <a href="mailto:${encodeURIComponent(c.email).replace('%40', '@')}">${escapeHtml(c.email)}</a></p>
+        <p>${c.name ? `<b>${escapeHtml(c.name)}</b> · ` : ''}<a href="mailto:${encodeURIComponent(c.email).replace('%40', '@')}">${escapeHtml(c.email)}</a></p>
         ${c.details ? `<p class="call-details">${escapeHtml(c.details)}</p>` : '<p class="muted">No details added.</p>'}
         <div class="actions-row"><span class="muted call-when">Sent ${escapeHtml(when(c.at))}</span>
           <button class="btn ghost small danger-text" type="button">Delete</button></div>
