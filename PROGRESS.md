@@ -148,3 +148,8 @@
 - **Choice:** this clone's fetch setting only asked for the deleted branch `v5`, so `git fetch origin` failed. Set it to the standard `+refs/heads/*:refs/remotes/origin/*`.
 - **Choice:** local `main` was 31 commits behind with no upstream; fast-forwarded it to `origin/main` (no local-only commits).
 - **Choice:** `CLOUDFLARE_MOVE_BRIEF.md` and `start-cloudflare-move.bat` stay uncommitted.
+- **Choice:** plain `git push` has no credentials in WSL, so pushes borrow the Windows GitHub CLI login for that one command (`git -c credential.helper='!gh.exe auth git-credential' push`). `gh` is `gh.exe` here.
+- **Step 2 · workflow:** added the `deploy-cloudflare` job to `deploy.yml` (project `jplepecki-site`). The GitHub Pages steps are unchanged; `build` has one extra `dist` upload. The YAML parses.
+- **Choice:** the "create project" step uses `continue-on-error`, so "already exists" does not block later runs.
+- **Step 3 · hourly hook:** removed `cloudflare-hourly.yml`; it only called a deploy hook. `.env.example` and the old specs still mention the hook name, left as they are.
+- **Choice:** rewrote the outdated Git-connect and deploy-hook steps in `CLOUDFLARE.md`, and changed its last step, which would have deleted `deploy.yml` and the Cloudflare deploy with it.
