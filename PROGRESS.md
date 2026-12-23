@@ -154,11 +154,13 @@
 - **Step 3 · hourly hook:** removed `cloudflare-hourly.yml`; it only called a deploy hook. `.env.example` and the old specs still mention the hook name, left as they are.
 - **Choice:** rewrote the outdated Git-connect and deploy-hook steps in `CLOUDFLARE.md`, and changed its last step, which would have deleted `deploy.yml` and the Cloudflare deploy with it.
 - **Step 4 · PR:** opened https://github.com/JplepeckiBR/jplepecki.tech/pull/15; the `build` check passed.
-- **STOPPED before the merge:** the GitHub secret `CLOUDFLARE_API_TOKEN` does not exist (`gh.exe secret list` shows only `CLOUDFLARE_ACCOUNT_ID` and `NOTION_TOKEN`). Merging now would make every push and hourly run fail at `deploy-cloudflare`.
-- **Not done:** merge, watching the deploy run, checking the pages.dev address (live Notion content, 390px width), and recording that address. No pages.dev address exists from this work yet.
+- **Pause, then resumed:** `CLOUDFLARE_API_TOKEN` was missing when PR 15 was ready. It was added at 19:47 UTC, during the same run, so the work continued.
 - **Seen, not changed:** the `Cloudflare Pages` check on PR 15 fails. It is `jp-tools` building a preview of this branch; it also fails on `main` (`cd64759`) and passes on `tools/countdown`.
+- **Step 4 · merge and deploy:** merged PR 15 (`4948c34`). Run `51423195935` passed `build`, `deploy` (GitHub Pages) and `deploy-cloudflare`; wrangler created the project.
+- **Step 5 · check:** **https://jplepecki-site.pages.dev** is up (the new address took a few minutes to get DNS and a certificate). All 11 sitemap pages return 200, have the same visible text as https://jplepecki.tech, contain no fixture or sample markers, and have no sideways overflow at 390px. The route lists of both sites match.
+- **Choice:** Playwright lacked three system libraries in WSL; unpacked them into the session scratchpad instead of installing them.
+- **Step 6 · record:** address added to `CLOUDFLARE.md` and here, through a follow-up docs PR so `main` is current.
 
-## Needs JP · Cloudflare move
+## Left for Claude from chat
 
-1. Add the secret `CLOUDFLARE_API_TOKEN` (permission: Cloudflare Pages: Edit) at https://github.com/JplepeckiBR/jplepecki.tech/settings/secrets/actions
-2. Run `start-cloudflare-move.bat` again, or ask Claude to resume from step 4: merge PR 15, watch the deploy, check the pages.dev address, record it.
+Steps 5 to 8 of `CLOUDFLARE.md`: check the email records, then DNS and custom domains, then turn off GitHub Pages. None of these were touched.
