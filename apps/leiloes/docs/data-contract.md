@@ -1,0 +1,55 @@
+# Data contract
+
+The single agreement between scrapers, pipeline, return estimate and page.
+
+## Flow
+
+1. A scraper returns `list[Listing]` (`screener/models.py`): one per lot on one source, open or recently closed.
+2. `documents` reads linked PDFs and fills fields that are still empty.
+3. `dedupe` merges listings of the same property into one record.
+4. `market` attaches a reference price per m².
+5. `export` writes `leiloes.json` (open), `leiloes-passados.json` (finished) and `cobertura.json` (metrics per run).
+6. The page computes the return in the browser (`src/lib/leiloes/estimate.ts`), because every assumption is a setting.
+
+## Rules
+
+- **Unknown stays unknown.** Leave the field out. Never fill in a guess, and never use 0 for "not stated".
+- **Provenance.** `Listing.origin[field]` is `anuncio`, `edital`, `matricula` or `calculado`.
+- **No personal data.** Never export names, CPF or contacts of debtors, owners or occupants, nor raw text
+  that may hold them. Case number, matrícula number and company names (bank, auctioneer) are fine.
+- **Links** are exported only when they start with `https://` or `http://`. Photos are links, never copies.
+- **Blocked sources** (403, CAPTCHA, login, robots.txt, or rules naming AI crawlers) are skipped and logged.
+
+## One record in `leiloes.json`
+
+Top level: `updated` (ISO, UTC), `caixa_date` (`YYYY-MM-DD`), `sources` (`[{name, ok, count, note}]`), `listings`.
+Any field may be absent except `id`, `kind`, `sources`. Money is a number in reais, areas are m²,
+percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, São Paulo time.
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable 12-character hash; survives refreshes |
+| `kind` | `apartamento` `casa` `terreno` `comercial` `rural` `garagem` `outro` |
+| `address` `complement` `condo` `neighbourhood` `city` `cep` | Where it is |
+| `area_private` `area_total` `area_land` | m² |
+| `bedrooms` `suites` `parking` | Counts |
+| `share` | Percent of the property on sale, when below 100 |
+| `appraisal` | Seller's or court's valuation |
+| `rounds` | `[{n, date, min}]`, in date order |
+| `price` | Lowest minimum among rounds that are not over yet, or the direct-sale price. `price_round` says which round |
+| `sale` | `leilao` `licitacao_aberta` `venda_online` `venda_direta` |
+| `modality` | `judicial` `extrajudicial` |
+| `seller` `auctioneer` | Companies only |
+| `occupancy` | `livre` `ocupado`; absent when unknown |
+| `debts` | `{iptu, condo}`, each `comprador`, `vendedor` or `parcial`; plus `iptu_amount`, `condo_amount` |
+| `commission` | Auctioneer's commission, percent |
+| `financing` `fgts` | `true` or `false`; absent when not stated |
+| `matricula` `cartorio` `case_number` | Registry and court references |
+| `photos` | Up to 6 links |
+| `edital_url` `registry_url` | Documents |
+| `furnished` `luxury` | `true` only when the text says so |
+| `flags` | Red flags: `fracao` `uso_e_posse` `direitos` `acao_judicial` `area_divergente` `preco_divergente` |
+| `market` | `{ppm2, n, level, source, ref}`; `level` is `bairro`, `cidade` or `regiao`, `n` the number of comparables |
+| `sources` | `[{name, url, price_1, price_2, date_1, date_2}]`, one per place it was found |
+| `origin` | `{field: provenance}`, only for values that are not from `anuncio` |
+| `first_seen` | Date it first appeared here |

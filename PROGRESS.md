@@ -1,3 +1,34 @@
+# Leilões Screener v2 (started 23 Dec 2026, unattended)
+
+**Next step if this stops:** read the brief (kept only on the laptop, because this repo is public) and `apps/leiloes/docs/data-contract.md`, then finish the open branches named `leiloes/*`.
+
+| Milestone | State |
+|---|---|
+| Repo layout, data contract, statewide search from PR 11 | done (PR 19) |
+| Daily refresh and duplicate merging | in progress |
+| Bank and Caixa sources | in progress |
+| Auctioneer sources | in progress |
+| Market prices and return estimate | in progress |
+| Reading editais (text and OCR) | in progress |
+| New page, PT/EN, presets | in progress |
+| Docs page `/tools/leiloes/como-funciona` | not started |
+
+**Decisions**
+
+- Generated data lives on the branch `leiloes-data`, not on `main`, so daily refreshes do not fill the site's history.
+- The return is computed in the browser, because every assumption is a setting. The pipeline supplies the market prices.
+- "Price" is the lowest minimum among rounds that are not over, or the direct-sale price.
+- No names or CPF of debtors or occupants are ever published.
+- This repo is public and `leiloes-screener` is private, so the brief, scope and buyer profile were not copied here.
+
+**Blocked:** nothing yet.
+
+**Questions for JP**
+
+- Sites whose rules name AI crawlers are left out (list in `apps/leiloes/docs/sources.md`). Do you want them added?
+
+---
+
 # v1-rebuild progress
 
 ## Step 0 · Audit
