@@ -27,6 +27,7 @@ const routes = [
   ['posts', '/posts'],
   ...(postPath ? [['post', postPath]] : []),
   ['loop', '/loop'],
+  ['call', '/call'],
   ['projects', '/projects'],
   ...(projectPath ? [['project', projectPath]] : []),
   ['styleguide', '/styleguide'],
