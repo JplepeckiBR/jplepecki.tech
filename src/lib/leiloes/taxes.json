@@ -1,0 +1,71 @@
+{
+  "checked": "2026-12",
+  "registry_pct": 1,
+  "default": {
+    "rate": 3,
+    "verified": false,
+    "note": "Assumption: not checked for this city; 3 is the highest general rate found among the checked ones."
+  },
+  "cities": {
+    "Rio de Janeiro": {
+      "rate": 3,
+      "verified": true,
+      "source": "https://pref.rio/servicos/categoria/tributos/itbi-simulacao-de-valor-e-pedido-de-guia-f44b2890"
+    },
+    "Niterói": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://www.fazenda.niteroi.rj.gov.br/site/wp-content/uploads/2019/04/Coletanea-da-Legislacao-Tributaria-Municipal-Atualizada-ate-30.11.2026.pdf"
+    },
+    "São Gonçalo": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://www.pmsg.rj.gov.br/wp-content/uploads/2024/04/Lei-041-03-Consolidada-ate-01-04-2024.doc"
+    },
+    "Nova Iguaçu": {
+      "rate": 3,
+      "verified": true,
+      "source": "https://api-consulta.novaiguacu.rj.gov.br/pc/downloads/leisComplementares/LC057.pdf"
+    },
+    "Itaboraí": {
+      "rate": 2.5,
+      "verified": true,
+      "source": "https://portaltj.tjrj.jus.br/documents/d/guest/itaborai"
+    },
+    "Belford Roxo": {
+      "rate": 3,
+      "verified": true,
+      "source": "https://transparencia.prefeituradebelfordroxo.rj.gov.br/ver20230623/tmp/lai_lei_ISS/47B12CF0-D3E0-45B0-9F5F-2E9EB3BB5C83_53847E59-8505-4202-8B00-0A170A0A802F_Lei_Complementar_75_2005.pdf"
+    },
+    "Campos dos Goytacazes": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://www.camaracampos.rj.gov.br/images/legislacao/leismunicipais/codigotributario.pdf"
+    },
+    "Mesquita": {
+      "rate": 3,
+      "verified": true,
+      "source": "https://portal.mesquita.rj.leg.br/arquivos/2675/LEI_COMPLEMENTAR_60_2025_0000001.pdf"
+    },
+    "Duque de Caxias": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://duquedecaxias.rj.gov.br/arquivos/Lei_1664_CTM/consolidado_2026.pdf"
+    },
+    "Itaguaí": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://sapl.itaguai.rj.leg.br/media/sapl/public/normajuridica/2008/3276/l2734-2008.pdf"
+    },
+    "Magé": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://leis.mage.rj.gov.br/APL/Legislativos/ContLei.nsf/f25edae7e64db53b032564fe005262ef/58f938ccbbc7a854882587a50075c921?OpenDocument="
+    },
+    "Maricá": {
+      "rate": 2,
+      "verified": true,
+      "source": "https://portaltj.tjrj.jus.br/documents/d/guest/marica"
+    }
+  }
+}

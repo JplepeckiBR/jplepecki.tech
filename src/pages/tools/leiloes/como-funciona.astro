@@ -1,0 +1,490 @@
+---
+// "How it works": the tool explained for the two people who use it, in Portuguese.
+// The worked example calls the tool's own estimate(), so its numbers cannot drift from the listings page.
+// The pictures come from scripts/leiloes-docs-shots.mjs.
+import SiteHeader from '../../../components/layout/SiteHeader.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { DEFAULTS, RED_FLAGS, estimate } from '../../../lib/leiloes/estimate';
+import { money, percent, number } from '../../../lib/leiloes/format';
+import { byId } from '../../../lib/leiloes/glossary';
+import { STRINGS } from '../../../lib/leiloes/i18n';
+import taxes from '../../../lib/leiloes/taxes.json';
+import type { Listing } from '../../../lib/leiloes/types';
+import busca from '../../../assets/leiloes-docs/busca.webp';
+import cartao from '../../../assets/leiloes-docs/cartao.webp';
+import detalhe from '../../../assets/leiloes-docs/detalhe.webp';
+import filtros from '../../../assets/leiloes-docs/filtros.webp';
+import shots from '../../../assets/leiloes-docs/shots.json';
+import '../../../components/tools/leiloes/leiloes.css';
+
+const pt = STRINGS.pt;
+const brl = (v: number) => money(v, 'pt');
+// Up to two decimals, so that 0,5 and 1,1 are not shown as 1.
+const pct = (v: number, digits = 2) => percent(v, 'pt', digits);
+const num = (v: number) => number(v, 'pt', 2);
+const terms = (...ids: string[]) => ids.map((id) => {
+  const term = byId.get(id);
+  if (!term) throw new Error(`como-funciona: no glossary term "${id}"`);
+  return term;
+});
+
+// ---- annotated screenshots: the script says where each marker goes, this says what it means ----
+const legends: Record<keyof typeof shots, Record<string, string>> = {
+  busca: {
+    presets: 'Buscas prontas. Um toque aplica um conjunto de filtros, que você pode mudar depois.',
+    search: 'Procure por bairro, cidade, CEP ou rua.',
+    hoods: 'Bairros. Toque em um ou mais. Arraste para o lado para ver todos.',
+    filters: 'Abre todos os filtros.',
+    sort: 'Muda a ordem: data, retorno, desconto ou preço.',
+  },
+  cartao: {
+    place: 'Bairro e rua.',
+    facts: 'Área, quartos e tipo de venda.',
+    price: 'Preço para entrar agora e quanto está abaixo da avaliação. Desconto não é lucro.',
+    date: 'Próximo leilão ou prazo.',
+    occupancy: 'Só aparece quando a fonte diz se há alguém morando.',
+    return: 'Retorno estimado e quanto confiar nele. Borda tracejada ou listrada: menos confiança.',
+    open: 'Abre o registro completo do imóvel.',
+  },
+  detalhe: {
+    sections: 'O registro tem seis partes: imóvel, leilão, custos, riscos, documentos e fontes.',
+    market: 'Quanto o imóvel valeria no mercado, e de onde vem o preço por m².',
+    costs: '“Premissa” é um número nosso, não do anúncio. Você pode mudar.',
+    profit: 'O que sobra, e o retorno no período.',
+    max: 'O maior lance que ainda atinge a meta.',
+    why: 'Por que a confiança é alta, média ou baixa.',
+  },
+  filtros: {
+    kind: 'Tipo de imóvel.',
+    numbers: 'Preço mínimo e máximo. Abaixo, área e quartos.',
+    sale: 'Tipo de venda.',
+    occupancy: 'Ocupação. “Não informada” é quando ninguém disse.',
+    min: 'Desconto e retorno mínimos, em %.',
+    apply: 'Mostra o resultado.',
+  },
+};
+const figures = [
+  { id: 'busca', img: busca, title: 'A busca', alt: 'Topo da ferramenta, com buscas prontas, campo de busca, bairros, filtros e ordem.' },
+  { id: 'cartao', img: cartao, title: 'O cartão de um imóvel', alt: 'Cartão de um apartamento inventado, com foto desenhada, preço, data e retorno.' },
+  { id: 'detalhe', img: detalhe, title: 'O imóvel aberto', alt: 'Registro aberto na parte de custos e retorno, com a lista de custos e o lance máximo.' },
+  { id: 'filtros', img: filtros, title: 'Os filtros', alt: 'Janela de filtros com tipo, preço, área, quartos, venda, ocupação, datas e mais.' },
+] as const;
+const figure = (id: keyof typeof shots) => shots[id].markers.map((m, i) => {
+  const text = legends[id][m.key];
+  if (!text) throw new Error(`como-funciona: no legend for ${id}.${m.key}`);
+  return { ...m, n: i + 1, text };
+});
+
+// ---- the worked example (invented property) ----
+const example: Listing = {
+  id: 'exemplo', kind: 'apartamento', neighbourhood: 'Tijuca', city: 'Rio de Janeiro', sources: [],
+  area_private: 70, price: 220000, appraisal: 400000, sale: 'leilao', occupancy: 'ocupado', debts: { iptu: 'vendedor' },
+  market: { ppm2: 6000, n: 2000, level: 'bairro', source: 'exemplo', ref: '2026-11', basis: 'transaction' },
+};
+const r = estimate(example, DEFAULTS)!;
+const cost = (key: string) => r.costs.find((c) => c.key === key)!.amount;
+const fees = cost('commission') + cost('itbi') + cost('registry');
+const invested = r.totalCost - cost('selling');
+
+// Waterfall: the market value, then each cost taking its bite, then what is left.
+const steps = [
+  { label: 'Valor de mercado', value: r.marketValue, from: 0, kind: 'total' },
+  ...[
+    ['Lance', cost('bid')],
+    ['Comissão, ITBI e registro', fees],
+    ['Dívidas', cost('debts')],
+    ['Reforma', cost('renovation')],
+    ['IPTU e condomínio', cost('holding')],
+    ['Corretagem na venda', cost('selling')],
+  ].map(([label, value], i, all) => ({
+    label: label as string,
+    value: value as number,
+    from: r.marketValue - all.slice(0, i + 1).reduce((sum, [, v]) => sum + (v as number), 0),
+    kind: 'cost',
+  })),
+  { label: r.profit >= 0 ? 'Lucro estimado' : 'Prejuízo estimado', value: Math.abs(r.profit), from: Math.min(0, r.profit), kind: 'profit' },
+];
+const low = Math.min(0, r.profit);
+const scale = 296 / (Math.max(r.marketValue, r.totalCost) - low);
+const bar = (s: (typeof steps)[number]) => ({ x: 2 + (s.from - low) * scale, width: Math.max(2, s.value * scale) });
+
+const settings = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).map((key) => ({
+  label: pt[`set_${key}`].replace(', vazio usa a cidade', ''),
+  value: DEFAULTS[key] === null ? 'da cidade' : num(DEFAULTS[key]!),
+}));
+const cities = Object.entries(taxes.cities as Record<string, { rate: number; verified: boolean }>).filter(([, c]) => c.verified);
+const itbi = [...new Set(cities.map(([, c]) => c.rate))].sort((a, b) => b - a)
+  .map((rate) => ({ rate, names: cities.filter(([, c]) => c.rate === rate).map(([name]) => name).join(', ') }));
+
+// ---- the path of the data ----
+const path = [
+  { title: '1. Os sites', lines: ['Leiloeiros, Caixa, bancos e', 'sindicato dos leiloeiros'] },
+  { title: '2. Leitura, todo dia', lines: ['Páginas de cada imóvel e, quando', 'dá, o edital em PDF'] },
+  { title: '3. Juntar os repetidos', lines: ['Um imóvel vira um cartão só,', 'com todas as fontes'] },
+  { title: '4. Preço de mercado', lines: ['Preço por m² do bairro e do', 'mesmo tipo de imóvel'] },
+  { title: '5. A página', lines: ['A conta do retorno é feita no', 'seu aparelho'] },
+];
+
+const fields = [
+  { title: 'O imóvel', ids: ['area_privativa', 'area_total', 'fracao', 'desocupacao'], more: [
+    ['Endereço, bairro, cidade, CEP', 'Onde fica.'],
+    ['Área do terreno', 'Para terrenos, é a área usada na conta.'],
+    ['Quartos, suítes, vagas', 'Como o anúncio ou o edital informam.'],
+    ['Mobiliado, luxo', 'Só quando o texto diz. Ninguém conferiu.'],
+  ] },
+  { title: 'O leilão e os preços', ids: ['avaliacao', 'lance_minimo', 'desconto', 'pracas', 'comissao', 'edital', 'fgts'], more: [
+    ['Preço no cartão', 'O menor mínimo entre as datas que ainda não passaram. Na venda direta, o preço anunciado.'],
+    ['Vendedor e leiloeiro', 'Quem vende e quem conduz. Só nomes de empresas e leiloeiros.'],
+    ['Financiamento', 'Aparece só quando a fonte diz se aceita ou não.'],
+    ['Número do processo', 'No leilão judicial, serve para consultar o processo no tribunal.'],
+  ] },
+  { title: 'Riscos e documentos', ids: ['onus', 'iptu', 'condominio', 'matricula', 'cartorio', 'alienacao', 'direitos', 'uso_posse'], more: [
+    ['Alertas', 'Avisos do que pode dar errado. Cada um aumenta o retorno exigido.'],
+    ['“anúncio”, “edital”, “matrícula”', 'Etiqueta ao lado do dado: diz de onde ele veio. Sem etiqueta, veio do anúncio.'],
+  ] },
+  { title: 'A estimativa', ids: ['retorno', 'lance_maximo', 'confianca', 'itbi', 'registro'], more: [
+    ['Valor de mercado', 'Preço por m² do bairro, vezes a área.'],
+    ['Premissa', 'Número que nós escolhemos porque o anúncio não diz. Dá para mudar.'],
+  ] },
+];
+
+const sales = [
+  { id: 'judicial', who: 'Um juiz, para pagar a dívida de um processo. Um leiloeiro conduz.',
+    how: ['Costuma ter duas datas.', 'O lance não pode ser “preço vil”: abaixo do mínimo fixado pelo juiz ou, sem mínimo, abaixo de 50% da avaliação.', 'Antes do leilão, dá para propor por escrito pagar 25% à vista e o resto em até 30 meses, com o imóvel em garantia.'],
+    risk: 'Disputas no processo atrasam a posse, e a arrematação ainda pode ser contestada. Se aparecer um ônus que o edital não citou, dá para desistir, provando em 10 dias.' },
+  { id: 'extrajudicial', who: 'O credor, em geral um banco, quando o financiamento não é pago. Sem juiz.',
+    how: ['1º leilão: o mínimo é o valor do imóvel no contrato (não menos que a base do ITBI).', '2º leilão, até 15 dias depois: o mínimo é a dívida mais despesas.', 'Se ninguém chegar lá, o credor pode aceitar metade da avaliação ou mais.', 'Exceção: em financiamento da casa do próprio devedor (fora consórcio), o 2º leilão exige a dívida toda.', 'O antigo dono tem preferência até o 2º leilão.'],
+    risk: 'Imóvel muitas vezes ocupado. Quem compra precisa pedir a desocupação; a lei prevê liminar com 60 dias para sair.' },
+  { id: 'licitacao', who: 'A Caixa, com imóveis que já são dela.',
+    how: ['Lances no site de um leiloeiro, numa data marcada.', 'Vence o maior valor acima do mínimo.', 'Comissão de 5% ao leiloeiro, fora do lance, paga no dia.'],
+    risk: 'Vende no estado em que está, inclusive de ocupação. Os prazos de pagamento são curtos.' },
+  { id: 'venda_online', who: 'A Caixa.',
+    how: ['Propostas no site da Caixa enquanto o cronômetro corre.', 'Lance melhor nos últimos 5 minutos dá mais 5 minutos.', 'Vence a maior proposta quando zera. Sem comissão de leiloeiro.'],
+    risk: 'Ocupação, conservação e dívidas são por conta de quem compra conferir, antes de propor.' },
+  { id: 'venda_direta', who: 'O banco ou dono do imóvel. Na Caixa chama-se Compra Direta.',
+    how: ['Preço anunciado, sem cronômetro.', 'Na Caixa, fica com o imóvel a primeira proposta igual ou acima do mínimo.'],
+    risk: 'Cada vendedor tem suas regras. Confira comissão, dívidas e ocupação.' },
+];
+
+const links = [
+  { title: 'Para conferir um imóvel', items: [
+    ['Caixa: busca de imóveis à venda', 'https://venda-imoveis.caixa.gov.br/sistema/busca-imovel.asp'],
+    ['Caixa: regras da Venda Online e Compra Direta (PDF)', 'https://venda-imoveis.caixa.gov.br/editais/regras-VOL/comocomprar.pdf?v=01'],
+    ['RI Digital: matrícula e certidões dos cartórios de imóveis', 'https://ridigital.org.br/'],
+    ['TJRJ: consulta processual', 'https://www3.tjrj.jus.br/consultaprocessual/'],
+    ['Tribunal de Justiça do Rio de Janeiro', 'https://www.tjrj.jus.br/'],
+    ['JUCERJA: lista de leiloeiros', 'https://www.jucerja.rj.gov.br/AuxiliaresComercio/LeiloeirosLista'],
+    ['CNJ: Resolução 236, sobre leilão judicial pela internet', 'https://atos.cnj.jus.br/atos/detalhar/2313'],
+  ] },
+  { title: 'Preços e impostos', items: [
+    ['FipeZAP: índice de preços de imóveis', 'https://www.fipe.org.br/pt-br/indices/fipezap/'],
+    ['Prefeitura do Rio: valores por m² das vendas (ITBI)', 'https://fazenda.prefeitura.rio/itbi-valores-medios-por-m2-de-transacoes-imobiliarias-por-trecho-de-logradouro/'],
+    ['Prefeitura do Rio: simulação e guia do ITBI', 'https://pref.rio/servicos/categoria/tributos/itbi-simulacao-de-valor-e-pedido-de-guia-f44b2890'],
+  ] },
+  { title: 'As leis citadas', items: [
+    ['Código de Processo Civil (Lei 13.105/2015), arts. 879 a 908: leilão judicial', 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105compilada.htm'],
+    ['Lei 9.514/1997, arts. 24 a 30: alienação fiduciária (mudada pela Lei 14.711/2023)', 'https://www.planalto.gov.br/ccivil_03/leis/l9514.htm'],
+    ['Código Tributário Nacional, art. 130: IPTU', 'https://www.planalto.gov.br/ccivil_03/leis/l5172compilado.htm'],
+    ['Código Civil, art. 1.345: condomínio', 'https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm'],
+    ['STJ, Tema 1134: dívida de IPTU no leilão', 'https://www.stj.jus.br/sites/portalp/Paginas/Comunicacao/Noticias/2024/30102024-Mesmo-com-previsao-no-edital--arrematante-nao-responde-por-divida-tributaria-anterior-a-alienacao-do-imovel.aspx'],
+  ] },
+];
+
+const toc = [
+  ['usar', 'Como usar'], ['caminho', 'O caminho dos dados'], ['tela', 'A tela'], ['campos', 'O que é cada campo'],
+  ['tipos', 'Tipos de venda'], ['dividas', 'Ocupação e dívidas'], ['repetidos', 'Repetidos'], ['estimativa', 'A estimativa'],
+  ['limites', 'Limites'], ['links', 'Links oficiais'],
+];
+---
+
+<BaseLayout
+  lang="pt-BR"
+  title="Como funciona o Leilões Screener"
+  description="Como os leilões de imóveis do Rio são reunidos, o que significa cada campo e como o retorno é estimado."
+>
+  <SiteHeader />
+  <main id="main" class="lx desk-mat cf">
+    <div class="lx-wrap">
+      <header class="lx-sheet">
+        <p lang="en" class="lx-meta">This page is only in Portuguese.</p>
+        <h1>Como funciona</h1>
+        <p class="cf-lead">A ferramenta junta num só lugar os imóveis em leilão e à venda por bancos no estado do Rio de Janeiro, tira os repetidos e faz uma conta de retorno. Ela ajuda a escolher o que estudar. A decisão continua sendo sua.</p>
+        <p class="cf-back"><a class="lx-btn lx-btn--solid" href="/tools/leiloes/">← Ver os imóveis</a></p>
+        <nav aria-label="Nesta página">
+          <ul class="cf-toc">{toc.map(([id, label]) => <li><a class="lx-link" href={`#${id}`}>{label}</a></li>)}</ul>
+        </nav>
+      </header>
+
+      <section class="lx-sheet" id="usar">
+        <h2>Como usar, em 3 passos</h2>
+        <ol class="cf-steps">
+          <li><strong>Escolha a busca.</strong> Use uma busca pronta, um bairro ou os filtros.</li>
+          <li><strong>Abra o imóvel.</strong> Toque em “Detalhes” e leia custos, riscos e a confiança.</li>
+          <li><strong>Confira na fonte.</strong> Siga o link do anúncio, leia o edital e a matrícula. Só então pense em lance.</li>
+        </ol>
+      </section>
+
+      <section class="lx-sheet" id="caminho">
+        <h2>O caminho dos dados</h2>
+        <svg class="cf-svg" viewBox="0 0 300 470" role="img" aria-labelledby="path-title path-desc">
+          <title id="path-title">O caminho dos dados</title>
+          <desc id="path-desc">{path.map((s) => `${s.title}: ${s.lines.join(' ')}.`).join(' ')}</desc>
+          {path.map((s, i) => (
+            <g transform={`translate(0 ${i * 96})`}>
+              <rect x="1" y="1" width="298" height="76" class="cf-box" />
+              <text x="12" y="24" class="cf-strong">{s.title}</text>
+              {s.lines.map((line, j) => <text x="12" y={46 + j * 19}>{line}</text>)}
+              {i < path.length - 1 && <path d="M150 78v12m-6-5 6 7 6-7" class="cf-arrow" />}
+            </g>
+          ))}
+        </svg>
+        <p>Se um site não responde, os imóveis dele continuam na lista por até 14 dias. O topo da página diz quando os dados foram atualizados.</p>
+      </section>
+
+      <section class="lx-sheet" id="tela">
+        <h2>A tela</h2>
+        <p>Imagens da própria ferramenta, com um imóvel <strong>inventado</strong>. Os números nas bolinhas têm a explicação ao lado.</p>
+        {figures.map((f) => {
+          // The two long pictures start closed, so the page stays short on a phone.
+          const long = f.id === 'detalhe' || f.id === 'filtros';
+          const Box = long ? 'details' : 'section';
+          return (
+            <Box class={long ? 'lx-section' : 'cf-part'}>
+              {long ? <summary><h3>{f.title}</h3></summary> : <h3>{f.title}</h3>}
+              <div class="cf-figure">
+                <div class="cf-shot">
+                  <img src={f.img.src} width={f.img.width} height={f.img.height} alt={f.alt} loading="lazy" decoding="async" />
+                  {figure(f.id).map((m) => <span class="cf-mark" style={`left:${m.x}%;top:${m.y}%`} aria-hidden="true">{m.n}</span>)}
+                </div>
+                <ol class="cf-legend">{figure(f.id).map((m) => <li><span class="cf-dot" aria-hidden="true">{m.n}</span>{m.text}</li>)}</ol>
+              </div>
+            </Box>
+          );
+        })}
+      </section>
+
+      <section class="lx-sheet" id="campos">
+        <h2>O que é cada campo</h2>
+        <p>Campo que não aparece é campo que ninguém informou. A ferramenta não preenche com chute. Toque num grupo para abrir.</p>
+        {fields.map((group) => (
+          <details class="lx-section">
+            <summary><h3>{group.title}</h3></summary>
+            <dl class="cf-dl">
+              {terms(...group.ids).map((t) => <div><dt>{t.pt}</dt><dd>{t.defPt}</dd></div>)}
+              {group.more.map(([name, def]) => <div><dt>{name}</dt><dd>{def}</dd></div>)}
+            </dl>
+          </details>
+        ))}
+      </section>
+
+      <section class="lx-sheet" id="tipos">
+        <h2>Tipos de venda</h2>
+        <p><strong>Judicial</strong> e <strong>extrajudicial</strong> dizem por que o imóvel é vendido. <strong>Licitação aberta</strong>, <strong>venda online</strong> e <strong>venda direta</strong> dizem como se compra de quem já é dono.</p>
+        {sales.map((s) => (
+          <article class="cf-card">
+            <h3>{terms(s.id)[0].pt}</h3>
+            <p><b>Quem vende:</b> {s.who}</p>
+            <ul>{s.how.map((line) => <li>{line}</li>)}</ul>
+            <p class="cf-risk"><b>Principal risco:</b> {s.risk}</p>
+          </article>
+        ))}
+      </section>
+
+      <section class="lx-sheet" id="dividas">
+        <h2>Ocupação e dívidas</h2>
+        <h3>Quem mora no imóvel</h3>
+        <ul>
+          <li><b>Desocupado</b> ou <b>ocupado</b>: a fonte disse. <b>Não informada</b>: ninguém disse, então trate como ocupado até provar o contrário.</li>
+          <li>No leilão judicial, o juiz expede a carta de arrematação com a ordem de entrada na posse, depois do pagamento.</li>
+          <li>Na Caixa, e em geral no extrajudicial, desocupar é por conta de quem compra, e pode levar meses.</li>
+        </ul>
+        <h3>IPTU atrasado</h3>
+        <ul>
+          <li>No leilão judicial, a lei diz que a dívida de IPTU sai do preço pago, e não passa para quem arremata (CTN, art. 130).</li>
+          <li>Em outubro de 2024, o STJ decidiu que um edital não pode mudar isso (Tema 1134). A decisão vale para editais publicados depois dela e para casos que já estavam em discussão.</li>
+          <li>Em venda de banco, vale o que diz o anúncio ou o edital. Há vendas em que o comprador paga tudo.</li>
+        </ul>
+        <h3>Condomínio atrasado</h3>
+        <ul>
+          <li>A regra geral é dura: quem adquire a unidade responde pelas dívidas do dono anterior com o condomínio, com multas e juros (Código Civil, art. 1.345).</li>
+          <li>No leilão judicial, dívidas presas ao imóvel são pagas com o preço, na ordem de preferência (CPC, art. 908). Veja no edital o que sobra para quem compra.</li>
+          <li>Na Caixa, o anúncio diz quem paga. Há casos em que o comprador paga até 10% da avaliação e a Caixa paga o resto.</li>
+        </ul>
+      </section>
+
+      <section class="lx-sheet" id="repetidos">
+        <h2>Como os repetidos são juntados</h2>
+        <p>O mesmo apartamento aparece em vários sites, escrito de jeitos diferentes. Um exemplo inventado:</p>
+        <div class="cf-merge">
+          <div class="cf-ad"><b>Site do leiloeiro</b><span>R. Prof. Exemplo, nº 50, apto 302</span><span>82 m² · avaliação R$ 700.000</span></div>
+          <div class="cf-ad"><b>Sindicato</b><span>Rua Professor Exemplo 50 / 302</span><span>82,3 m² · avaliação R$ 700.000</span></div>
+          <p class="cf-down" aria-hidden="true">↓</p>
+          <div class="cf-ad cf-ad--one"><b>Um cartão, duas fontes</b><span>Rua Exemplo, 50, apto 302 · 82 m²</span></div>
+        </div>
+        <p>São o mesmo imóvel quando têm:</p>
+        <ul>
+          <li>o mesmo link ou a mesma matrícula;</li>
+          <li>o mesmo processo, rua e apartamento, com área, avaliação ou preço iguais;</li>
+          <li>a mesma rua, número e apartamento, com área, avaliação, preço ou horário do leilão iguais.</li>
+        </ul>
+        <p>Apartamento, bloco, lote ou cidade diferentes nunca são juntados. Se as fontes discordam de preço ou área, o cartão recebe um alerta. Na dúvida ficam dois cartões: por isso, um repetido ainda pode aparecer.</p>
+      </section>
+
+      <section class="lx-sheet" id="estimativa">
+        <h2>Como a estimativa funciona</h2>
+        <p class="cf-lead"><b>Lucro = valor de mercado − todos os custos.</b></p>
+        <p>Exemplo inventado: apartamento de {example.area_private} m² na Tijuca, <b>ocupado</b>, avaliação de {brl(example.appraisal!)} e lance mínimo de {brl(example.price!)}. O edital diz que o IPTU atrasado não passa ao comprador e não fala do condomínio. Preço de referência: {brl(example.market!.ppm2)} por m².</p>
+
+        <svg class="cf-svg" viewBox={`0 0 300 ${steps.length * 46}`} role="img" aria-labelledby="calc-title calc-desc">
+          <title id="calc-title">Do valor de mercado ao lucro</title>
+          <desc id="calc-desc">{steps.map((s) => `${s.label}: ${brl(s.value)}.`).join(' ')}</desc>
+          {steps.map((s, i) => (
+            <g transform={`translate(0 ${i * 46})`}>
+              <text x="2" y="15" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.label}</text>
+              <text x="298" y="15" text-anchor="end" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.kind === 'cost' ? '− ' : ''}{brl(s.value)}</text>
+              <rect x={bar(s).x} y="22" width={bar(s).width} height="16" class={`cf-bar cf-bar--${s.kind}`} />
+            </g>
+          ))}
+        </svg>
+
+        <table class="lx-costs cf-table">
+          <tbody>
+            {[
+          [`Valor de mercado: ${brl(example.market!.ppm2)} × ${example.area_private} m²`, r.marketValue],
+          ['Lance', cost('bid')],
+          [`Comissão do leiloeiro (${pct(DEFAULTS.commission)})`, cost('commission')],
+          ['ITBI', cost('itbi')],
+          [`Registro (${pct(DEFAULTS.registry)})`, cost('registry')],
+          ['Reserva para o condomínio não informado', cost('debts')],
+          [`Reforma: ${example.area_private} m² × ${brl(DEFAULTS.renovationPerM2)}`, cost('renovation')],
+          [`IPTU e condomínio por ${r.holdMonths} meses`, cost('holding')],
+          [`Corretagem na venda (${pct(DEFAULTS.sellingCost)})`, cost('selling')],
+          ['Custo total', r.totalCost],
+          [r.profit >= 0 ? 'Lucro' : 'Prejuízo', r.profit],
+        ].map(([label, value]) => (<tr><th scope="row">{label}</th><td>{brl(value as number)}</td></tr>))}
+          </tbody>
+        </table>
+
+        <h3>O retorno</h3>
+        <p>Lucro dividido pelo dinheiro colocado ({brl(invested)}: tudo menos a corretagem, que sai da própria venda). Dá <b>{pct(r.returnPct, 1)} em {r.holdMonths} meses</b>, ou {pct(r.returnMonthPct, 2)} ao mês. São {DEFAULTS.holdMonths} meses para vender, mais {DEFAULTS.evictionMonths} porque está ocupado.</p>
+        <h3>A meta</h3>
+        <p>{pct(DEFAULTS.hurdleMonth)} ao mês, acumulado no período, mais {num(DEFAULTS.premiumPerFlag)} pontos por alerta. Aqui há {r.redFlags.length} alertas ({r.redFlags.join('; ').toLowerCase()}), e a meta é <b>{pct(r.hurdlePct, 1)}</b>.</p>
+        <div class="lx-max">
+          <span>Lance máximo neste exemplo</span>
+          <strong>{r.maxBid > 0 ? `≈ ${brl(r.maxBid)}` : pt.maxBidNone}</strong>
+          <span>{r.maxBid >= example.price! ? 'O lance mínimo cabe na meta.' : `O lance mínimo é ${brl(example.price!)}: não compensa, apesar de o preço parecer baixo perto do mercado.`}</span>
+        </div>
+
+        <h3>Os alertas</h3>
+        <ul>{Object.values(RED_FLAGS).map((flag) => <li>{flag}</li>)}</ul>
+
+        <h3>A confiança</h3>
+        <p>Diz se os <b>dados de entrada</b> são bons. Não diz se o negócio é bom.</p>
+        <dl class="cf-dl">
+          <div><dt>Alta</dt><dd>30 ou mais imóveis comparáveis do bairro, área privativa conhecida e valor estimado perto da avaliação.</dd></div>
+          <div><dt>Média</dt><dd>De 10 a 29 comparáveis, ou fonte que não diz quantos são; imóvel sem avaliação; preço da cidade e não do bairro; casa sem área privativa; terreno ou comercial; valor estimado mais de 1,3 vez a avaliação, ou abaixo de 0,7; de 5 a 9 imóveis à venda no mesmo endereço.</dd></div>
+          <div><dt>Baixa</dt><dd>Menos de 10 comparáveis; só uma fração, a posse ou direitos à venda; apartamento ou loja sem área privativa; área muito diferente da típica; terreno avaliado pelo preço da cidade; imóvel sem avaliação e sem preço do bairro; preço de uma região ampla; fontes que divergem sobre a área; valor estimado mais de 1,6 vez a avaliação, ou menos de um terço dela; 10 ou mais imóveis à venda no mesmo endereço; retorno acima de 200%.</dd></div>
+        </dl>
+        <p>Por cautela, o valor de mercado nunca passa de 1,2 vez a avaliação. Quando esse limite entra em ação, a ferramenta avisa.</p>
+        <p>Sem área, sem preço ou sem preço de referência, não há estimativa.</p>
+
+        <h3>De onde vem o preço por m²</h3>
+        <p>Na cidade do Rio, das vendas registradas no ITBI, quando existem. Em outros casos, de preços <b>pedidos</b> em anúncios, publicados como mediana ou média. Sobre preço pedido, a conta tira {pct(DEFAULTS.askingDiscount)} de desconto de negociação.</p>
+
+        <h3>As premissas padrão</h3>
+        <p>Mudam em “Premissas”, na página dos imóveis, e ficam salvas no aparelho.</p>
+        <table class="lx-costs">
+          <tbody>{settings.map((s) => <tr><th scope="row">{s.label}</th><td>{s.value}</td></tr>)}</tbody>
+        </table>
+        <p>ITBI usado por cidade: {itbi.map((g) => `${pct(g.rate)} em ${g.names}`).join('; ')}. Nas demais, {pct(taxes.default.rate)}, sem conferência.</p>
+      </section>
+
+      <section class="lx-sheet" id="limites">
+        <h2>O que a ferramenta não sabe</h2>
+        <ul>
+          <li>A lista da Caixa não informa se o imóvel está ocupado nem a data do leilão. E a Caixa é a maior parte dos imóveis desta página: confira cada um no site dela.</li>
+          <li>O estado real do imóvel. Ninguém visitou.</li>
+          <li>Rua, vista, andar e conservação: o preço por m² é do bairro (ou da cidade).</li>
+          <li>Preço pedido não é preço de venda. Médias publicadas podem estar velhas.</li>
+          <li>Imposto sobre o ganho na venda, laudêmio e foro (comuns na orla), juros de financiamento, advogado e aluguel não entram na conta.</li>
+          <li>A prefeitura pode cobrar o ITBI sobre um valor maior que o lance.</li>
+          <li>A lista da Caixa tem data própria, mostrada no topo da página. Confira no site da Caixa se o imóvel ainda está à venda.</li>
+          <li>Alguns leiloeiros e sites ficam de fora porque não permitem leitura automática.</li>
+          <li>A leitura automática de editais pode errar. Leilão pode ser suspenso ou anulado.</li>
+        </ul>
+        <p class="cf-risk"><b>Isto não é orientação jurídica nem financeira.</b> Antes de qualquer lance, leia o <b>edital</b> e a <b>matrícula</b> atualizada, e consulte um advogado.</p>
+      </section>
+
+      <section class="lx-sheet" id="links">
+        <h2>Links oficiais</h2>
+        <p class="lx-meta">Conferidos em dezembro de 2026. Leis mudam: veja o texto atual.</p>
+        {links.map((group) => (
+          <Fragment>
+            <h3>{group.title}</h3>
+            <ul class="cf-links">{group.items.map(([label, href]) => <li><a class="lx-link" href={href} target="_blank" rel="noopener">{label} ↗</a></li>)}</ul>
+          </Fragment>
+        ))}
+        <p class="cf-back"><a class="lx-btn lx-btn--solid" href="/tools/leiloes/">← Ver os imóveis</a></p>
+      </section>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .cf { font-size: 17px; line-height: 1.5; }
+  .cf section[id] { scroll-margin-top: 8px; }
+  .cf .lx-sheet > * + * { margin-top: 12px; }
+  .cf h2 { font-size: 22px; }
+  .cf h3 { display: block; margin: 18px 0 6px; font: 600 14px/1.4 var(--font-mono); }
+  .cf summary h3 { margin: 0; }
+  .cf ul, .cf ol { margin-block: 8px 0; padding-left: 20px; }
+  .cf li + li { margin-top: 6px; }
+  .cf-lead { font-size: 18px; }
+  .cf-toc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; padding: 0 !important; list-style: none; }
+  .cf-toc li { margin: 0 !important; }
+  .cf-toc .lx-link, .cf-links .lx-link { text-align: left; }
+  .cf-links { padding: 0 !important; list-style: none; }
+  .cf-links li { margin: 0 !important; }
+  .cf-steps li::marker { font-weight: 700; }
+
+  .cf-svg { display: block; width: 100%; max-width: 360px; height: auto; margin-inline: auto; overflow: visible; fill: var(--text-on-paper); font: 14px var(--font-serif); }
+  .cf-svg .cf-strong { font-weight: 700; }
+  .cf-box { fill: var(--paper-bright); stroke: var(--text-on-paper); }
+  .cf-arrow { fill: none; stroke: var(--text-on-paper); stroke-width: 2; }
+  .cf-bar--total { fill: var(--text-on-paper); }
+  .cf-bar--cost { fill: #a5653a; }
+  .cf-bar--profit { fill: #1d5a3c; }
+
+  .cf-figure > * + * { margin-top: 12px; }
+  .cf-shot { position: relative; width: 100%; max-width: 390px; padding: 0; border: 1px solid var(--dnp); }
+  .cf-shot img { display: block; width: 100%; height: auto; }
+  .cf-mark, .cf-dot { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid var(--ink); border-radius: 50%; background: var(--accent); color: var(--ink); font: 600 13px/1 var(--font-mono); }
+  .cf-mark { position: absolute; transform: translate(-50%, -50%); box-shadow: var(--shadow-drop); }
+  .cf-legend { padding: 0 !important; list-style: none; font-size: 16px; line-height: 1.4; }
+  .cf-legend li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; }
+
+  .cf-dl { margin: 0; }
+  .cf-dl div { padding: 8px 0; border-bottom: 1px dotted var(--rule); }
+  .cf-dl dt { font: 600 13px/1.5 var(--font-mono); }
+  .cf-dl dd { margin: 2px 0 0; }
+  .cf-card { padding: 12px; border: 1px solid var(--text-on-paper); }
+  .cf-card h3 { margin-top: 0; font-size: 16px; }
+  .cf-risk { padding-left: 10px; border-left: 3px solid var(--danger); }
+  .cf-card .cf-risk { margin-top: 10px; }
+
+  .cf-merge { display: grid; gap: 8px; max-width: 420px; }
+  .cf-ad { display: flex; padding: 10px; flex-direction: column; border: 1px dashed var(--text-on-paper); font-size: 15px; }
+  .cf-ad b { font: 600 13px var(--font-mono); }
+  .cf-ad--one { border-style: solid; background: var(--paper-bright); }
+  .cf-down { text-align: center; font-size: 22px; line-height: 1; }
+
+  .cf-table th { padding-right: 4px; }
+  .cf-table tr:nth-last-child(-n + 2) > * { font-weight: 600; }
+  .cf-table tr:nth-last-child(2) > * { border-top: 1px solid var(--text-on-paper); }
+  .cf-back .lx-btn { width: fit-content; }
+
+  @media (min-width: 700px) {
+    .cf-figure { display: grid; grid-template-columns: minmax(0, 390px) minmax(0, 1fr); gap: 0 20px; align-items: start; }
+    .cf-figure > * + * { margin-top: 0; }
+  }
+</style>

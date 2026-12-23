@@ -1,0 +1,17 @@
+---
+import SiteHeader from '../../../components/layout/SiteHeader.astro';
+import Tool from '../../../components/tools/leiloes/Tool.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+// The listings are fetched in the browser from /data/leiloes/, written by the pipeline in apps/leiloes.
+// Every route of the tool lives in this folder.
+---
+
+<BaseLayout
+  lang="pt-BR"
+  title="Leilões Screener"
+  description="Leilões de imóveis no estado do Rio de Janeiro, com filtros por bairro, CEP, tipo e preço."
+>
+  <SiteHeader />
+  <Tool />
+</BaseLayout>

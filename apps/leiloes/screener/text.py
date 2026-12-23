@@ -53,15 +53,24 @@ def neighbourhood(*texts: str) -> str:
     return ""
 
 
+# "e o respectivo terreno" describes a building's plot, not a property that is land.
+_ITS_LAND = re.compile(r"\bsito (a|na|no|em) |\bsitio (a|na|no) |\b(respectivo|seu|correspondente)\s+(\w+\s+){0,3}terreno|\b(fracao|parte)( ideal)?( de [\d./,]+)? "
+                       r"(do|no) (respectivo )?terreno|\bdominio( util)? do terreno")
+
+
 def kind(*texts: str) -> str:
     patterns = (
         ("apartamento", r"\b(apartamentos?|apto?\.?|cobertura|flat|apart[- ]?hotel)\b"),
         ("casa", r"\b(casas?|mansao|sobrado|residencia)\b"),
         ("terreno", r"\b(terrenos?|lote de terreno|gleba|area de terra)\b"),
-        ("outro", r"\b(sala|loja|vaga|predio|galpao|conjunto comercial|fracao)\b"),
+        ("rural", r"\b(sitios?|fazendas?(?! (publica|nacional|municipal|estadual))|chacaras?|(imovel|area) rural)\b"),
+        ("garagem", r"\b(vagas?|box)( \w+){0,2} (de |na )?garagem\b|^vagas?\b"),
+        ("comercial", r"\b(salas? comercia(l|is)|salas?|lojas?|predios?|galpao|galpoes|conjunto comercial|"
+                      r"andar comercial|ponto comercial|hotel|pousada)\b"),
+        ("outro", r"\bfracao\b"),
     )
     for text in texts:
-        t = norm(text)
+        t = _ITS_LAND.sub(" ", norm(text))
         hits = [(m.start(), k) for k, p in patterns if (m := re.search(p, t))]
         if hits:
             return min(hits)[1]  # the word that appears first describes the property
@@ -71,10 +80,11 @@ def kind(*texts: str) -> str:
 # Only explicit statements count. Edital boilerplate ("caso esteja ocupado...") stays unknown.
 _CONDITIONAL = re.compile(r"(?<!-)\b(caso|se|eventual|eventualmente|na hipotese)\b[^.;]*(ocupad|desocupa)[^.;]*")
 _FREE = re.compile(r"\b(imovel|apartamento|casa|unidade)?\s*(esta |encontra-se |se encontra )?"
-                   r"(desocupad[oa]|livre e desocupad[oa]|vazi[oa])\b")
+                   r"(desocupad[oa]|livre e desocupad[oa]|vazi[oa])\b"
+                   r"|\b(esta|encontra-se|se encontra) vag[oa]\b")
 _BUSY = re.compile(r"(\b(imovel|apartamento|casa|unidade|bem)\s+(esta |encontra-se |se encontra )?ocupad[oa]\b"
                    r"|\bocupad[oa] (por|pelo|pela)\b|\bsituacao[: ]+ocupad[oa]\b|^ocupad[oa]$"
-                   r"|[-(|]\s*ocupad[oa]\b)")
+                   r"|[-(|]\s*ocupad[oa]\b|\bobrigatoriamente locad[oa]\b|(?:^|[.,;|]\s*)ocupado(?=\s*(?:[.;,|]|$)))")
 
 
 def occupancy(*texts: str) -> str:

@@ -1,0 +1,253 @@
+// The filters, the sort and the shareable URL. No DOM here.
+import type { Estimate, Kind, Listing, Sale } from './types';
+import { discount, mainArea, timing, type Timing } from './format.ts';
+
+export type Occupancy = 'livre' | 'ocupado' | 'desconhecido';
+export type Modality = 'judicial' | 'extrajudicial';
+export type Sort = 'data' | 'retorno' | 'desconto' | 'preco' | 'preco_desc';
+/** Why a listing that otherwise matches is held back. */
+export type Missing = 'preco' | 'area' | 'quartos' | 'data' | 'ocupacao' | 'desconto' | 'retorno' | 'baixa';
+
+export interface Filters {
+  hoods: string[];
+  cities: string[];
+  q: string;
+  kinds: Kind[];
+  priceMin: number | null;
+  priceMax: number | null;
+  areaMin: number | null;
+  areaMax: number | null;
+  bedrooms: number | null;
+  sales: Sale[];
+  modalities: Modality[];
+  occupancy: Occupancy[];
+  from: string;
+  to: string;
+  saved: boolean;
+  discountMin: number | null;
+  returnMin: number | null;
+  /** Months of holding used for the return, when a preset fixes it. */
+  horizon: number | null;
+  luxury: boolean;
+  fewDebts: boolean;
+  /** Bank sale or extrajudicial auction. */
+  quick: boolean;
+  includeLow: boolean;
+  show: Missing[];
+  sort: Sort;
+}
+
+export const EMPTY: Readonly<Filters> = Object.freeze({
+  hoods: [], cities: [], q: '', kinds: [], priceMin: null, priceMax: null, areaMin: null, areaMax: null,
+  bedrooms: null, sales: [], modalities: [], occupancy: [], from: '', to: '', saved: false, discountMin: null,
+  returnMin: null, horizon: null, luxury: false, fewDebts: false, quick: false, includeLow: false, show: [], sort: 'data',
+});
+
+export function filters(partial: Partial<Filters> = {}): Filters {
+  const out = { ...EMPTY, ...partial } as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(out)) if (Array.isArray(value)) out[key] = [...value];
+  return out as unknown as Filters;
+}
+
+export const norm = (s: string | undefined) =>
+  (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+const ALIASES: Record<string, string> = {
+  'recreio dos bandeirantes': 'recreio',
+  barra: 'barra da tijuca',
+};
+
+export function hoodKey(name: string | undefined): string {
+  const key = norm(name).replace(/\s*\(.*?\)/g, '').replace(/\s+/g, ' ');
+  return ALIASES[key] ?? key;
+}
+
+export interface Item extends Timing {
+  hood: string;
+  city: string;
+  hay: string;
+  area?: number;
+  discount?: number;
+}
+
+export function toItem(raw: Listing, now: string): Item {
+  const t = timing(raw, now);
+  const l = t.listing;
+  return {
+    ...t,
+    hood: hoodKey(l.neighbourhood),
+    city: norm(l.city),
+    hay: norm([l.neighbourhood, l.city, l.address, l.condo, l.cep, l.cep?.replace(/\D/g, ''), l.matricula, l.case_number,
+      l.seller, l.auctioneer, ...(l.sources ?? []).map((s) => s.name)].filter(Boolean).join(' | ')),
+    area: mainArea(l),
+    discount: discount(l),
+  };
+}
+
+export interface Context {
+  estimate(item: Item, horizon: number | null): Estimate | null;
+  isSaved(item: Item): boolean;
+}
+
+export interface Result {
+  matches: Item[];
+  missing: Partial<Record<Missing, number>>;
+}
+
+interface Sets { hoods: Set<string>; cities: Set<string>; q: string[] }
+
+/** false: does not match. Otherwise what holds it back (null: a match). */
+function check(item: Item, f: Filters, ctx: Context, sets: Sets): false | Missing | null {
+  const l = item.listing;
+  // Neighbourhood and city chips add up: "Leblon" plus "Niterói" shows both.
+  if ((sets.hoods.size || sets.cities.size) && !sets.hoods.has(item.hood) && !sets.cities.has(item.city)) return false;
+  if (!sets.q.every((word) => item.hay.includes(word))) return false;
+  if (f.kinds.length && !f.kinds.includes(l.kind)) return false;
+  if (f.sales.length && !(l.sale && f.sales.includes(l.sale))) return false;
+  if (f.modalities.length && !(l.modality && f.modalities.includes(l.modality))) return false;
+  if (f.saved && !ctx.isSaved(item)) return false;
+  if (f.luxury && !(l.furnished || l.luxury)) return false;
+  if (f.quick && !(l.modality === 'extrajudicial' || (l.sale && l.sale !== 'leilao'))) return false;
+  if (f.fewDebts && (l.debts?.iptu === 'comprador' || l.debts?.condo === 'comprador' || (l.flags?.length ?? 0) > 0)) return false;
+
+  let held: Missing | null = null;
+  // Returns false only when the value is known and out of range.
+  const need = (key: Missing, value: number | string | undefined, ok: () => boolean): boolean => {
+    if (value !== undefined && value !== '') return ok();
+    if (!f.show.includes(key)) held ??= key;
+    return true;
+  };
+
+  if (f.priceMin !== null || f.priceMax !== null) {
+    if (!need('preco', l.price, () => (f.priceMin === null || l.price! >= f.priceMin) && (f.priceMax === null || l.price! <= f.priceMax))) return false;
+  }
+  if (f.areaMin !== null || f.areaMax !== null) {
+    if (!need('area', item.area, () => (f.areaMin === null || item.area! >= f.areaMin) && (f.areaMax === null || item.area! <= f.areaMax))) return false;
+  }
+  if (f.bedrooms !== null && !need('quartos', l.bedrooms, () => l.bedrooms! >= f.bedrooms!)) return false;
+  if (f.from || f.to) {
+    const date = (item.next ?? (item.past ? item.last : undefined))?.slice(0, 10);
+    if (!need('data', date, () => (!f.from || date! >= f.from) && (!f.to || date! <= f.to))) return false;
+  }
+  if (f.occupancy.length) {
+    const value: Occupancy = l.occupancy ?? 'desconhecido';
+    if (!f.occupancy.includes(value)) {
+      if (value !== 'desconhecido') return false;
+      if (!f.show.includes('ocupacao')) held ??= 'ocupacao';
+    }
+  }
+  if (f.discountMin !== null && !need('desconto', item.discount, () => item.discount! >= f.discountMin!)) return false;
+  if (f.returnMin !== null) {
+    const est = ctx.estimate(item, f.horizon);
+    if (!need('retorno', est?.returnPct, () => est!.returnPct >= f.returnMin!)) return false;
+    // A weak estimate must not fill a list that is about returns.
+    if (est?.confidence === 'baixa' && !f.includeLow) held ??= 'baixa';
+  }
+  return held;
+}
+
+export function applyFilters(items: Item[], f: Filters, ctx: Context, past = false): Result {
+  const sets: Sets = {
+    hoods: new Set(f.hoods.map(hoodKey)),
+    cities: new Set(f.cities.map(norm)),
+    q: norm(f.q).split(/\s+/).filter(Boolean),
+  };
+  const matches: Item[] = [];
+  const missing: Result['missing'] = {};
+  for (const item of items) {
+    const held = check(item, f, ctx, sets);
+    if (held === false) continue;
+    if (held) missing[held] = (missing[held] ?? 0) + 1;
+    else matches.push(item);
+  }
+  return { matches: sortItems(matches, f, ctx, past), missing };
+}
+
+export function sortItems(items: Item[], f: Filters, ctx: Context, past = false): Item[] {
+  const key = new Map<Item, [number, number | string]>();
+  for (const item of items) {
+    let group = 0;
+    let value: number | string = 0;
+    if (f.sort === 'data') {
+      const date = past ? item.last : item.next;
+      group = date ? 0 : 1;
+      value = date ?? '';
+    } else if (f.sort === 'retorno') {
+      // Solid estimates first, weak ones after them, then listings without one.
+      const est = ctx.estimate(item, f.horizon);
+      group = !est ? 2 : est.confidence === 'baixa' ? 1 : 0;
+      value = est ? -est.returnPct : 0;
+    } else if (f.sort === 'desconto') {
+      group = item.discount === undefined ? 1 : 0;
+      value = -(item.discount ?? 0);
+    } else {
+      const price = item.listing.price;
+      group = price === undefined ? 1 : 0;
+      value = (f.sort === 'preco' ? 1 : -1) * (price ?? 0);
+    }
+    key.set(item, [group, value]);
+  }
+  // Finished auctions read newest first.
+  const direction = past && f.sort === 'data' ? -1 : 1;
+  return items.sort((a, b) => {
+    const [ga, va] = key.get(a)!;
+    const [gb, vb] = key.get(b)!;
+    if (ga !== gb) return ga - gb;
+    const d = typeof va === 'number' ? va - (vb as number) : va < vb ? -1 : va > vb ? 1 : 0;
+    return d * direction;
+  });
+}
+
+/** How many filters are on, for the badge on the "Filtros" button. */
+export function activeCount(f: Filters): number {
+  return [
+    f.hoods.length || f.cities.length, f.q, f.kinds.length, f.priceMin !== null || f.priceMax !== null,
+    f.areaMin !== null || f.areaMax !== null, f.bedrooms !== null, f.sales.length, f.modalities.length,
+    f.occupancy.length, f.from || f.to, f.saved, f.discountMin !== null, f.returnMin !== null, f.luxury,
+    f.fewDebts, f.quick,
+  ].filter(Boolean).length;
+}
+
+const LISTS = { b: 'hoods', c: 'cities', t: 'kinds', v: 'sales', m: 'modalities', o: 'occupancy', sem: 'show' } as const;
+const NUMBERS = { pmin: 'priceMin', pmax: 'priceMax', amin: 'areaMin', amax: 'areaMax', qt: 'bedrooms', d: 'discountMin', r: 'returnMin', h: 'horizon' } as const;
+const BOOLEANS = { s: 'saved', luxo: 'luxury', pd: 'fewDebts', rap: 'quick', baixa: 'includeLow' } as const;
+const TEXTS = { q: 'q', de: 'from', ate: 'to' } as const;
+const ALLOWED: Record<string, readonly string[]> = {
+  t: ['apartamento', 'casa', 'terreno', 'comercial', 'rural', 'garagem', 'outro'],
+  v: ['leilao', 'licitacao_aberta', 'venda_online', 'venda_direta'],
+  m: ['judicial', 'extrajudicial'],
+  o: ['livre', 'ocupado', 'desconhecido'],
+  sem: ['preco', 'area', 'quartos', 'data', 'ocupacao', 'desconto', 'retorno', 'baixa'],
+};
+const SORTS: Sort[] = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'];
+
+export function toParams(f: Filters): URLSearchParams {
+  const p = new URLSearchParams();
+  const get = f as unknown as Record<string, unknown>;
+  for (const [key, field] of Object.entries(LISTS)) if ((get[field] as string[]).length) p.set(key, (get[field] as string[]).join('|'));
+  for (const [key, field] of Object.entries(NUMBERS)) if (get[field] !== null) p.set(key, String(get[field]));
+  for (const [key, field] of Object.entries(BOOLEANS)) if (get[field]) p.set(key, '1');
+  for (const [key, field] of Object.entries(TEXTS)) if (get[field]) p.set(key, get[field] as string);
+  if (f.sort !== EMPTY.sort) p.set('ord', f.sort);
+  return p;
+}
+
+export function fromParams(p: URLSearchParams): Filters {
+  const out = filters() as unknown as Record<string, unknown>;
+  for (const [key, field] of Object.entries(LISTS)) {
+    const values = (p.get(key) ?? '').split('|').filter(Boolean).slice(0, 60);
+    out[field] = ALLOWED[key] ? values.filter((v) => ALLOWED[key].includes(v)) : values;
+  }
+  for (const [key, field] of Object.entries(NUMBERS)) {
+    const value = Number(p.get(key) || NaN);
+    out[field] = Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  for (const [key, field] of Object.entries(BOOLEANS)) out[field] = p.get(key) === '1';
+  for (const [key, field] of Object.entries(TEXTS)) out[field] = (p.get(key) ?? '').slice(0, 80);
+  for (const field of ['from', 'to']) if (!/^\d{4}-\d{2}-\d{2}$/.test(out[field] as string)) out[field] = '';
+  const sort = p.get('ord') as Sort;
+  out.sort = SORTS.includes(sort) ? sort : EMPTY.sort;
+  return out as unknown as Filters;
+}
+
+export const PARAM_KEYS = ['p', 'ord', ...Object.keys(LISTS), ...Object.keys(NUMBERS), ...Object.keys(BOOLEANS), ...Object.keys(TEXTS)];

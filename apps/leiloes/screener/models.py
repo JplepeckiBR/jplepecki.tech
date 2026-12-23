@@ -27,6 +27,7 @@ class Listing:
     complement: str = ""  # unit, block, lot
     condo: str = ""
     cep: str = ""  # 8 digits
+    bank_ref: str = ""  # the bank's own property number (Caixa's hdnimovel); used to merge, not exported
     area_private: float | None = None
     area_total: float | None = None
     area_land: float | None = None

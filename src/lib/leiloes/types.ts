@@ -2,15 +2,23 @@
 export type Kind = 'apartamento' | 'casa' | 'terreno' | 'comercial' | 'rural' | 'garagem' | 'outro';
 export type Sale = 'leilao' | 'licitacao_aberta' | 'venda_online' | 'venda_direta';
 export type DebtPayer = 'comprador' | 'vendedor' | 'parcial';
-export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'area_divergente' | 'preco_divergente';
+export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
 export type Confidence = 'alta' | 'media' | 'baixa';
 
 export interface Market {
   ppm2: number;
-  n: number;
+  /** Comparables behind ppm2. Absent when the source does not publish the count. */
+  n?: number;
   level: 'bairro' | 'cidade' | 'regiao';
   source: string;
+  /** Reference month of the figure, YYYY-MM. */
   ref: string;
+  /** 'asking': advertised prices (estimate applies askingDiscount). 'transaction': prices actually paid. */
+  basis: 'asking' | 'transaction';
+  /** Page the figure comes from. */
+  url?: string;
+  area?: number; // typical m² in the reference sample
+  units?: number; // lots on sale at the same street number
 }
 
 export interface Listing {

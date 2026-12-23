@@ -51,6 +51,15 @@ jobs:
             exit 1
           fi
 
+      - name: Add the leilões data
+        run: |
+          if git fetch --depth=1 origin leiloes-data; then
+            mkdir -p public/data/leiloes
+            git archive FETCH_HEAD | tar -x -C public/data/leiloes
+          else
+            echo "::warning::No leiloes-data branch; the site builds without the listings."
+          fi
+
       - name: Build site
         run: npm run build
 

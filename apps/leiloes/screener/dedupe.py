@@ -1,0 +1,669 @@
+"""Merge the listings of one property, from every source and auction round, into one record.
+
+The output record follows docs/data-contract.md. A false merge hides a property, so every rule needs
+positive evidence, and any sign of a different unit blocks it.
+"""
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+from itertools import combinations
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+from . import text
+from .models import Listing
+
+# Catalogues of the owner's own stock: two of their pages are two properties, however alike.
+CATALOGUE = re.compile(r"\b(caixa|banco|itau|santander|bradesco|inter|emgea|pan|bb)\b")
+_STREET_WORD = re.compile(r"\b(rua|r\.|avenida|av\b|estrada|estr\.|travessa|praca|alameda|rodovia|largo|ladeira)")
+NOTICES = re.compile(r"\bsindicato\b")  # reprints of other people's auctions
+AGGREGATORS = re.compile(r"\b(leilao imovel|aggregator|agregador)\b")
+
+_CPF = re.compile(r"(?<!\d)\d{3}\s?\.?\s?\d{3}\s?\.?\s?\d{3}\s?[-–/]?\s?\d{2}(?!\d)")
+_EMAIL = re.compile(r"\S+@\S+")
+_PERSONAL = re.compile(r"(?i)\b(cpf|esp[óo]lio d[eo]|executad[oa]s?|propriet[áa]ri[oa]s?|r[ée]u)\b.*")
+_CASE = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
+
+
+def now_sp() -> str:
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d %H:%M")
+
+
+def over(date: str, now: str) -> bool:
+    """A date without a time is over only once the day has passed."""
+    return bool(date) and date < (now if len(date) > 10 else now[:10])
+
+
+def scrub(s: str, limit: int = 200) -> str:
+    """Free text that goes public: no CPF, no e-mail, nothing that introduces a person."""
+    s = _PERSONAL.sub("", _EMAIL.sub("", _CPF.sub("", s or "")))
+    return " ".join(s.split()).strip(" ,;:-–(")[:limit].rstrip()
+
+
+def link(url: str) -> str:
+    """The URL if it is safe to publish, else ""."""
+    url = (url or "").strip()
+    if not url.lower().startswith(("https://", "http://")):
+        return ""
+    url = url.replace(" ", "%20")
+    return url if urlsplit(url).netloc and not re.search(r"[\s\"'<>`]", url) else ""
+
+
+# --- address normalisation ---------------------------------------------------------------------
+
+_STREET_TYPES = ("rua r avenida av avn avda estrada estr est travessa tv trav praca pca pc alameda al rodovia rod "
+                 "largo ladeira beco boulevard caminho").split()
+# Titles and particles that sources write, abbreviate or drop at will.
+_DROP = set("""de da do das dos e d general gal gen professor prof professora profa doutor dr doutora dra coronel
+cel marechal mal mar almirante alm alte brigadeiro brig engenheiro eng senador sen deputado dep presidente pres
+visconde visc barao conde marques dom padre pe capitao cap tenente ten sargento sgt major maj ministro min
+embaixador emb comandante com desembargador des atriz ator""".split())
+_SAME_WORD = {"sta": "santa", "sto": "santo", "s": "sao", "gov": "governador", "pref": "prefeito",
+              "ver": "vereador", "jorn": "jornalista", "jd": "jardim", "vl": "vila"}
+_TYPE_RE = re.compile(r"(?<![\w-])(" + "|".join(sorted(_STREET_TYPES, key=len, reverse=True)) + r")\b\.?\s+")
+_END = re.compile(r"[,;()|–—/]|\s-\s|\bn\s*[o°º]?\.?\s*(?=\d|s/?n\b)|\bnumero\b|\bs/n\b|\b(?=\d+\s*(?:,(?!\s*n\b)|$|[–—-]\s|\s(?:apartamento|apto|bloco|sala|loja|casa)\b))"
+                  r"|\b(?:apto?|apartamento|bloco|bl|lote|lt|quadra|qd|casa|cs|sala|loja|unidade|km)\b\.?\s*\d")
+_FILLER = set("a o de da do das dos e em no na com n".split())
+_NUMBER = re.compile(r"[\s,;–-]*(?:(?:numero|n\s*[o°º]?)\.?\s*)?(\d{1,6})(?!\d|\s*(?:m2|vagas?|quartos?|qtos?|andar))")
+
+
+def street_number(address: str) -> tuple[str, str]:
+    """(street name without type, titles or accents, house number); "" when not stated."""
+    t = re.sub(r"\(.*?\)", " ", text.norm(address))
+    t = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", t)  # 2.930 -> 2930
+    t = re.sub(r"\b(gal|gen|prof|dr|cel|mal|alm|alte|brig|eng|sen|dep|pres|visc|cap|ten|sgt|maj|min|emb|des|sta|sto|s)\.",
+               r"\1 ", t)
+    m = _TYPE_RE.search(t)
+    if m:
+        t = t[m.end():]
+    # A street may be called "Rua 4", so its first word never ends the name.
+    end = _END.search(t, 1)
+    while end and not t[:end.start()].strip():
+        end = _END.search(t, end.end() + 1)
+    name, rest = (t[:end.start()], t[end.start():]) if end else (t, "")
+    if not m and not re.match(r"\s*(,|n\b|no\b|n°|numero)", rest):
+        return "", ""  # not a street address
+    words = [_SAME_WORD.get(w, w) for w in re.findall(r"[a-z0-9]+", name)]
+    words = [w for w in words if w not in _DROP] or words
+    name = re.sub(r"([a-z])\1", r"\1", " ".join(words))  # Vasconcellos = Vasconcelos
+    number = _NUMBER.match(rest)
+    return name, (number.group(1).lstrip("0") if number and name else "")
+
+
+_NOT_A_UNIT = r"(?!\d|\s*(?:m2|m\b|metros|vagas?\b|quartos?\b|qtos?\b|dorm|suites?\b|pavimentos?\b)|[.,]\d)"
+_MARK = r"(?:\s*n\s*[o°º]?\.?)?"
+# Keywords are followed by anything but a letter: Caixa writes "BL2", "CS08", "LT1".
+_UNIT = {
+    "apt": r"\b(?:apartamento|apto|apt|ap|unidade|unid|und|cobertura|cob|flat|sala|loja|sl|lj)(?![a-z])\.?"
+           + _MARK + r"\s*(\d{1,5}(?:[a-z]\d{1,4})?(?:\s?-?\s?[a-h]\b)?)" + _NOT_A_UNIT,
+    "casa": r"\b(?:casa|cs)(?![a-z])\.?" + _MARK + r"\s*(\d{1,4}(?:\s?-?\s?[a-h]\b)?)" + _NOT_A_UNIT,
+    "block": r"\b(?:(?:bloco|blc|bl|torre|tr)(?![a-z])|t(?=\s\d{1,2}\b))\.?" + _MARK
+             + r"\s*(t?\d{1,3}[a-z]?\b|[a-z]\d{0,2}\b)",
+    "lot": r"\b(?:lote|lt)(?![a-z])\.?" + _MARK + r"\s*(\d{1,5}(?:-?[a-z]\d?)?)\b" + _NOT_A_UNIT,
+    "quadra": r"\b(?:quadra|qda|qd)(?![a-z])\.?" + _MARK + r"\s*(\d{1,4}[a-z]?|[a-z]{1,2})\b",
+}
+
+
+def _plain(s: str) -> str:
+    return re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text.norm(s))
+
+
+def _clean_unit(v: str) -> str:
+    v = re.sub(r"[\s-]", "", v)
+    return re.sub(r"^t(?=\d)", "", v).lstrip("0") or "0"  # tower "T1" is block 1
+
+
+def units(x: Listing) -> dict[str, str]:
+    """Unit, block, lot and block of land, from the address first. "Lote 9" in a title is the auction's lot."""
+    found = {}
+    where = [_plain(s) for s in (x.address, x.complement, x.title)]
+    for key, pattern in _UNIT.items():
+        for s in where[:2] if key in ("lot", "quadra") else where:
+            if m := re.search(pattern, s):
+                found[key] = _clean_unit(m.group(1))
+                break
+    if "apt" not in found and "casa" not in found:
+        # "Rua Correa Dutra, nº 99, 803": a bare number right after the house number is the unit.
+        for s in where:
+            if _TYPE_RE.search(s) and (m := re.search(r",\s*(?:n[o°º.]*\s*)?\d{1,5}\s*,\s*(\d{3,4})\s*(?=,|$)", s)):
+                found["apt"] = _clean_unit(m.group(1))
+                break
+    if "apt" not in found and "casa" not in found:
+        # The notice's text often names the unit when the headline does not. Only if it names just one.
+        apts = {_clean_unit(v) for v in re.findall(
+            r"\b(?:apartamento|apto|cobertura)\b\.?(?:\s*n\s*[o°º]?\.?\s*(?=\d)|\s+(?=\d{3,4}\b))"
+            r"(\d{1,5})" + _NOT_A_UNIT, _plain(x.description))}
+        if len(apts) == 1:
+            found["apt"] = apts.pop()
+    return found
+
+
+@dataclass
+class Item:
+    x: Listing
+    source: str
+    city: str
+    hood: str
+    street: str
+    number: str
+    units: dict
+    areas: list
+    matricula: str
+    office: str
+    case: str
+    pal: str  # number of the approved land-parcelling plan
+    cep: str
+    rank: int
+    catalogue: bool
+    ref: str  # the bank's own property number
+    dates: set = field(default_factory=set)  # with the hour
+    days: set = field(default_factory=set)
+
+    @property
+    def unit_known(self) -> bool:
+        return bool(self.units.keys() & {"apt", "casa", "lot"})
+
+
+def item(x: Listing) -> Item:
+    street, number = street_number(x.address)
+    if not street:
+        street, number = street_number(x.title)
+        # A headline such as "Loja 17m²" names no street.
+        if not number and not _STREET_WORD.search(text.norm(x.title)):
+            street = ""
+    source = text.norm(x.source)
+    areas = [a for a in (x.area_private, x.area_total) if a] or ([x.area_land] if x.area_land else [])
+    if not areas:
+        areas = [float(v.replace(".", "").replace(",", ".")) for v in
+                 re.findall(r"(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)\s*m(?:2|²)", x.title.lower())[:1]]
+    cases = [x.case_number] if x.case_number else list(dict.fromkeys(_CASE.findall(x.description)))
+    if len(cases) > 1 and not NOTICES.search(source):
+        cases = []  # a notice opens with its own case; elsewhere several numbers could be anyone's liens
+    partner = source == "portal zuk" and "portalzuk.com" not in x.url
+    return Item(
+        x=x, source=source, city=text.norm(x.city), hood=text.norm(x.neighbourhood), street=street, number=number,
+        units=units(x), areas=areas, matricula=re.sub(r"\D", "", x.matricula).lstrip("0"),
+        office=next(iter(re.findall(r"\d+", x.cartorio)), ""),
+        case=re.sub(r"\D", "", cases[0]) if cases else "",
+        pal=next((re.sub(r"\D", "", v) for v in re.findall(
+            r"\bpal\b\.?\s*(?:n[o°º.]*\s*)?(\d[\d.]{3,6})", text.norm(f"{x.address} {x.title}"))), ""),
+        cep=re.sub(r"\D", "", x.cep),
+        rank=2 if partner or AGGREGATORS.search(source) else 1 if NOTICES.search(source) else 0,
+        catalogue=bool(CATALOGUE.search(source)),
+        ref=x.bank_ref,
+        dates={d for d in (x.date_1, x.date_2) if len(d) > 10},
+        days={d[:10] for d in (x.date_1, x.date_2) if d},
+    )
+
+
+# --- matching ----------------------------------------------------------------------------------
+
+def _close(a: float, b: float, tolerance: float) -> bool:
+    return abs(a - b) <= tolerance * max(a, b)
+
+
+def _same_area(a: Item, b: Item, tolerance: float = 0.015) -> bool:
+    return any(_close(p, q, tolerance) for p in a.areas for q in b.areas)
+
+
+def _same(p, q, tolerance: float = 0.005) -> bool:
+    return bool(p and q) and _close(p, q, tolerance)
+
+
+def _cut_short(a: Item, b: Item) -> bool:
+    """A page that writes "Apto 1.007" can reach us as "Apto 1": the text ends on the thousands digit."""
+    short, long = sorted((a, b), key=lambda i: len(i.units.get("apt", "")))
+    s, full = short.units.get("apt", ""), long.units.get("apt", "")
+    return bool(s and len(full) >= 4 and s == full[:-3]
+                and re.search(rf"\b(?:apto?|apartamento)\.?\s*{s}$", _plain(short.x.address))
+                and short.case and short.case == long.case and short.days & long.days and _same_area(short, long)
+                and _same_street(short, long) and short.number == long.number)
+
+
+def _unit_clash(a: Item, b: Item) -> bool:
+    keys = [k for k in a.units.keys() & b.units.keys() if a.units[k] != b.units[k]]
+    return bool(keys) and not (keys == ["apt"] and _cut_short(a, b))
+
+
+def _same_address_unit(a: Item, b: Item) -> bool:
+    return bool(a.number and a.number == b.number and _same_street(a, b) and _unit_equal(a, b)
+                and not _unit_clash(a, b))
+
+
+def _two_offers(a: dict, b: dict) -> bool:
+    """One auctioneer selling on two pages at another valuation, or under another case at another price:
+    two offers, even of one room (a second creditor, or that room alone and inside a larger lot)."""
+    if a["appraisal"] and b["appraisal"] and not _close(a["appraisal"], b["appraisal"], 0.02):
+        return True
+    return bool(a["case"] and b["case"] and a["case"] != b["case"]
+                and a["price"] and b["price"] and not _close(a["price"], b["price"], 0.005))
+
+
+def _offer(x: Listing, case: str) -> dict:
+    return {"appraisal": x.appraisal, "case": case, "price": x.price_1}
+
+
+def hard_conflict(a: Item, b: Item) -> bool:
+    """These cannot be one property."""
+    # The bank numbers each property once, which settles it whatever the two ads say.
+    if a.ref and b.ref:
+        return a.ref != b.ref
+    # Notices and aggregators republish one lot with corrections, so this is only for a seller's own pages.
+    if not a.rank and not b.rank and a.source == b.source and a.x.url.split("#")[0] != b.x.url.split("#")[0]:
+        if _two_offers(_offer(a.x, a.case), _offer(b.x, b.case)):
+            return True
+    if _unit_clash(a, b):
+        return True
+    # "page#1" and "page#2" are two items that one notice sells.
+    if a.x.url != b.x.url and a.x.url.split("#")[0] == b.x.url.split("#")[0] and "#" in a.x.url + b.x.url:
+        return True
+    same_case = bool(a.case and a.case == b.case)
+    # Under one case number, the full address and unit outweigh a source that guessed the city wrong.
+    if a.city and b.city and a.city != b.city and not (same_case and _same_address_unit(a, b)):
+        return True
+    if a.matricula and b.matricula and a.matricula != b.matricula:
+        return True
+    # Another case is another property, unless the unit or the matrícula shows it is the same one.
+    if (len(a.case) == len(b.case) == 20 and a.case != b.case
+            and not (_same_address_unit(a, b) or a.matricula and a.matricula == b.matricula)):
+        return True
+    # Like against like: a private area is not comparable with a total one.
+    for f in ("area_private", "area_total", "area_land"):
+        p, q = getattr(a.x, f), getattr(b.x, f)
+        if p and q and not _close(p, q, 0.08):
+            # Some sites print the private area as the total one.
+            if f == "area_total" and (b.x.area_private is None and _same(q, a.x.area_private, 0.06)
+                                      or a.x.area_private is None and _same(p, b.x.area_private, 0.06)):
+                continue
+            return True
+    if a.street and a.street == b.street and a.number and b.number and a.number != b.number:
+        return True
+    kinds = {a.x.kind, b.x.kind}
+    if "garagem" in kinds and kinds & {"apartamento", "casa", "terreno"}:
+        return True
+    if kinds == {"apartamento", "terreno"}:
+        return True
+    if a.catalogue and b.catalogue and a.source == b.source and a.x.url != b.x.url:
+        return not (a.matricula and a.matricula == b.matricula and a.office == b.office)
+    return False
+
+
+def _unit_equal(a: Item, b: Item) -> bool:
+    """The same flat or house; the same lot only when neither names a flat or house (a lot can hold several)."""
+    homes = ("apt", "casa")
+    if a.units.keys() & set(homes) or b.units.keys() & set(homes):
+        return any(a.units.get(k) and a.units.get(k) == b.units.get(k) for k in homes) or _cut_short(a, b)
+    return bool(a.units.get("lot") and a.units.get("lot") == b.units.get("lot"))
+
+
+def _same_headline(a: Item, b: Item) -> bool:
+    """A notice usually reprints the auctioneer's headline, with the address added."""
+    p, q = sorted((set(re.findall(r"\w+", text.norm(i.x.title))) - _FILLER for i in (a, b)), key=len)
+    return len(p) >= 4 and len(p & q) >= 0.9 * len(p)
+
+
+def soft_conflict(a: Item, b: Item) -> bool:
+    """Enough to distrust a match made from the address or the case number."""
+    if a.areas and b.areas and not _same_area(a, b, 0.08):
+        return True
+    if a.x.appraisal and b.x.appraisal and not _close(a.x.appraisal, b.x.appraisal, 0.3):
+        return True
+    known = {a.x.kind, b.x.kind} - {"", "outro"}
+    if len(known) == 2 and known != {"casa", "terreno"}:
+        return True
+    # One case number, or one street, number and unit, outweighs how a source guessed the neighbourhood.
+    same_place = a.case and a.case == b.case or (
+        a.number and a.number == b.number and _same_street(a, b) and _unit_equal(a, b))
+    return not same_place and bool((a.cep and b.cep and a.cep != b.cep) or (a.hood and b.hood and a.hood != b.hood))
+
+
+def _same_street(a: Item, b: Item) -> bool:
+    if not a.street or not b.street:
+        return False
+    # "Oswaldo Cruz" and "Osvaldo Cruz" are one street.
+    p, q = sorted((a.street.replace("w", "v").split(), b.street.replace("w", "v").split()), key=len)
+    return p == q or (len(p) >= 2 and q[-len(p):] == p)  # "Lúcio Costa" / "Prefeito Lúcio Costa"
+
+
+def match(a: Item, b: Item) -> int:
+    """0 = no; 3 and 4 = a registry, number or link match; 1 and 2 = a match open to the soft checks."""
+    if hard_conflict(a, b):
+        return 0
+    if a.ref and a.ref == b.ref:
+        return 4
+    if a.x.url == b.x.url:
+        if a.source != b.source:
+            return 4
+        return 4 if (a.street, a.number, a.x.price_1) == (b.street, b.number, b.x.price_1) else 0
+    streets_clash = a.street and b.street and not _same_street(a, b)
+    # Matrícula numbers repeat between registry offices. A city mismatch that got this far was proven wrong.
+    if (a.matricula and a.matricula == b.matricula and a.city and b.city
+            and not (a.office and b.office and a.office != b.office)
+            and (not streets_clash or (a.office and a.office == b.office))):
+        return 3
+    if a.catalogue and b.catalogue and a.source == b.source:
+        return 0
+    if soft_conflict(a, b):
+        return 0
+    unit_equal = _unit_equal(a, b)
+    area = _same_area(a, b)
+    appraisal = _same(a.x.appraisal, b.x.appraisal)
+    price = _same(a.x.price_1, b.x.price_1) or _same(a.x.price_2, b.x.price_2)
+    date = bool(a.dates & b.dates)
+    # One lot of one parcelling plan, described by sources that may not give its street.
+    if a.pal and a.pal == b.pal and a.city == b.city and area and appraisal and a.source != b.source:
+        return 1
+    if a.case and a.case == b.case and _same_street(a, b) and (a.number == b.number or not a.number or not b.number):
+        if unit_equal or area or appraisal or price:
+            return 2
+        # A second publication of one notice (same day and hour) or a correction to it (same day),
+        # with nothing that tells them apart.
+        correction = any(re.search(r"\b(aditamento|retificacao|errata)\b", text.norm(i.x.title)) for i in (a, b))
+        other_value = a.x.appraisal and b.x.appraisal and not appraisal
+        if a.source == b.source and a.number and not other_value and (date or correction and a.days & b.days):
+            return 1
+    if not (_same_street(a, b) and a.number == b.number and (a.number or (unit_equal and "lot" in a.units))):
+        return 0
+    if unit_equal:
+        return 2 if area or appraisal or price or date else 0
+    if a.source == b.source:  # one site, two pages, no unit: only an exact repost counts
+        return 1 if area and appraisal and date and text.norm(a.x.title) == text.norm(b.x.title) else 0
+    if area and appraisal:
+        return 1
+    # Two sites asking the same price to the cent at one street number, on the same day; a house
+    # is alone at its number, so there one side may lack the date.
+    # Bank catalogues are left out: they hold many equal flats in one building.
+    exact = any(p and p == q for p, q in ((a.x.price_1, b.x.price_1), (a.x.price_2, b.x.price_2)))
+    houses = a.x.kind == b.x.kind == "casa" and not (a.days and b.days)
+    if exact and not (a.catalogue or b.catalogue) and (a.days & b.days or houses):
+        return 1
+    if area and a.unit_known == b.unit_known and NOTICES.search(f"{a.source} {b.source}") and _same_headline(a, b):
+        return 0 if a.x.appraisal and b.x.appraisal and not appraisal else 1
+    if (a.unit_known != b.unit_known) and appraisal and date:
+        return 1
+    # A notice with no unit of its own that announces the same day at the same number.
+    notice, other = (a, b) if NOTICES.search(a.source) else (b, a)
+    if (NOTICES.search(notice.source) and not other.catalogue and not notice.unit_known and a.days & b.days
+            and (date or not (a.dates and b.dates)) and not (a.x.appraisal and b.x.appraisal and not appraisal)):
+        return 1
+    return 0
+
+
+def _keys(a: Item):
+    yield "url", a.x.url
+    if a.ref:
+        yield "ref", a.ref
+    if a.matricula:
+        yield "mat", a.matricula, a.city
+    if a.pal:
+        yield "pal", a.pal
+    if a.street:
+        yield "addr", a.street.split()[-1], a.number
+        if a.case:
+            yield "case", a.street.split()[-1], a.case
+
+
+def groups(listings: list[Listing]) -> list[list[Listing]]:
+    items = [item(x) for x in listings]
+    blocks = defaultdict(list)
+    for i, a in enumerate(items):
+        for key in _keys(a):
+            blocks[key].append(i)
+    edges = {}
+    for members in blocks.values():
+        for i, j in combinations(members, 2):
+            if (i, j) not in edges and (strength := match(items[i], items[j])):
+                edges[i, j] = strength
+
+    # A listing that does not say its unit, and fits two different units, joins neither.
+    weak = defaultdict(set)
+    for (i, j), strength in edges.items():
+        if strength < 3:
+            weak[i].add(j)
+            weak[j].add(i)
+    def two_lots(p: int, q: int) -> bool:
+        """Two pages of one auctioneer that do not match each other are two lots."""
+        a, b = items[p], items[q]
+        return (a.source == b.source and not NOTICES.search(a.source) and a.x.url != b.x.url
+                and (min(p, q), max(p, q)) not in edges)
+
+    ambiguous = {i for i, near in weak.items() if not items[i].unit_known and any(
+        hard_conflict(items[p], items[q]) or soft_conflict(items[p], items[q]) or two_lots(p, q)
+        for p, q in combinations(near, 2))}
+
+    cluster = [[i] for i in range(len(items))]
+    for (i, j), strength in sorted(edges.items(), key=lambda e: (-e[1], e[0])):
+        if strength < 3 and (i in ambiguous or j in ambiguous):
+            continue
+        a, b = cluster[i], cluster[j]
+        if a is b:
+            continue
+        # No chain may join two listings that conflict with each other.
+        if any(hard_conflict(items[p], items[q])
+               or (strength < 3 and (soft_conflict(items[p], items[q]) or two_lots(p, q)))
+               for p in a for q in b):
+            continue
+        a.extend(b)
+        for k in b:
+            cluster[k] = a
+    unique = {id(c): c for c in cluster}
+    return [[items[k].x for k in sorted(c)] for c in unique.values()]
+
+
+# --- one record from a group --------------------------------------------------------------------
+
+def _rounds(x: Listing) -> list[dict]:
+    out = []
+    for n, date, low in ((1, x.date_1, x.price_1), (2, x.date_2, x.price_2)):
+        if date or low:
+            out.append({"n": n} | ({"date": date} if date else {}) | ({"min": low} if low else {}))
+    return out
+
+
+def price_of(rounds: list[dict], now: str) -> tuple[float | None, int | None]:
+    """The lowest minimum among rounds that are not over yet; the last one when all are over."""
+    priced = [r for r in rounds if r.get("min")]
+    if not priced:
+        return None, None
+    live = [r for r in priced if not over(r.get("date", ""), now)]
+    best = min(live, key=lambda r: r["min"]) if live else priced[-1]
+    return best["min"], best["n"]
+
+
+def is_open(x: Listing, now: str) -> bool:
+    dates = [d for d in (x.date_1, x.date_2) if d]
+    return not x.closed and (not dates or any(not over(d, now) for d in dates))
+
+
+def _differ(values, tolerance: float) -> bool:
+    values = [v for v in values if v]
+    return bool(values) and not _close(min(values), max(values), tolerance)
+
+
+def clean_address(address: str, neighbourhood: str = "") -> str:
+    a = re.sub(r"[,.\s]*(Rio de Janeiro\s*[/,-]?\s*(RJ)?)\s*$", "", " ".join((address or "").split()), flags=re.I)
+    if neighbourhood:
+        a = re.sub(rf"\s*[,–-]\s*{re.escape(neighbourhood)}\s*$", "", a, flags=re.I)
+    return scrub(a.strip(" ,."), 140)
+
+
+def _case_number(x: Listing) -> str:
+    m = _CASE.search(x.case_number)
+    return m.group(0) if m else re.sub(r"[^\d./-]", "", x.case_number)[:30]
+
+
+def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
+    """(record, still open). The most authoritative source wins; the others fill what it leaves out."""
+    now = now or now_sp()
+    ranked = sorted((item(x) for x in members), key=lambda i: (
+        not is_open(i.x, now),
+        not i.x.share,  # who states the share for sale quotes its price; others may quote the whole property
+        i.rank, not any(d and not over(d, now) for d in (i.x.date_1, i.x.date_2)), -sum(bool(v) for v in vars(i.x).values()), i.x.url))
+    every = [i.x for i in ranked]
+    # A finished lot supplies nothing to one still on sale: the newer publication wins.
+    best = [x for x in every if is_open(x, now)] or every
+    record, origin = {}, {}
+
+    def first(name: str, value=None):
+        for x in best:
+            v = value(x) if value else getattr(x, name)
+            if v not in (None, "", [], {}):
+                if x.origin.get(name, "anuncio") != "anuncio":
+                    origin[name] = x.origin[name]
+                return v
+        return None
+
+    def put(key, v):
+        if v not in (None, "", [], {}):
+            record[key] = v
+
+    put("kind", first("kind", lambda x: "" if x.kind == "outro" else x.kind) or "outro")
+    address = lambda x: clean_address(x.address, x.neighbourhood)
+    # A real street address from anyone beats a headline from the most authoritative.
+    put("address", first("address", lambda x: address(x) if street_number(x.address)[0] else "")
+        or first("address", address))
+    for key, limit in (("complement", 80), ("condo", 80), ("neighbourhood", 60), ("city", 60),
+                       ("seller", 100), ("auctioneer", 100), ("cartorio", 100)):
+        put(key, first(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
+    put("cep", first("cep", lambda x: d if len(d := re.sub(r"\D", "", x.cep)) == 8 else ""))
+    for key in ("area_private", "area_total", "area_land", "share", "appraisal", "commission"):
+        put(key, first(key, lambda x, k=key: getattr(x, k) or None))
+    for key in ("bedrooms", "suites", "parking"):
+        put(key, first(key))
+
+    with_rounds = [x for x in best if _rounds(x)]
+    if with_rounds:
+        lead = with_rounds[0]
+        rounds = {r["n"]: r for r in _rounds(lead)}
+        for x in with_rounds[1:]:
+            for r in _rounds(x):
+                mine = rounds.get(r["n"])
+                if mine is None:
+                    if is_open(x, now) == is_open(lead, now):
+                        rounds[r["n"]] = r
+                elif not mine.get("date") or mine["date"][:10] == r.get("date", "")[:10]:
+                    for k, v in r.items():
+                        mine.setdefault(k, v)
+        rounds = [rounds[n] for n in sorted(rounds)]
+        # Sources that disagree on a date: show the earliest still to come, so that nobody misses it.
+        dates_differ = False
+        for r in rounds:
+            ahead = [d for x in best if (d := getattr(x, f"date_{r['n']}", "")) and not over(d, now)]
+            if len({d[:10] for d in ahead}) > 1:
+                dates_differ = True
+                r["date"] = min(ahead, key=lambda d: (d[:10], len(d) <= 10, d))
+        put("rounds", rounds)
+        price, n = price_of(rounds, now)
+        put("price", price)
+        put("price_round", n)
+
+    sale = next((x.sale for x in best if x.sale), "")
+    put("sale", sale or ("venda_direta" if any(x.direct_sale for x in best) else "leilao"))
+    put("modality", first("modality"))
+    put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
+    put("debts", {k: v for k, v in (("iptu", first("debt_iptu")), ("condo", first("debt_condo")),
+                                    ("iptu_amount", first("debt_iptu_amount")),
+                                    ("condo_amount", first("debt_condo_amount"))) if v})
+    for key in ("financing", "fgts"):
+        put(key, first(key))
+    put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
+    put("case_number", first("case_number", _case_number))
+    put("photos", list(dict.fromkeys(u for x in best for p in x.photos if (u := link(p))))[:6])
+    put("edital_url", first("edital_url", lambda x: link(x.edital_url)))
+    put("registry_url", first("registry_url", lambda x: link(x.registry_url)))
+    for key in ("furnished", "luxury"):
+        if any(getattr(x, key) for x in best):
+            record[key] = True
+
+    flags = [f for x in best for f in x.flags]
+    if with_rounds and dates_differ:
+        flags.append("data_divergente")
+    if record.get("share") and record["share"] < 100:
+        flags.append("fracao")
+    if (_differ([x.appraisal for x in best], 0.01)
+            or any(_differ([getattr(x, f"price_{n}") for x in best
+                            if getattr(x, f"date_{n}")[:10] == getattr(best[0], f"date_{n}")[:10]], 0.01)
+                   for n in (1, 2))):
+        flags.append("preco_divergente")
+    if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):
+        flags.append("area_divergente")
+    put("flags", sorted(set(flags)))
+
+    sources = {}
+    for x in every:
+        url = link(x.url)
+        sources.setdefault((x.source, url), {"name": x.source, "url": url} | {
+            k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2") if getattr(x, k)})
+    record["sources"] = list(sources.values())
+    if origin:
+        record["origin"] = {{"debt_iptu": "debts", "debt_condo": "debts"}.get(k, k): v for k, v in origin.items()}
+    # A suspension at the original source outranks a reprint that still shows the lot.
+    closed_at_origin = all(i.x.closed for i in ranked if i.rank == min(r.rank for r in ranked))
+    return record, any(is_open(x, now) for x in every) and not closed_at_origin
+
+
+def dedupe(listings: list[Listing], now: str | None = None) -> tuple[list[dict], list[dict]]:
+    """(open records, finished records)."""
+    now = now or now_sp()
+    opened, finished = [], []
+    for members in groups([x for x in listings if link(x.url)]):
+        record, live = merge(members, now)
+        (opened if live else finished).append(record)
+    return opened, finished
+
+
+def leftovers(records: list[dict]) -> list[tuple[str, str, str]]:
+    """Self-check on what is about to be published: (id, id, why) for pairs that still look like one property.
+
+    Two rows of one seller's catalogue are two properties by the seller's own numbering; their reason starts
+    with "catálogo" so that they can be counted apart.
+    """
+    items = []
+    for r in records:
+        source = r["sources"][0]
+        x = Listing(source["name"], source["url"], "", **{k: r[k] for k in (
+            "address", "complement", "city", "matricula", "cartorio", "case_number") if k in r})
+        numbers = {s["url"].partition("hdnimovel=")[2].lstrip("0") for s in r["sources"]} - {""}
+        x.bank_ref = numbers.pop() if len(numbers) == 1 else ""
+        items.append((r["id"], item(x)))
+    offers = {}
+    for r in records:
+        case = re.sub(r"\D", "", r.get("case_number", ""))
+        for s in r["sources"]:
+            name = text.norm(s["name"])
+            if not (NOTICES.search(name) or AGGREGATORS.search(name)):
+                offers.setdefault(r["id"], {})[name] = (s["url"], {
+                    "appraisal": r.get("appraisal"), "case": case, "price": s.get("price_1")})
+
+    def separate(i: str, j: str) -> bool:
+        p, q = offers.get(i, {}), offers.get(j, {})
+        return any(p[k][0] != q[k][0] and _two_offers(p[k][1], q[k][1]) for k in p.keys() & q.keys())
+
+    blocks = defaultdict(list)
+    for rid, a in items:
+        if a.street and a.number and a.unit_known:
+            blocks["unidade", a.street, a.number].append((rid, a))
+        if a.matricula:
+            blocks["matrícula", a.matricula, a.city].append((rid, a))
+        if a.case and a.street:
+            blocks["processo", a.case, a.street].append((rid, a))
+    found = {}
+    for (why, *_), members in blocks.items():
+        for (i, a), (j, b) in combinations(members, 2):
+            units_differ = any(a.units[k] != b.units[k] for k in a.units.keys() & b.units.keys())
+            proven_apart = a.matricula and b.matricula and a.matricula != b.matricula
+            proven_apart = proven_apart or (a.ref and b.ref and a.ref != b.ref)
+            same = {
+                "unidade": a.city == b.city and not units_differ and _unit_equal(a, b) and not proven_apart,
+                "matrícula": not (a.office and b.office and a.office != b.office),
+                "processo": not units_differ and not proven_apart
+                            and (a.number == b.number or not a.number or not b.number),
+            }[why]
+            if same and not separate(i, j):
+                if a.catalogue and a.source == b.source:
+                    why_pair = f"catálogo: {why}"
+                else:
+                    why_pair = why
+                found.setdefault(tuple(sorted((i, j))), why_pair)
+    return [(i, j, why) for (i, j), why in sorted(found.items())]

@@ -1,0 +1,115 @@
+---
+// The whole page is drawn by app.ts; this is the frame it fills.
+import { STRINGS } from '../../../lib/leiloes/i18n';
+import FilterDialog from './FilterDialog.astro';
+import T from './T.astro';
+import './leiloes.css';
+
+const pt = STRINGS.pt;
+const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
+---
+
+<main id="main" class="lx desk-mat" data-lx>
+  <div class="lx-wrap">
+    <header class="lx-sheet lx-top">
+      <div class="lx-top__row">
+        <h1><T k="title" /></h1>
+        <div class="lx-lang" role="group" data-i18n-label="language" aria-label={pt.language}>
+          <button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">PT</button>
+          <button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button>
+        </div>
+      </div>
+      <p class="lx-meta" data-updated role="status"><T k="loading" /></p>
+      <p class="lx-warn" data-stale hidden></p>
+      <div class="lx-top__links">
+        <button type="button" class="lx-link" data-open="glossary"><T k="glossary" /></button>
+        <button type="button" class="lx-link" data-open="settings"><T k="assumptions" /></button>
+        <a class="lx-link" href="/tools/leiloes/como-funciona/"><T k="howItWorks" /></a>
+      </div>
+    </header>
+
+    <noscript><p class="lx-sheet">{pt.noscript}</p></noscript>
+
+    <section class="lx-sheet lx-controls" data-controls>
+      <div class="lx-scroller">
+        <div class="lx-strip" role="group" data-i18n-label="presets" aria-label={pt.presets} data-presets></div>
+      </div>
+      <div class="lx-search">
+        <label class="sr-only" for="lx-q"><T k="search" /></label>
+        <input id="lx-q" type="search" autocomplete="off" enterkeyhint="search" data-i18n-ph="search" placeholder={pt.search} data-q />
+        <ul class="lx-suggest" data-suggest data-i18n-label="suggestions" aria-label={pt.suggestions} hidden></ul>
+      </div>
+      <div class="lx-scroller">
+        <div class="lx-strip" role="group" data-i18n-label="hoods" aria-label={pt.hoods} data-hoods></div>
+      </div>
+      <div class="lx-bar">
+        <button type="button" class="lx-btn" data-open="filters" aria-haspopup="dialog">
+          <T k="filters" /><span class="lx-badge" data-badge hidden></span>
+        </button>
+        <label class="lx-sort"><span class="sr-only"><T k="sort" /></span>
+          <select data-sort>
+            {sorts.map((s) => <option value={s} data-i18n={`sort_${s}`}>{pt[`sort_${s}`]}</option>)}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="lx-sheet lx-summary" data-summary hidden>
+      <div class="lx-summary__row">
+        <p class="lx-count" role="status" data-count></p>
+      </div>
+      <button type="button" class="lx-btn lx-all" data-all hidden></button>
+      <div data-about></div>
+      <div class="lx-view" role="group" data-i18n-label="view" aria-label={pt.view}>
+        <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
+        <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
+      </div>
+    </section>
+
+    <div data-pinned></div>
+    <ul class="lx-list" data-list></ul>
+    <div class="lx-sheet lx-empty" data-empty hidden></div>
+    <button type="button" class="lx-btn lx-more" data-more hidden><T k="more" /></button>
+
+    <footer class="lx-sheet lx-foot">
+      <p><T k="disclaimer" /></p>
+      <p class="lx-meta"><T k="privacy" /></p>
+      <details data-sources hidden>
+        <summary><T k="sourceList" /></summary>
+        <ul></ul>
+      </details>
+    </footer>
+  </div>
+
+  <FilterDialog />
+
+  <dialog class="lx-dialog" data-dialog="settings" aria-labelledby="lx-settings-title">
+    <div class="lx-dialog__head">
+      <h2 id="lx-settings-title"><T k="assumptions" /></h2>
+      <button type="button" class="lx-btn" data-close><T k="close" /></button>
+    </div>
+    <form class="lx-dialog__body" novalidate>
+      <p><T k="assumptionsIntro" /></p>
+      <div data-settings></div>
+    </form>
+    <div class="lx-dialog__foot">
+      <button type="button" class="lx-btn" data-reset><T k="reset" /></button>
+      <button type="button" class="lx-btn lx-btn--solid" data-close><T k="close" /></button>
+    </div>
+  </dialog>
+
+  <dialog class="lx-dialog" data-dialog="glossary" aria-labelledby="lx-glossary-title">
+    <div class="lx-dialog__head">
+      <h2 id="lx-glossary-title"><T k="glossary" /></h2>
+      <button type="button" class="lx-btn" data-close><T k="close" /></button>
+    </div>
+    <div class="lx-dialog__body"><dl class="lx-glossary" data-glossary></dl></div>
+  </dialog>
+
+  <div id="lx-tip" class="lx-tip" role="tooltip" popover="manual"></div>
+  <p class="lx-toast" role="status" data-toast></p>
+</main>
+
+<script>
+  import './app';
+</script>

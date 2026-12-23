@@ -48,8 +48,9 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `photos` | Up to 6 links |
 | `edital_url` `registry_url` | Documents |
 | `furnished` `luxury` | `true` only when the text says so |
-| `flags` | Red flags: `fracao` `uso_e_posse` `direitos` `acao_judicial` `area_divergente` `preco_divergente` |
-| `market` | `{ppm2, n, level, source, ref}`; `level` is `bairro`, `cidade` or `regiao`, `n` the number of comparables |
+| `flags` | Red flags: `fracao` `uso_e_posse` `direitos` `acao_judicial` `area_divergente` `preco_divergente` `data_divergente` |
+| `market` | `{ppm2, n, level, source, ref, basis, url}`. `ppm2` R$/m²; `level` `bairro`, `cidade` or `regiao`; `n` number of comparables, absent when the source does not publish it; `ref` reference month `YYYY-MM`; `area` the typical size in the reference sample, `units` the number of lots on sale at the same street number; `basis` `asking` (advertised prices) or `transaction` (prices paid, no asking discount applied); `url` source page; always for the listing's own property type. See `market.md` |
 | `sources` | `[{name, url, price_1, price_2, date_1, date_2}]`, one per place it was found |
 | `origin` | `{field: provenance}`, only for values that are not from `anuncio` |
 | `first_seen` | Date it first appeared here |
+| `ended` | Only in `leiloes-passados.json`: the day it finished or left the sources |

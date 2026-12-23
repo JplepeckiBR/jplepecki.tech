@@ -8,9 +8,10 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from .. import geo, text
+from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
+from .common import CLOSED as _CLOSED, finish, keep, photos
 
 SITES = {
     "Portella Leilões": "https://www.portellaleiloes.com.br",
@@ -25,7 +26,6 @@ SITES = {
 MAX_PAGES = 30
 _LOT = re.compile(r'href="([^"]*/oferta/leilao/imoveis/[^"#?]+)')
 _AUCTION = re.compile(r'href="([^"]*/leiloes/\d+)["#?]')
-_CLOSED = re.compile(r"encerrad|cancelad|suspens|sustad|finalizad|arrematad|vendid")
 
 
 def lot_links(html: str, base: str) -> list[str]:
@@ -73,13 +73,19 @@ def _date(v) -> str:
     return (v or {}).get("date", "")[:16] if isinstance(v, dict) else ""
 
 
+def _commission(lote: dict) -> float | None:
+    for tax in lote.get("taxas") or []:
+        rule = tax.get("imposto") or {}
+        if "comiss" in text.norm(rule.get("nome", "")) and rule.get("tipo") == 1:  # 1 = percentage
+            return _number(rule.get("valor"))
+    return None
+
+
 def parse_detail(html: str, url: str, source: str) -> Listing | None:
-    """Return None for a lot that is no longer open."""
+    """None for a lot in another state."""
     lote, leilao = _embedded(html, "lote"), _embedded(html, "leilao")
     if not lote:
         raise ValueError(f"no embedded lot record at {url}")
-    if _CLOSED.search(text.norm(leilao.get("statusString", ""))):
-        return None
     soup = BeautifulSoup(html, "html.parser")
     description = BeautifulSoup(lote.get("descricao") or "", "html.parser").get_text(" ", strip=True)
     title = (lote.get("titulo") or leilao.get("titulo") or "").strip()
@@ -90,12 +96,16 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
     if not re.search(r"\d", address):  # a sentence fragment, not an address
         address = title
 
+    if geo.outside_state(address, title, description):
+        return None
     x = Listing(source=source, url=url, title=title, address=address, description=description)
     x.appraisal = _number(lote.get("valorAvaliacao"))
     x.price_1 = _number(lote.get("valorInicial")) or _number(lote.get("valorMinimo"))
     x.price_2 = _number(lote.get("valorInicial2"))
 
     body = soup.get_text("\n", strip=True)
+    proposals = re.search(r"valor\s+(?:inicial|m[íi]nimo)\s+(?:da|para\s+a?)\s*venda\s+direta\s*:?\s*R\$\s*([\d.]+(?:,\d{2})?)",
+                          description, re.I)
     for attr, label in (("date_1", r"Primeiro [Ll]eil[ãa]o:?|Data do [Ll]eil[ãa]o\*?:?"),
                         ("date_2", r"Segundo [Ll]eil[ãa]o:?")):
         m = re.search(rf"(?:{label})\s*\n\s*(\d{{2}}/\d{{2}}/\d{{4}}[^\n]*)", body)
@@ -104,6 +114,8 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
     if leilao.get("vendaDireta"):
         x.direct_sale = 1
         x.date_1, x.date_2 = _date(leilao.get("dataLimitePropostas")) or x.date_1, ""
+        if proposals:  # the minimum offer, not the valuation the record repeats
+            x.price_1, x.price_2 = fields.number(proposals.group(1).rstrip(".")), None
     elif not x.date_1:
         x.date_1 = _date(leilao.get("dataProximoLeilao"))
 
@@ -118,10 +130,18 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
 
     x.city, x.neighbourhood = geo.locate(address, title, description)
     x.kind = text.kind(title, description)
-    x.occupancy = text.occupancy(title, description, lote.get("observacao") or "")
+    notes = BeautifulSoup(lote.get("observacao") or "", "html.parser").get_text(" ", strip=True)
+    x.occupancy = text.occupancy(title, description, notes)
     if "judicial" in leilao:
         x.modality = "judicial" if leilao["judicial"] else "extrajudicial"
-    return x
+    x.closed = bool(_CLOSED.search(text.norm(leilao.get("statusString", ""))))
+    x.auctioneer = (leilao.get("leiloeiro") or "").strip().title()
+    x.commission = _commission(lote)
+    linked = [a["href"] for a in soup.select("a[href]")] + [i.get("src", "") for i in soup.select("img")]
+    pictures = [u for u in linked if re.search(r"/bens/\d+/.+\.(?:jpe?g|png|webp)", u, re.I)]
+    folder = re.search(r"/bens/\d+/", pictures[0]).group(0) if pictures else ""
+    x.photos = photos(u for u in pictures if folder in u)
+    return finish(x, title, description, notes, address)
 
 
 def scrape(client, source: str) -> tuple[list[Listing], int, str]:
@@ -140,9 +160,12 @@ def scrape(client, source: str) -> tuple[list[Listing], int, str]:
         except ValueError:
             broken += 1
             continue
-        if x and not geo.outside_state(x.address, x.title, x.description):
+        if x and keep(x):
             found.append(x)
     if broken == len(links):
         raise RuntimeError(f"{source}: no lot page could be read. The site layout probably changed.")
     warning = f"{broken} lote(s) ilegíveis" if broken else ""
     return found, len(links) - len(missing), warning
+
+
+SOURCES = {name: (lambda client, name=name: scrape(client, name)) for name in SITES}

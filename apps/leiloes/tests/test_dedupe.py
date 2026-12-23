@@ -1,0 +1,299 @@
+"""Cases taken from real listings (addresses, values and dates only)."""
+import pytest
+
+from screener.dedupe import clean_address, dedupe, groups, leftovers, street_number, units
+from screener.models import Listing
+
+NOW = "2026-12-23 10:00"
+SIND, PORTELLA, RYMER, CAIXA = "Sindicato dos Leiloeiros RJ", "Portella Leilões", "Rymer Leilões", "Caixa"
+_n = 0
+
+
+def listing(source, address, **kw):
+    global _n
+    _n += 1
+    kw.setdefault("city", "Rio de Janeiro")
+    return Listing(source, kw.pop("url", f"https://example.com/{_n}"), kw.pop("title", address), address=address, **kw)
+
+
+def sizes(*listings):
+    return sorted(len(g) for g in groups(list(listings)))
+
+
+@pytest.mark.parametrize("address,expected", [
+    ("Av. Lúcio Costa, nº 4600", ("lucio costa", "4600")),
+    ("Avenida Lucio Costa, 4.600", ("lucio costa", "4600")),
+    ("R. Ernani Vasconcellos, n. 115", ("ernani vasconcelos", "115")),
+    ("RUA CAMPO GRANDE, N. 3740, Apto 301, BL 05", ("campo grande", "3740")),
+    ("AV. GAL FELICÍSSIMO CARDOSO, 835, 2 VAGAS", ("felicisimo cardoso", "835")),
+    ("ESTRADA DE SAO VICENTE, N. SN, Apto ., UNID 12", ("sao vicente", "")),
+    ("RUA 04 ANTIGA 03, N. SN, LT 210", ("04 antiga 03", "")),
+    ("Rua Marechal Mascarenhas de Morais, número 124", ("mascarenhas morais", "124")),
+    ("Rua Dina Sfat (Atriz), nº 50 - Casa 02", ("dina sfat", "50")),
+    ("APARTAMENTO NO LEBLON", ("", "")),
+])
+def test_street_number(address, expected):
+    assert street_number(address) == expected
+
+
+@pytest.mark.parametrize("address,expected", [
+    ("Rua X, nº 180 - Bloco 02 - Apto 1610", {"apt": "1610", "block": "2"}),
+    ("RUA DO CONTORNO, N. 276, CS 104 QD 38 LT 14", {"casa": "104", "quadra": "38", "lot": "14"}),
+    ("APARTAMENTO 83 m², AV. X, 835, 2 VAGAS", {}),
+    ("Apartamento com 3 quartos, Rua X, 10", {}),
+    ("Rua X, 2, sala 1.407", {"apt": "1407"}),
+])
+def test_units(address, expected):
+    assert units(Listing("s", "u", "t", address=address)) == expected
+
+
+def test_auction_lot_number_in_a_title_is_not_a_land_lot():
+    assert units(Listing("s", "u", "Apartamento na Tijuca - Lote 8", address="Rua X, 1")) == {}
+
+
+def test_notice_and_auctioneer_merge_and_the_auctioneer_wins():
+    street = "Rua Coronel Paulo Malta Rezende, nº 180"
+    a = listing(PORTELLA, f"{street} - Bloco 02 - Apto 1610", appraisal=700_000, price_1=700_000,
+                price_2=350_000, date_1="2027-02-22 12:20", date_2="2027-02-24 12:20", kind="apartamento")
+    b = listing(SIND, street, date_1="2027-02-22 12:20", date_2="2027-02-24", kind="apartamento",
+                description="Apartamento nº 1610 do bloco 02")
+    [record], past = dedupe([b, a], NOW)
+    assert past == []
+    assert [s["name"] for s in record["sources"]] == [PORTELLA, SIND]
+    assert record["address"] == f"{street} - Bloco 02 - Apto 1610"
+    assert (record["price"], record["price_round"], record["appraisal"]) == (350_000, 2, 700_000)
+    assert "flags" not in record and "description" not in record
+
+
+def test_two_apartments_of_one_case_in_one_building_stay_apart():
+    case = "0024145-22.2013.8.19.0209"
+    a = listing(SIND, "Avenida Lucio Costa, nº 4600", title="APARTAMENTO 175M² EDIFÍCIO WATERWAYS",
+                case_number=case, date_1="2027-01-11 13:00", kind="apartamento")
+    b = listing(SIND, "Avenida Lucio Costa, nº 4600", title="APARTAMENTO 128M² SAINT TROPE",
+                case_number=case, date_1="2027-01-11 13:00", kind="apartamento")
+    assert sizes(a, b) == [1, 1]
+
+
+def test_correction_to_a_notice_merges():
+    case = "Processo nº 0007812-96.1997.8.19.0001"
+    a = listing(SIND, "Rua Aldo Bonadei, 47", title="COBERTURA com aproximadamente 326m2", description=case,
+                date_1="2027-01-11 14:30", date_2="2027-01-18")
+    b = listing(SIND, "Rua Aldo Bonadei, 47", title="ADITAMENTO – COBERTURA", description=case,
+                date_1="2027-01-18")
+    assert sizes(a, b) == [2]
+
+
+def test_caixa_units_never_merge_even_when_identical():
+    same = dict(city="Araruama", appraisal=140_000, price_1=62_579.77, area_private=190, kind="casa")
+    rows = [listing(CAIXA, "ESTRADA DE SAO VICENTE, N. 5, UNID 12", **same),
+            listing(CAIXA, "ESTRADA DE SAO VICENTE, N. 5, UNID 13", **same),
+            listing(CAIXA, "ESTRADA DE SAO VICENTE, N. 5", **same),
+            listing(CAIXA, "ESTRADA DE SAO VICENTE, N. 5", **same)]
+    assert sizes(*rows) == [1, 1, 1, 1]
+
+
+def test_a_listing_without_a_unit_that_fits_two_units_joins_neither():
+    same = dict(appraisal=500_000, area_private=60)
+    a = listing(PORTELLA, "Rua A, 10, apto 101", **same)
+    b = listing(PORTELLA, "Rua A, 10, apto 102", **same)
+    c = listing(RYMER, "Rua A, 10", **same)
+    assert sizes(a, b, c) == [1, 1, 1]
+
+
+def test_without_units_it_takes_area_and_appraisal():
+    a = listing(PORTELLA, "Rua A, 10", appraisal=500_000, price_1=500_000)
+    b = listing(RYMER, "Rua A, 10", appraisal=500_000, price_1=500_000)
+    assert sizes(a, b) == [1, 1]
+    a.area_private = b.area_private = 80
+    assert sizes(a, b) == [2]
+
+
+def test_matricula_merges_within_a_city_and_office_only():
+    a = listing(PORTELLA, "Rua A, 10", matricula="35.961", cartorio="2º RI")
+    b = listing(RYMER, "R. A, 10", matricula="35961", cartorio="2º Ofício")
+    assert sizes(a, b) == [2]
+    b.cartorio = "9º RI"
+    assert sizes(a, b) == [1, 1]
+    b.cartorio, b.city = "2º RI", "Niterói"
+    assert sizes(a, b) == [1, 1]
+    b.city, b.address, b.cartorio = "Rio de Janeiro", "Rua B, 99", ""
+    assert sizes(a, b) == [1, 1]
+
+
+def test_same_url_from_two_sources_merges():
+    url = "https://www.megaleiloes.com.br/x"
+    assert sizes(listing("Mega Leilões", "Av. Y, 5", url=url), listing("Portal Zuk", "Av. Y, 5", url=url)) == [2]
+
+
+def test_one_lot_published_twice_on_one_site_merges():
+    a = listing(SIND, "Rua Medina, nº 226", title="APARTAMENTO 401", date_1="2027-01-14 13:00")
+    b = listing(SIND, "Rua Medina, nº 226", title="APTO 401 NO MÉIER", date_1="2027-01-14 13:00")
+    assert sizes(a, b) == [2]
+
+
+def test_disagreement_is_flagged_and_the_original_source_kept():
+    a = listing(PORTELLA, "Rua Paula Freitas, nº 32 - Apto 203", appraisal=300_000, price_1=300_000,
+                area_private=50, date_1="2027-01-15 12:00")
+    b = listing(SIND, "Rua Paula Freitas, nº 32, apto 203", appraisal=360_000, price_1=300_000, area_private=53,
+                date_1="2027-01-15 12:00")
+    [record], _ = dedupe([b, a], NOW)
+    assert (record["appraisal"], record["area_private"]) == (300_000, 50)
+    assert record["flags"] == ["area_divergente", "preco_divergente"]
+
+
+def test_finished_and_closed_listings_go_to_the_past():
+    old = listing(PORTELLA, "Rua A, 1", price_1=10, date_1="2026-12-01 12:00")
+    closed = listing(RYMER, "Rua B, 2", price_1=10, date_1="2027-03-01 12:00", closed=True)
+    reprint = listing(SIND, "Rua B, 2", price_1=10, date_1="2027-03-01 12:00", url=closed.url)
+    opened, past = dedupe([old, closed, reprint], NOW)
+    assert opened == [] and len(past) == 2
+
+
+def test_nothing_personal_or_unsafe_is_published():
+    x = listing(SIND, "Rua A, 1, espólio de Fulano de Tal CPF 123.456.789-09", edital_url="javascript:alert(1)",
+                photos=["data:image/png;base64,x", "https://example.com/p.jpg"], description="CPF 123.456.789-09")
+    [record], _ = dedupe([x], NOW)
+    assert record["address"] == "Rua A, 1"
+    assert "edital_url" not in record and record["photos"] == ["https://example.com/p.jpg"]
+    assert "123.456" not in str(record) and "Fulano" not in str(record)
+    assert clean_address("Rua A, 1 12345678909") == "Rua A, 1"
+
+
+def test_notice_that_reprints_the_headline_merges_without_an_appraisal():
+    a = listing(RYMER, "Rua São Francisco Xavier, nº 957", title="Imóvel com 740m² de área edificada no Maracanã",
+                appraisal=3_132_356.6, kind="casa")
+    b = listing(SIND, "", title="Imóvel com 740m² de área edificada na Rua São Francisco Xavier, nº 957, Maracanã")
+    b.address = b.title
+    assert sizes(a, b) == [2]
+    b.title = b.address = "Loja com 740m² na Rua São Francisco Xavier, nº 957"
+    assert sizes(a, b) == [1, 1]
+
+
+def test_bare_unit_after_the_number_and_a_wrong_neighbourhood():
+    a = listing(RYMER, "Rua Correa Dutra, nº 99, 803, Flamengo", title="Unidade com 39m² no Centro Comercial",
+                neighbourhood="Flamengo", appraisal=390_000)
+    b = listing(SIND, "Rua Correa Dutra, nº 99", neighbourhood="Centro",
+                title="Unidade com 39m² na Rua Correa Dutra, nº 99, 803, Centro Comercial")
+    assert units(a) == units(b) == {"apt": "803"}
+    assert sizes(a, b) == [2]
+
+
+def test_a_bare_notice_joins_the_one_lot_announced_for_that_day():
+    a = listing(PORTELLA, "Rua São Braz, nº 130 - Casa 27", date_1="2027-02-23 12:10", appraisal=432_000)
+    b = listing(SIND, "Rua São Braz, nº 130", date_1="2027-02-23 12:10")
+    assert sizes(a, b) == [2]
+    other = listing(PORTELLA, "Rua São Braz, nº 130 - Casa 28", date_1="2027-02-23 12:10", appraisal=432_000)
+    assert sizes(a, b, other) == [1, 1, 1]
+
+
+def test_a_notice_never_chains_two_lots_of_one_auctioneer():
+    lots = [listing("Mega Leilões", "Estrada do Dendê, 101", date_1=f"2027-01-20 14:0{n}", price_1=239_000)
+            for n in (1, 2)]
+    notice = listing(SIND, "Estrada do Dendê, 101", date_1="2027-01-20")
+    assert sizes(*lots, notice) == [1, 1, 1]
+
+
+SINDICATO_CASE = "0126944-51.2014.8.19.0002"
+
+
+def test_unit_cut_at_the_thousands_dot():
+    common = dict(city="Niterói", case_number=SINDICATO_CASE, area_total=72, price_1=320_000)
+    a = listing(SIND, "Rua Dr. Luiz Palmier nº. 1.001, Bloco 01 – Apto 1", date_1="2027-02-25 12:00", **common)
+    b = listing("Gustavo Lourenço", "Rua Dr. Luiz Palmier, 1001, bloco 1, apartamento 1007, Barreto",
+                date_1="2027-02-25 12:20", **common)
+    assert sizes(a, b) == [2]
+    a.address = "Rua Dr. Luiz Palmier nº. 1.001, Apto 1, Bloco 01"  # written out: really apartment 1
+    assert sizes(a, b) == [1, 1]
+
+
+def test_number_followed_by_a_dash_and_the_unit():
+    assert street_number("RUA MARQUES DE ABRANTES 219 – APARTAMENTO 502") == ("abrantes", "219")
+    a = listing(SIND, "RUA MARQUES DE ABRANTES 219 – APARTAMENTO 502", area_total=121, date_1="2027-02-15 12:00")
+    b = listing("Gustavo Lourenço", "Rua Marquês de Abrantes, 219, apartamento 502", area_total=121,
+                date_1="2027-02-15 12:20")
+    assert sizes(a, b) == [2]
+
+
+def test_one_matricula_and_case_outweigh_a_wrong_city():
+    common = dict(matricula="42485", case_number="0037074-19.2019.8.19.0002", area_private=58.8, kind="apartamento")
+    address = "Travessa Uriscina Vargas, nº 237 - Lote 61 - Bloco D - Apto 404"
+    a = listing(PORTELLA, address, city="São Gonçalo", **common)
+    b = listing(SIND, address, city="Niterói", **common)
+    [record], _ = dedupe([a, b], NOW)
+    assert record["city"] == "São Gonçalo" and len(record["sources"]) == 2
+
+
+def test_parcelling_plan_number_identifies_land_without_a_street():
+    common = dict(appraisal=8_000_000, price_1=4_000_000, date_1="2027-02-18 23:59", kind="terreno")
+    a = listing("De Paula Leilões", "TERRENO APROXIMADAMENTE 148.000m2 (PAL 49.270) CAMPO GRANDE",
+                area_land=148_000, **common)
+    b = listing(RYMER, "Lote 01, do PAL 49.270, da Avenida Brasil", area_land=147_478.65, **common)
+    assert sizes(a, b) == [2]
+    b.area_land = 20_000
+    assert sizes(a, b) == [1, 1]
+
+
+def test_another_matricula_or_area_keeps_two_lots_apart():
+    common = dict(price_1=600_000, date_1="2027-01-20 14:00", kind="terreno", area_total=149.69, cartorio="9º RI")
+    a = listing("Mega Leilões", "Avenida Projetada D, 186", complement="Lote 06", matricula="487415", **common)
+    b = listing("Mega Leilões", "Avenida Projetada D, 186", complement="Lote 06", matricula="487424", **common)
+    assert sizes(a, b) == [1, 1]
+    a.matricula = b.matricula = ""
+    a.area_private, b.area_private = 20, 29
+    assert sizes(a, b) == [1, 1]
+
+
+def test_another_case_number_vetoes_unless_unit_or_matricula_agree():
+    a = listing("Leilão Brasil", "Avenida Presidente Vargas, 509", appraisal=200_000,
+                case_number="0066961-85.2018.8.19.0001")
+    b = listing("Portella Leilões", "Avenida Presidente Vargas, 509", appraisal=200_000, area_total=30,
+                case_number="0066996-45.2018.8.19.0001")
+    a.area_total = 30
+    assert sizes(a, b) == [1, 1]
+    a.matricula = b.matricula = "23575"
+    assert sizes(a, b) == [2]
+
+
+def test_the_open_lot_sets_price_and_date_over_one_that_had_its_auction():
+    common = dict(matricula="17780", city="Teresópolis", kind="casa")
+    ended = [listing("Portal Zuk", "Estrada Dinamarca, 161", url=f"https://www.portalzuk.com.br/a/{n}",
+                     price_1=1_500_000, sale="venda_direta", direct_sale=1, **common) for n in (1, 2)]
+    on = listing("Portal Zuk", "Estrada Dinamarca, 161", url="https://www.portalzuk.com.br/a/3",
+                 price_1=974_334, date_1="2027-01-21 09:21", sale="leilao", **common)
+    [record], _ = dedupe([*ended, on], NOW)
+    assert (record["price"], record["sale"]) == (974_334, "leilao")
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-21 09:21", "min": 974_334}]
+
+
+def test_self_check_reports_what_is_left():
+    def row(i, **kw):
+        return {"id": i, "sources": [{"name": RYMER, "url": f"https://example.com/{i}"}], **kw}
+
+    records = [row("a", address="Rua A, 10, apto 1", city="Niterói"), row("b", address="R. A, 10, apto 1", city="Niterói"),
+               row("c", address="Rua A, 10, apto 2", city="Niterói"), row("d", matricula="5", city="Niterói"),
+               row("e", matricula="5", city="Niterói")]
+    assert leftovers(records) == [("a", "b", "unidade"), ("d", "e", "matrícula")]
+
+
+@pytest.mark.parametrize("complement,expected", [
+    ("Apto 501, TORRE T3, LT 02", {"apt": "501", "block": "3", "lot": "2"}),
+    ("Apto 508, T 04 LT 02", {"apt": "508", "block": "4", "lot": "2"}),
+    ("Apto 301, BL 05A", {"apt": "301", "block": "5a"}),
+    ("Apto 2A41, BL02", {"apt": "2a41", "block": "2"}),
+    ("CS08 QD 67 LT1", {"casa": "8", "quadra": "67", "lot": "1"}),
+])
+def test_units_as_caixa_writes_them(complement, expected):
+    assert units(Listing("s", "u", "t", address="Rua X, 1", complement=complement)) == expected
+
+
+def test_a_shared_land_lot_does_not_make_a_house_and_a_flat_one_property():
+    a = listing(PORTELLA, "Rua Quatro, 167", complement="CS 03, LT 10", appraisal=136_600, area_total=42.5)
+    b = listing(RYMER, "Rua Quatro, 167", complement="Apto 103, LT 10", appraisal=175_000, area_total=42.5)
+    assert sizes(a, b) == [1, 1]
+
+
+def test_two_items_of_one_notice_stay_apart():
+    url = "https://example.com/terreno-em-itaborai/"
+    a, b = (listing(SIND, "Rua Haddock Lobo, 72", url=url + f"#{n}", date_1="2027-01-24 11:00",
+                    case_number="0915759-12.2023.8.19.0001") for n in (1, 2))
+    assert sizes(a, b) == [1, 1]

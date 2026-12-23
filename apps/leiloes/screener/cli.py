@@ -1,80 +1,145 @@
+"""Run every scraper, merge what they find and write the page's data files."""
 import argparse
+import importlib
 import re
+import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
 from pathlib import Path
 
-from . import export, filters, report, store
+from . import dedupe, export, registry, text
 from .http import Blocked, Client
-from .scrapers import caixa, mega, sindicato, suporte, zuk
+
+CACHE = Path("data/cache")
 
 
-def sources() -> dict:
-    found = {name: (lambda c, n=name: suporte.scrape(c, n)) for name in suporte.SITES}
-    found[mega.NAME] = mega.scrape
-    found[caixa.NAME] = caixa.scrape
-    found[zuk.NAME] = zuk.scrape
-    found[sindicato.NAME] = sindicato.scrape
-    return found
+def report_error(where: str, e: Exception) -> None:
+    """The run's log is public, so the message is scrubbed; a parser error may quote the page."""
+    frames = "".join(traceback.format_tb(e.__traceback__))
+    print(f"{where}: {type(e).__name__}: {dedupe.scrub(str(e))}\n{frames}", flush=True)
 
 
-def main() -> int:
-    d = filters.Criteria()
-    p = argparse.ArgumentParser(description="Lista leilões abertos na Barra, Leblon e Ipanema.")
-    p.add_argument("--min", type=float, default=d.min_price, help="preço mínimo em reais")
-    p.add_argument("--max", type=float, default=d.max_price, help="preço máximo em reais")
-    p.add_argument("--bairro", action="append", help="bairro do Rio; repita para vários")
-    p.add_argument("--saida", default="output/listings.md")
+def optional(name: str, call) -> None:
+    """Run a step from a module that may not be there; its failure never stops the run."""
+    try:
+        module = importlib.import_module(f"screener.{name}")
+    except ModuleNotFoundError as e:
+        if e.name != f"screener.{name}":
+            print(f"⚠️ {name}: {e}", flush=True)
+        return
+    except Exception as e:
+        report_error(name, e)
+        return
+    started = time.monotonic()
+    try:
+        call(module)
+    except Exception as e:
+        report_error(name, e)
+    print(f"{name}: {time.monotonic() - started:.0f} s", flush=True)
+
+
+def select(sources: dict, wanted: str) -> dict:
+    terms = [text.norm(t) for t in wanted.split(",") if t.strip()]
+    return {n: s for n, s in sources.items() if not terms or any(t in text.norm(n) for t in terms)}
+
+
+def run_source(name: str, scrape, client: Client) -> tuple[list, dict, str]:
+    """(listings, status, warning)."""
+    started = time.monotonic()
+    warning = ""
+    try:
+        listings, total, warning = scrape(client)
+        status = {"ok": True, "count": len(listings), "note": dedupe.scrub(warning)}
+        line = f"✅ {name}: {total} lotes lidos, {len(listings)} no RJ" + (f" ({warning})" if warning else "")
+    except Blocked as e:
+        suspended = "suspend" in text.norm(str(e))  # the seller's own notice, not a refusal to be read
+        note = str(e) if suspended else f"bloqueada: {e}"
+        listings, status = [], {"ok": False, "count": 0, "note": dedupe.scrub(note), "suspended": suspended}
+        line = f"⚠️ {name}: {status['note']}"
+    except Exception as e:  # one broken site must not hide the others
+        report_error(name, e)
+        listings, status = [], {"ok": False, "count": 0, "note": dedupe.scrub(f"erro: {type(e).__name__}: {e}")}
+        line = f"❌ {name}: {status['note']}"
+    print(f"{line} [{time.monotonic() - started:.0f} s]", flush=True)
+    return listings, status, warning
+
+
+def caixa_date(warnings: dict[str, str]) -> str:
+    for name, warning in warnings.items():
+        if "caixa" in text.norm(name) and (m := re.search(r"(\d{2})/(\d{2})/(\d{4})", warning)):
+            return f"{m[3]}-{m[2]}-{m[1]}"
+        if "caixa" in text.norm(name) and (m := re.search(r"\d{4}-\d{2}-\d{2}", warning)):
+            return m[0]
+    return ""
+
+
+def hold_older_caixa(results: dict, published: str) -> str:
+    """Caixa's committed fallback file must not replace a newer list already published. Returns the list date."""
+    today = caixa_date({n: w for n, (_, _, w) in results.items()})
+    if not (today and published and today < published):
+        return today or published
+    for name, (_, status, _) in results.items():
+        if "caixa" in text.norm(name) and status["ok"]:
+            results[name] = ([], {"ok": False, "count": status["count"], "held": True,
+                                  "note": f"lista de reserva de {today} é mais antiga; mantida a de {published}"}, "")
+    return published
+
+
+def table(report: dict) -> str:
+    columns = list(export.FILL)
+    lines = [f"{'fonte':32} {'ok':3} {'lotes':>6} {'abertos':>7}  " + " ".join(f"{c[:6]:>6}" for c in columns)]
+    for s in report["sources"]:
+        lines.append(f"{s['name'][:32]:32} {'sim' if s['ok'] else 'NÃO':3} {s['count']:6} {s['open']:7}  "
+                     + " ".join(f"{s['fill'][c]:5.0f}%" for c in columns))
+    lines.append(f"{'TOTAL':32} {'':3} {sum(s['count'] for s in report['sources']):6} {report['listings']:7}  "
+                 + " ".join(f"{report['fill'][c]:5.0f}%" for c in columns))
+    lines.append(f"duplicados unidos: {report['merged']} · encerrados: {report['past']} · "
+                 f"pares ainda suspeitos: {report['possible_duplicates']} "
+                 f"(+{report['possible_duplicates_in_catalogues']} dentro de um catálogo)")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Junta os leilões e vendas de imóveis no estado do Rio de Janeiro.")
+    p.add_argument("--saida", type=Path, default=Path("output"), help="pasta dos arquivos gerados")
+    p.add_argument("--anterior", type=Path, help="pasta da execução anterior (padrão: a de saída)")
+    p.add_argument("--fontes", default="", help="só estas fontes, separadas por vírgula (parte do nome)")
+    p.add_argument("--sem-documentos", action="store_true", help="não lê editais e matrículas")
     p.add_argument("--atualizar", action="store_true", help="ignora o cache de páginas")
-    args = p.parse_args()
-    criteria = filters.Criteria(neighbourhoods=tuple(args.bairro or d.neighbourhoods),
-                                min_price=args.min, max_price=args.max)
+    args = p.parse_args(argv)
+    previous = args.anterior or args.saida
 
-    def run(item):
-        """One source per thread, each with its own client, so the per-site delay still holds."""
-        name, scrape = item
-        try:
-            listings, total, *warning = scrape(Client(max_age_hours=0 if args.atualizar else 6))
-        except Blocked as e:
-            line = f"⚠️ {name}: não incluída ({e})"
-        except Exception as e:  # one broken site must not hide the others
-            line = f"❌ {name}: erro ({type(e).__name__}: {e})"
-        else:
-            line = f"✅ {name}: {total} lotes lidos, {len(listings)} no estado do RJ"
-            if warning and warning[0] and name == caixa.NAME:
-                line += f" ({warning[0]})"
-            elif warning and warning[0]:
-                line = f"⚠️ {name}: lista incompleta ({warning[0]}), {len(listings)} no estado do RJ"
-            print(line, flush=True)
-            return listings, line, True
-        print(line, flush=True)
-        return [], line, False
+    def client() -> Client:
+        return Client(CACHE, max_age_hours=0 if args.atualizar else 6)
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(run, sources().items()))
-    found = [x for listings, _, _ in results for x in listings]
-    status = [line for _, line, _ in results]
-    ok = sum(good for _, _, good in results)
-    if not ok:
-        print("Nenhuma fonte funcionou; a lista anterior foi mantida.")
+    every, broken = registry.discover()
+    chosen = select(every, args.fontes)
+    with ThreadPoolExecutor(max_workers=max(len(chosen), 1)) as pool:  # the per-host delay is shared
+        results = dict(zip(chosen, pool.map(lambda n: run_source(n, chosen[n], client()), chosen)))
+    listed_on = hold_older_caixa(results, export.read(previous, export.OPEN).get("caixa_date", ""))
+    listings = [x for found, _, _ in results.values() for x in found]
+    status = {name: s for name, (_, s, _) in results.items()}
+    for module, why in broken.items():
+        status[module] = {"ok": False, "count": 0, "note": dedupe.scrub(why)}
+
+    now = dedupe.now_sp()
+    export.judge(status, export.read(previous, export.COVERAGE), now[:10])
+    if not any(s["ok"] for s in status.values()):
+        print("Nenhuma fonte funcionou; os arquivos anteriores foram mantidos.")
         return 1
+    for name in set(every) - set(chosen):
+        old = next((s for s in export.read(previous, export.COVERAGE).get("sources", []) if s["name"] == name), None)
+        if old:
+            status[name] = {"ok": False, "count": old["count"], "note": "não executada",
+                            "last_ok": old.get("last_ok", ""), "last_ok_count": old.get("last_ok_count", 0)}
 
-    store.save(store.connect(), found)
-    candidates = [x for x in found if filters.is_candidate(x, criteria, date.today())]
-    main_rows = [x for x in candidates if filters.in_price_range(x, criteria)]
-    unpriced = [x for x in candidates if not filters.has_price(x)]
-    others = [x for x in candidates if x not in main_rows and x not in unpriced]
-    # Listed separately so a wrong "ocupado" can be caught by hand.
-    occupied = [x for x in found if x.occupancy == "ocupado" and x.neighbourhood in criteria.neighbourhoods
-                and x.city in (criteria.city, "")
-                and x.kind in criteria.kinds and filters.is_open(x, date.today())]
-    Path(args.saida).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.saida).write_text(report.markdown(main_rows, unpriced, others, occupied, status), encoding="utf-8")
-    # The web page gets every open listing in the state and filters in the browser.
-    statewide = [x for x in found if x.occupancy != "ocupado" and filters.is_open(x, date.today())]
-    snapshot = re.search(r"arquivo da Caixa de (\d{2}/\d{2}/\d{4})", "\n".join(status))
-    export.write(Path(args.saida).with_suffix(".json"), statewide, ok, len(status),
-                 snapshot.group(1) if snapshot else "")
-    print(report.plain(main_rows, unpriced, others, status))
-    print(f"\nLista salva em {args.saida}")
-    return 0 if all(s.startswith("✅") for s in status) else 2
+    if not args.sem_documentos:
+        optional("documents", lambda m: m.enrich(listings, client(), CACHE / "documents"))
+    opened, finished = dedupe.dedupe(listings, now)
+    merged = sum(1 for x in listings if dedupe.link(x.url)) - len(opened) - len(finished)
+    opened, past = export.assemble(opened, finished, previous, status, now)
+    optional("market", lambda m: m.attach(opened))
+    report = export.write(args.saida, previous, opened, past, status, merged, listed_on)
+    print(table(report))
+    print(f"Arquivos em {args.saida}")
+    return 0

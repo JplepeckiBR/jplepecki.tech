@@ -1,0 +1,156 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULTS, estimate, itbiRate, RED_FLAGS } from './estimate.ts';
+import type { Listing } from './types';
+
+const base: Listing = {
+  id: 'x',
+  kind: 'apartamento',
+  sources: [],
+  city: 'Rio de Janeiro',
+  neighbourhood: 'Botafogo',
+  area_private: 80,
+  price: 500_000,
+  appraisal: 900_000,
+  sale: 'leilao',
+  occupancy: 'livre',
+  debts: { iptu: 'vendedor', condo: 'vendedor' },
+  market: { ppm2: 12_000, n: 100, level: 'bairro', source: 'teste', ref: '2026-11', basis: 'asking' },
+};
+const run = (over: Partial<Listing> = {}, s = DEFAULTS) => estimate({ ...base, ...over }, s)!;
+const cost = (e: ReturnType<typeof run>, key: string) => e.costs.find((c) => c.key === key)!.amount;
+
+test('market value and costs', () => {
+  const e = run();
+  assert.equal(e.marketValue, 12_000 * 80 * 0.9);
+  assert.equal(cost(e, 'commission'), 25_000);
+  assert.equal(cost(e, 'itbi'), 500_000 * (itbiRate('Rio de Janeiro').rate / 100));
+  assert.equal(cost(e, 'registry'), 5_000);
+  assert.equal(cost(e, 'debts'), 0);
+  assert.equal(cost(e, 'renovation'), 96_000);
+  assert.equal(cost(e, 'holding'), 24 * ((864_000 * 0.005) / 12 + 12 * 80));
+  assert.equal(cost(e, 'selling'), 864_000 * 0.06);
+  assert.equal(e.profit, e.marketValue - e.totalCost);
+  assert.equal(e.returnPct, (e.profit / (e.totalCost - cost(e, 'selling'))) * 100);
+  assert.ok(Math.abs((1 + e.returnMonthPct / 100) ** 24 - 1 - e.returnPct / 100) < 1e-9);
+  assert.ok(Math.abs(e.hurdlePct - (1.011 ** 24 - 1) * 100) < 1e-9);
+  assert.equal(e.confidence, 'alta');
+  assert.deepEqual(e.redFlags, []);
+});
+
+test('at the maximum bid the return equals the hurdle', () => {
+  for (const over of [
+    {},
+    { occupancy: 'ocupado' as const, debts: {} },
+    { share: 50, debts: { iptu: 'comprador' as const, iptu_amount: 8_000 } },
+    { kind: 'casa' as const, occupancy: undefined, debts: undefined },
+  ]) {
+    const e = run(over);
+    assert.ok(e.maxBid > 0);
+    const at = run({ ...over, price: e.maxBid });
+    assert.ok(Math.abs(at.returnPct - at.hurdlePct) < 1e-6, `${at.returnPct} != ${at.hurdlePct}`);
+    assert.ok(run({ ...over, price: e.maxBid + 1000 }).returnPct < e.hurdlePct);
+  }
+});
+
+test('no bid beats an impossible hurdle', () => {
+  assert.equal(run({}, { ...DEFAULTS, hurdleMonth: 30 }).maxBid, 0);
+});
+
+test('unknown inputs give no estimate', () => {
+  for (const over of [{ market: undefined }, { price: undefined }, { area_private: undefined }])
+    assert.equal(estimate({ ...base, ...over }, DEFAULTS), null);
+});
+
+test('transaction prices get no asking discount', () => {
+  assert.equal(run({ market: { ...base.market!, basis: 'transaction' } }).marketValue, 960_000);
+});
+
+test('direct sales have no auctioneer commission unless stated', () => {
+  assert.equal(cost(run({ sale: 'venda_online' }), 'commission'), 0);
+  assert.equal(cost(run({ sale: 'venda_direta', commission: 5 }), 'commission'), 25_000);
+  assert.equal(cost(run({ sale: 'licitacao_aberta' }), 'commission'), 25_000);
+});
+
+test('occupied: longer hold, flag and premium', () => {
+  const e = run({ occupancy: 'ocupado' });
+  assert.equal(e.holdMonths, 36);
+  assert.deepEqual(e.redFlags, [RED_FLAGS.occupied]);
+  assert.ok(Math.abs(e.hurdlePct - ((1.011 ** 36 - 1) * 100 + 5)) < 1e-9);
+});
+
+test('debts: stated amount or reserve; houses outside a condo have no condo fee', () => {
+  assert.equal(cost(run({ debts: undefined }), 'debts'), 25_000);
+  assert.equal(cost(run({ debts: { iptu: 'comprador', iptu_amount: 3_000, condo: 'vendedor' } }), 'debts'), 3_000);
+  const house = run({ kind: 'casa', debts: undefined });
+  assert.equal(cost(house, 'debts'), 12_500);
+  assert.equal(cost(house, 'holding'), 24 * ((864_000 * 0.005) / 12));
+});
+
+test('land uses the land area and has no renovation', () => {
+  const e = run({ kind: 'terreno', area_private: undefined, area_land: 300, appraisal: undefined });
+  assert.equal(e.marketValue, 12_000 * 300 * 0.9);
+  assert.equal(cost(e, 'renovation'), 0);
+});
+
+test('partial share scales the value and raises a flag', () => {
+  const e = run({ share: 50 });
+  assert.equal(e.marketValue, 432_000);
+  assert.ok(e.redFlags.includes(RED_FLAGS.share));
+});
+
+test('confidence drops with weak data', () => {
+  const m = base.market!;
+  assert.equal(run({ market: { ...m, n: undefined } }).confidence, 'media');
+  assert.equal(run({ market: { ...m, level: 'cidade' } }).confidence, 'media');
+  assert.equal(run({ market: { ...m, n: 7 } }).confidence, 'baixa');
+  assert.equal(run({ kind: 'terreno', area_land: 80 }).confidence, 'media');
+  assert.equal(run({ area_private: undefined, area_total: 80 }).confidence, 'baixa');
+  const wild = run({ price: 100_000 });
+  assert.equal(wild.confidence, 'baixa');
+  assert.match(wild.confidenceReasons[0], /200%/);
+});
+
+test('rights, possession or a share are never more than low confidence', () => {
+  for (const over of [{ flags: ['direitos' as const] }, { flags: ['uso_e_posse' as const] }, { share: 50 }])
+    assert.equal(run(over).confidence, 'baixa');
+});
+
+test('a value far above the appraisal is capped and lowers confidence', () => {
+  // The median says 864 000.
+  const at = (times: number) => run({ appraisal: 864_000 / times });
+  assert.equal(at(1.15).confidence, 'alta');
+  assert.equal(at(1.15).marketValue, 864_000);
+  assert.equal(at(1.25).confidence, 'alta');
+  assert.ok(Math.abs(at(1.25).marketValue - (1.2 * 864_000) / 1.25) < 1e-6);
+  assert.match(at(1.25).confidenceReasons.at(-1)!, /no máximo 1,2 vez/);
+  assert.equal(at(1.4).confidence, 'media');
+  assert.equal(at(1.7).confidence, 'baixa');
+  assert.equal(run({ appraisal: 2_000_000 }).confidence, 'media');
+  assert.equal(run({ appraisal: undefined }).confidence, 'media');
+  const cityOnly = { ...base.market!, level: 'cidade' as const };
+  assert.equal(run({ appraisal: undefined, market: cityOnly }).confidence, 'baixa');
+});
+
+test('unusual size, land from a city figure and crowded addresses are low confidence', () => {
+  const with_ = (extra: object) => ({ market: { ...base.market!, ...extra } });
+  assert.equal(run(with_({ area: 70 })).confidence, 'alta');
+  assert.equal(run(with_({ area: 200 })).confidence, 'baixa');
+  assert.equal(run(with_({ area: 30 })).confidence, 'baixa');
+  assert.equal(run(with_({ units: 19 })).confidence, 'baixa');
+  assert.equal(run(with_({ units: 5 })).confidence, 'media');
+  assert.equal(run({ kind: 'terreno', area_land: 80, ...with_({ level: 'cidade' }) }).confidence, 'baixa');
+});
+
+test('ITBI rate by city; unchecked cities are marked as assumed', () => {
+  assert.equal(cost(run({ city: 'Niterói' }), 'itbi'), 10_000);
+  const other = run({ city: 'Vassouras' });
+  assert.equal(cost(other, 'itbi'), 15_000);
+  assert.equal(other.costs.find((c) => c.key === 'itbi')!.assumed, true);
+  assert.equal(run().costs.find((c) => c.key === 'itbi')!.assumed, false);
+});
+
+test('Caixa caps the condominium debt the buyer pays at 10% of the appraisal', () => {
+  const debts = { iptu: 'vendedor' as const, condo: 'parcial' as const, condo_amount: 200_000 };
+  assert.equal(cost(run({ seller: 'Caixa', debts }), 'debts'), 90_000);
+});

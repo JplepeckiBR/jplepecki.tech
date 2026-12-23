@@ -1,0 +1,9 @@
+---
+// A translatable piece of text: Portuguese in the HTML, swapped by the script.
+import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
+
+interface Props { k: Key }
+const { k } = Astro.props;
+---
+
+<span data-i18n={k}>{STRINGS.pt[k]}</span>

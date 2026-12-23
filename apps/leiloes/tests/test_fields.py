@@ -1,0 +1,180 @@
+"""Snippets follow real ad wording. Names and registry numbers are invented."""
+import pytest
+
+from screener import fields, geo, text
+from screener.models import Listing
+
+
+def filled(body, title="", **kw):
+    x = Listing("s", "u", title, **kw)
+    return fields.fill(x, title, body)
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("Área construída privativa de 44,73m²; Área construída de uso comum de 9,26579m²; "
+     "Área construída total de 53,9957m².", (44.73, 54.0, None)),
+    ("Área privativa de 46,000m²; Área comum (inclui garagem) de 45,473m² (31,099m² coberta).", (46.0, None, None)),
+    ("Terreno com área total de 62.920m2, localizado na rodovia.", (None, None, 62920)),
+    ("Área do terreno: 400,00m²; Área construída: 246,60m². Matr. 26.151 do 2º CRI Local.", (None, 246.6, 400)),
+    ("379m² de área construída e 297m² de área de terreno.", (None, 379, 297)),
+    ("Apartamento 79 m² (privativa + comum) com 01 vaga", (None, 79, None)),
+    ("imóvel de 1938, com 740m² de área edificada", (None, 740, None)),
+    ("casa com área útil de 120,5 metros quadrados", (120.5, None, None)),
+    ("Valor de avaliação R$ 2.181,97/m². Piscina = 19,90m²", (None, None, None)),
+])
+def test_areas(body, expected):
+    x = filled(body)
+    assert (x.area_private, x.area_total, x.area_land) == expected
+
+
+def test_hectares_and_unlabelled_area_of_land():
+    assert filled("Sítio com 2,5 hectares", kind="rural").area_land == 25000
+    assert filled("Lote 308 m2", kind="terreno").area_land == 308
+
+
+def test_several_properties_in_one_notice_leave_area_empty():
+    x = filled("Lote 1: área construída de 50m². Lote 2: área construída de 120m². Lote 3: área construída de 300m².")
+    assert x.area_total is None
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("composto por sala, 2 quartos, sendo uma suíte, banheiro", (2, 1)),
+    ("5 quartos, sendo 2 suítes", (5, 2)),
+    ("uma suíte, dois quartos, um banheiro", (3, 1)),
+    ("apartamento com três quartos e quarto de empregada", (3, None)),
+    ("sala e quarto, cozinha", (1, None)),
+    ("2 quartos de empregada", (None, None)),
+    ("o segundo quarto tem piso de taco", (None, None)),
+])
+def test_rooms(body, expected):
+    assert fields.rooms(body) == expected
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("Direito a 03 (três) vagas na garagem", 3),
+    ("Apartamento com direito a vaga de garagem", 1),
+    ("com uma vaga de garagem de nº 32", 1),
+    ("o apartamento 704 não tem vaga de garagem", None),
+    ("área comum inclui vaga", None),
+])
+def test_parking(body, expected):
+    assert fields.parking(body) == expected
+
+
+@pytest.mark.parametrize("body,share,flag", [
+    ("Leilão de 50% do imóvel situado na Rua X", 50, "fracao"),
+    ("1/2 (metade) do Lote de terreno", 50, "fracao"),
+    ("25% (vinte e cinco por cento) do apartamento 101", 25, "fracao"),
+    ("Direito e ação sobre o apartamento 201", None, "direitos"),
+    ("a partir de 50% do valor da avaliação do imóvel", None, None),
+    ("fração ideal de 26,8777% do terreno", None, None),
+    ("Apartamento com direito a uma vaga", None, None),
+])
+def test_share_and_flags(body, share, flag):
+    x = filled(body)
+    assert x.share == share
+    assert x.flags == ([flag] if flag else [])
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("A comissão do leiloeiro, correspondente a 5% (cinco por cento), será paga pelo arrematante", 5),
+    ("acrescida de 5% de comissão ao Leiloeiro no ato da arrematação", 5),
+    ("comissão do leiloeiro em 2,5% sobre o valor da avaliação", 2.5),
+    ("parcelamento com sinal de 30% do valor", None),
+])
+def test_commission(body, expected):
+    assert fields.commission(body) == expected
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("Os débitos de IPTU serão sub-rogados no preço, na forma do art. 130 do CTN.", {"debt_iptu": "vendedor"}),
+    ("Os débitos condominiais ficarão por conta do arrematante.", {"debt_condo": "comprador"}),
+    ("IPTU e condomínio a partir da arrematação correrão por conta do arrematante.", {}),
+    ("Há débitos de IPTU no valor total de R$ 12.345,67.", {"debt_iptu_amount": 12345.67}),
+    ("Não há débitos de IPTU.", {}),
+])
+def test_debts(body, expected):
+    assert fields.debts(body) == expected
+
+
+def test_financing_and_fgts():
+    assert fields.financing("Imóvel não aceita financiamento") is False
+    assert fields.financing("Aceita financiamento bancário") is True
+    assert fields.financing("combate ao financiamento ao terrorismo") is None
+    assert fields.fgts("Permite utilização do FGTS") is True
+    assert fields.fgts("Não aceita FGTS") is False
+
+
+def test_registry_and_case():
+    x = filled("Matr. 99.999 do 2º CRI Local. Processo nº 0000000-11.2020.8.19.0001. "
+               "Leiloeiro matriculado na JUCERJA sob o nº 150.")
+    assert (x.matricula, x.cartorio, x.case_number) == ("99999", "2º CRI", "0000000-11.2020.8.19.0001")
+    assert fields.matricula("Oficial de Justiça Avaliador, matr. 0100000") == ""
+    assert fields.cartorio("certidão do 8º Ofício do Registro de Imóveis, o referido") == "8º Ofício do Registro de Imóveis"
+    assert fields.cartorio("9º Ofício de Notas") == ""
+
+
+def test_address_parts():
+    x = filled("", address="Rua Exemplo, 10, apto 112, bloco B, CEP 22410-001")
+    assert (x.complement, x.cep) == ("Apto 112, Bloco B", "22410001")
+    assert fields.cep("Rua Exemplo, 10", "Fórum: Av. Tal, 115, CEP 20020-970") == ""
+
+
+def test_seller_and_extras():
+    x = filled("Comitente ITAÚ UNIBANCO S/A. Apartamento mobiliado de alto padrão.")
+    assert (x.seller, x.furnished, x.luxury) == ("Itaú", True, True)
+    assert not filled("imóvel não mobiliado").furnished
+
+
+def test_existing_values_are_kept():
+    assert filled("área privativa de 50m²", area_private=70.0).area_private == 70
+
+
+def test_public_description_drops_people():
+    out = fields.public_description(
+        "Apartamento com 2 quartos e varanda. Penhora movida por Fulano de Tal em face de Beltrano. "
+        "Proprietário: Sicrano, CPF 000.000.000-00, sala 1.")
+    assert out.startswith("Apartamento com 2 quartos") and "Fulano" not in out and "Sicrano" not in out
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("Sala comercial no Centro", "comercial"),
+    ("Sítio em Maricá", "rural"),
+    ("Vaga de garagem no Leblon", "garagem"),
+    ("Box de garagem", "garagem"),
+    ("Apartamento com vaga de garagem", "apartamento"),
+    ("Casa de vila com sala", "casa"),
+    ("Loja e sobreloja", "comercial"),
+])
+def test_kinds(raw, expected):
+    assert text.kind(raw) == expected
+
+
+def test_traps_seen_on_live_pages():
+    assert filled("acrescida de 5% de comissão ao Leiloeiro e custas de 1%").commission == 5
+    assert fields.commission("A comissão do leiloeiro e as custas de cartório de 1% pelo arrematante") is None
+    assert filled("com a área de 12.625,99m²", kind="apartamento").area_total is None
+    assert filled("correspondente fração de 1/680 do terreno, com 45 m²").area_land is None
+    assert text.kind("Imóvel e o respectivo terreno") == "outro"
+
+
+def test_traps_from_national_sites():
+    assert fields.cartorio("R$ 277.630,00 RGI 723497") == ""
+    assert filled("terreno 360,00m² Área construída: 398 m²").area_total == 398
+    assert fields.matricula("imóvel matriculado sob o nº 12.345 do 2º RI") == "12345"
+    assert fields.matricula("Leiloeiro Público, matriculado sob o nº 150") == ""
+    assert geo.locate("Casa em Areal - Araruama/RJ")[0] == "Araruama"
+
+
+def test_gaps_reported_by_platform_scrapers():
+    assert fields.rooms("apto com 2 qts")[0] == 2
+    assert fields.matricula("Matrícula: 12.345") == "12345"
+    assert fields.complement("Rua X, 1, BL 02") == "Bloco 02"
+    assert fields.debts("Débitos de IPTU serão quitados exclusivamente pelo adquirente.") == {"debt_iptu": "comprador"}
+    assert filled("imóvel com 500 m² construídos").area_total == 500
+    assert fields.public_description("Sala com 20m², confrontando com o imóvel de Fulano ou sucessores.") == ""
+
+
+def test_located_at_is_not_a_country_property():
+    assert text.kind("Imóvel sito à Rua X") == "outro"
+    assert geo.outside_state("Casa em Uberaba (MG)")
