@@ -7,7 +7,9 @@ job in `.github/workflows/deploy.yml` uploads the same build GitHub Pages gets, 
 and hourly. Cloudflare cannot connect this repo through Git because the `jp-tools` project already
 uses it. Leave `jp-tools` (tools.jplepecki.tech) alone.
 
-**pages.dev address:** not recorded yet (waiting for the first deploy).
+**pages.dev address:** https://jplepecki-site.pages.dev
+
+Steps 1 to 4 were completed on 23 Dec 2026.
 
 1. Create a Cloudflare API token with the permission Cloudflare Pages: Edit.
 2. Save it as the GitHub secret `CLOUDFLARE_API_TOKEN` (`CLOUDFLARE_ACCOUNT_ID` is already set).
