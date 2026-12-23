@@ -4,7 +4,7 @@ import { CALL_FORM_URL, CALL_PURPOSES, CAL_URL, CONTACT_EMAIL, EMAIL_URL } from 
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 // A plain form post, no client JS. The server (tools/functions/api/call.js) saves the answers and
-// redirects to CAL_URL, or back to #not-saved, which CSS reveals with :target.
+// redirects to CAL_URL with the email filled in, or back to #not-saved, which CSS reveals with :target.
 ---
 
 <BaseLayout title="Book a call" description="Book a 20-minute video call with João Pedro Lepecki.">
@@ -24,27 +24,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </p>
 
         <form action={CALL_FORM_URL} method="post">
-          <label>Name
-            <input name="name" type="text" autocomplete="name" maxlength="120" required />
-          </label>
-          <label>Email
+          <label>Your email
             <input name="email" type="email" autocomplete="email" maxlength="254" required />
           </label>
-          <label class="wide">What's the call about?
+          <label>What's the call about?
             <select name="purpose" required>
               <option value="">Choose one</option>
               {CALL_PURPOSES.map((purpose) => <option>{purpose}</option>)}
             </select>
           </label>
-          <label class="wide">Details (optional)
+          <label>Details (optional)
             <textarea name="details" rows="2" maxlength="2000"></textarea>
           </label>
           <div class="trap" aria-hidden="true">
             <label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
           </div>
-          <div class="wide send">
+          <div class="send">
             <button type="submit">Next: pick a time →</button>
-            <p>Use the same email on the calendar, so your answers match your booking. Only JP sees them.</p>
+            <p>On the next page you choose a time and add your name. Only JP sees your answers.</p>
           </div>
         </form>
       </div>
@@ -103,8 +100,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     color: var(--text-on-paper);
     font: 16px/1.4 var(--font-serif);
   }
-  /* Two rows keep the button on screen on small phones; the box grows as people type. */
-  textarea { resize: vertical; field-sizing: content; }
+  /* Short enough to keep the button on screen on small phones; the box grows as people type. */
+  textarea { min-height: 92px; resize: vertical; field-sizing: content; }
   .pad :focus-visible { outline-color: var(--text-on-paper); outline-offset: 2px; }
   button {
     width: 100%;
@@ -127,8 +124,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .pad__strip { padding: 10px 28px; }
     .pad__body { padding: 22px 28px 28px; }
     h1 { margin-bottom: 18px; font-size: 34px; }
-    form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .wide { grid-column: 1 / -1; }
+    form { gap: 16px; }
     textarea { min-height: 112px; }
     button { width: auto; }
   }

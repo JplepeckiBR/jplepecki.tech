@@ -174,7 +174,7 @@ A custom Astro content loader using `@notionhq/client`. All IDs come from enviro
 
 **Projects `/projects`:** each project as a Polaroid using its Notion cover, with status and "What it is", linking to `/posts?project=<slug>`. Paused projects are muted.
 
-**`/call`:** form (name, email, purpose, details) that posts to the tools backend, which saves the answers and redirects to `CAL_URL`.
+**`/call`:** form (email, purpose, details; Notion asks for the name) that posts to the tools backend, which saves the answers and redirects to `CAL_URL`.
 
 **Every page:** footer with the same social links; an Open Graph image per post, generated from its title on the mat background.
 
