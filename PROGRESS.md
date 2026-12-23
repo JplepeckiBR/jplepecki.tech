@@ -141,3 +141,24 @@
 - **Live Notion behavior is unverified:** fixture, filter, error, and URL-leak paths pass, but only JP can authorize a build against the real workspace and confirm actual status/property values.
 - **Production cannot be automatic yet:** Step 2 intentionally removed GitHub deployment, while Stage 5 requires JP’s Cloudflare account, DNS decision, deploy hook, and analytics configuration.
 - **Fixture dates are review data:** loop day output is useful for screenshots but must be replaced by live Notion dates before production approval.
+
+# Cloudflare Pages move (23 Dec 2026, unattended)
+
+- **Step 1 · branch:** `change/cloudflare-pages` started from `origin/main` at `cd64759`.
+- **Choice:** this clone's fetch setting only asked for the deleted branch `v5`, so `git fetch origin` failed. Set it to the standard `+refs/heads/*:refs/remotes/origin/*`.
+- **Choice:** local `main` was 31 commits behind with no upstream; fast-forwarded it to `origin/main` (no local-only commits).
+- **Choice:** `CLOUDFLARE_MOVE_BRIEF.md` and `start-cloudflare-move.bat` stay uncommitted.
+- **Choice:** plain `git push` has no credentials in WSL, so pushes borrow the Windows GitHub CLI login for that one command (`git -c credential.helper='!gh.exe auth git-credential' push`). `gh` is `gh.exe` here.
+- **Step 2 · workflow:** added the `deploy-cloudflare` job to `deploy.yml` (project `jplepecki-site`). The GitHub Pages steps are unchanged; `build` has one extra `dist` upload. The YAML parses.
+- **Choice:** the "create project" step uses `continue-on-error`, so "already exists" does not block later runs.
+- **Step 3 · hourly hook:** removed `cloudflare-hourly.yml`; it only called a deploy hook. `.env.example` and the old specs still mention the hook name, left as they are.
+- **Choice:** rewrote the outdated Git-connect and deploy-hook steps in `CLOUDFLARE.md`, and changed its last step, which would have deleted `deploy.yml` and the Cloudflare deploy with it.
+- **Step 4 · PR:** opened https://github.com/JplepeckiBR/jplepecki.tech/pull/15; the `build` check passed.
+- **STOPPED before the merge:** the GitHub secret `CLOUDFLARE_API_TOKEN` does not exist (`gh.exe secret list` shows only `CLOUDFLARE_ACCOUNT_ID` and `NOTION_TOKEN`). Merging now would make every push and hourly run fail at `deploy-cloudflare`.
+- **Not done:** merge, watching the deploy run, checking the pages.dev address (live Notion content, 390px width), and recording that address. No pages.dev address exists from this work yet.
+- **Seen, not changed:** the `Cloudflare Pages` check on PR 15 fails. It is `jp-tools` building a preview of this branch; it also fails on `main` (`cd64759`) and passes on `tools/countdown`.
+
+## Needs JP · Cloudflare move
+
+1. Add the secret `CLOUDFLARE_API_TOKEN` (permission: Cloudflare Pages: Edit) at https://github.com/JplepeckiBR/jplepecki.tech/settings/secrets/actions
+2. Run `start-cloudflare-move.bat` again, or ask Claude to resume from step 4: merge PR 15, watch the deploy, check the pages.dev address, record it.
