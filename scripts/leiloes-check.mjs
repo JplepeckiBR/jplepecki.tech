@@ -565,6 +565,9 @@ step('the slider moved inside a property still holds after going back to a searc
   await page.locator('.lx-hero__slider input').fill('36');
   await page.waitForFunction(() => /em 36 meses/.test(document.querySelector('.lx-tiles').textContent));
   const inside = await page.locator('.lx-hero .lx-verdict').innerText();
+  await page.reload();
+  await detail(page).waitFor();
+  assert.equal(await page.locator('.lx-hero__slider input').inputValue(), '36', 'also after a reload');
   await page.goBack();
   await row(page).waitFor();
   assert.equal(await row(page).locator('.lx-verdict').innerText(), inside);

@@ -55,8 +55,17 @@ let result: Result = { matches: [], missing: {} };
 let shown = PAGE;
 /** The property on screen, and how to repaint it. */
 let openId = '';
-/** The address whose fixed period the person has overruled with the slider. */
-let released = '';
+/** The address whose fixed period the person has overruled with the slider. Outlives a reload. */
+let released = keepReleased();
+function keepReleased(value?: string): string {
+  try {
+    if (value !== undefined) sessionStorage.setItem('leiloes.v2.prazo', value);
+    return sessionStorage.getItem('leiloes.v2.prazo') ?? '';
+  } catch {
+    return value ?? '';
+  }
+}
+const release = (search: string) => { released = search; keepReleased(search); };
 let openDetail: ReturnType<typeof detail> | null = null;
 const sectionsOpen = new Set<string>();
 const scrolls = new Map<string, number>();
@@ -578,7 +587,7 @@ function renderFilterControls() {
 // ---- changes ----
 
 function change(partial: Partial<Filters>, sync = true) {
-  released = '';
+  release('');
   current = filters({ ...current, ...partial });
   shown = PAGE;
   write(STORE.search, toQuery(current));
@@ -594,7 +603,7 @@ function choose(preset: Filters) {
   if (screen === 'explorar' && !openId) return change(preset);
   current = filters(preset);
   past = false;
-  released = '';
+  release('');
   shown = PAGE;
   write(STORE.search, toQuery(current));
   scrolls.set('explorar', 0);
@@ -758,7 +767,7 @@ function setHold(n: number) {
     const search = location.search;
     change({ horizon: null });
     // From inside a property the list's own address, one step back, still fixes the period: remember not to obey it.
-    if (openId) released = search;
+    if (openId) release(search);
   }, 80);
 }
 holdSlider.addEventListener('input', () => {

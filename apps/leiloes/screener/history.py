@@ -43,7 +43,7 @@ def ahead(day: str, now: str) -> bool:
 
 def minimum(record: dict, n: int | None) -> float | None:
     """The minimum of round `n`; without rounds to tell apart, the price."""
-    rounds = record.get("rounds", [])
+    rounds = (record.get("rounds") or [])
     if len(rounds) < 2:
         return record.get("price")
     return next((r.get("min") for r in rounds if r.get("n") == n), None)
@@ -51,9 +51,9 @@ def minimum(record: dict, n: int | None) -> float | None:
 
 def drop(old: dict, new: dict) -> tuple[float, float] | None:
     """A second round we only learn about today is cheaper, but nothing fell. Nor when other sites say other prices."""
-    if any("preco_divergente" in r.get("flags", []) for r in (old, new)) or sites(old) != sites(new):
+    if any("preco_divergente" in (r.get("flags") or []) for r in (old, new)) or sites(old) != sites(new):
         return None
-    if (len(old.get("rounds", [])) > 1) != (len(new.get("rounds", [])) > 1):
+    if (len((old.get("rounds") or [])) > 1) != (len((new.get("rounds") or [])) > 1):
         return None
     n = new.get("price_round")
     before, after = minimum(old, n), minimum(new, n)
@@ -61,14 +61,14 @@ def drop(old: dict, new: dict) -> tuple[float, float] | None:
 
 
 def sites(record: dict) -> set[str]:
-    return {s.get("name", "") for s in record.get("sources", [])}
+    return {s.get("name", "") for s in (record.get("sources") or [])}
 
 
 def change(old: dict, new: dict, before: str, now: str) -> dict | None:
     if fell := drop(old, new):
         return {"kind": "preco", "from": fell[0], "to": fell[1]}
-    had = [r["date"] for r in old.get("rounds", []) if r.get("date")]
-    coming = [d for r in new.get("rounds", []) if (d := r.get("date")) and ahead(d, now)]
+    had = [r["date"] for r in (old.get("rounds") or []) if r.get("date")]
+    coming = [d for r in (new.get("rounds") or []) if (d := r.get("date")) and ahead(d, now)]
     if not coming:
         return None
     if min(coming) in had and any(ahead(d, before) and not ahead(d, now) for d in had):

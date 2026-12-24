@@ -419,7 +419,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       : date && [n !== undefined && t(lang, 'roundShort', { n }), fmt.dayShort(date, lang, true)].filter(Boolean).join(' '),
   ].filter(Boolean).join(' · ');
   const facts = [
-    t(lang, `kind_${l.kind}`), item.area && fmt.area(item.area, lang),
+    (l.neighbourhood || l.city) && t(lang, `kind_${l.kind}`), item.area && fmt.area(item.area, lang),
     l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
@@ -478,7 +478,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       h('p', { class: 'lx-detail__line' }, icon, h('span', {}, line)),
       h('h1', { tabindex: '-1' }, placeName(l, lang)),
       (l.condo || l.address) && h('p', { class: 'lx-meta' }, l.condo || l.address),
-      h('p', { class: 'lx-meta' }, facts),
+      !!facts && h('p', { class: 'lx-meta' }, facts),
       alerts.length > 0 && h('ul', { class: 'lx-tags' }, ...alerts.map((a) => h('li', {}, a)))),
     h('section', { class: 'lx-hero' }, numbers, control),
     facts2,
