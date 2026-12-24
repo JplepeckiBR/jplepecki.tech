@@ -110,15 +110,26 @@ def test_gustavos_lot_page_links_its_notice_and_matricula():
     assert (x.edital_url, x.registry_url) == ("https://files.example/a.pdf", "https://x.example/b.pdf")
 
 
-def test_a_comprei_offer_is_one_price_and_no_auction():
-    portal = _ad(source="Grupo Lance", price_1=900000.0, price_2=450000.0, date_1="2027-01-07 08:00",
-                 date_2="2027-02-06 08:00", comprei=True)
+def _comprei(**portal):
+    offered = _ad(source="Grupo Lance", price_1=900000.0, price_2=450000.0, comprei=True, **portal)
     today = _ad(source="Leiloeiro Público", url="https://x.example/2", price_1=450000.0, direct_sale=1,
                 sale="venda_direta", current_price=True, comprei=True)
+    return offered, today
+
+
+def test_a_comprei_offer_with_one_phase_left_is_a_direct_sale():
+    portal, today = _comprei(date_1="2026-12-01 08:00", date_2="2027-02-06 08:00")
+    other = _ad(source="Schulmann Leilões", url="https://x.example/3", price_1=450000.0, direct_sale=1,
+                date_1="2027-01-23 08:00", comprei=True)
+    record = _merged(portal, today, other)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-23 08:00", "min": 450000.0}]
+    assert record["sale"] == "venda_direta" and "data_divergente" in record["flags"]
+
+
+def test_a_comprei_offer_with_two_phases_to_come_keeps_both():
+    portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00")
     record = _merged(portal, today)
-    assert record["rounds"] == [{"n": 1, "date": "2027-02-06 08:00", "min": 450000.0}]
-    assert record["sale"] == "venda_direta" and record["price"] == 450000.0
-    assert record["sources"][0]["name"] == "Leiloeiro Público"
+    assert [r["min"] for r in record["rounds"]] == [900000.0, 450000.0]
 
 
 def test_an_older_auction_in_another_case_gives_a_warning_and_no_figures():
@@ -213,3 +224,13 @@ def test_no_update_of_the_appraisal_is_read_into_a_denial_or_a_debt(said):
 def test_only_a_quarter_seized():
     said = "fica penhorado tão somente a proporção de 25% do imóvel objeto desta matrícula"
     assert legal.warnings(documents.fold(said), registry=True) == ["penhora_parcial"]
+
+
+def test_an_older_auction_is_found_when_the_lead_states_no_case():
+    same = dict(matricula="3246", cartorio="7º Ofício de Registro de Imóveis")
+    lead = _ad(source="Leiloeiro Exemplo", price_1=900000.0, date_1="2027-03-01 14:00", **same)
+    notice = _ad(url="https://x.example/2", case_number="0000001-11.2014.8.19.0001", price_1=900000.0,
+                 date_1="2027-03-01 14:00", **same)
+    old = _ad(url="https://x.example/3", case_number="0000002-22.1995.8.19.0001", price_1=900000.0,
+              date_1="2026-11-30 14:00", **same)
+    assert "outro_leilao" in _merged(lead, notice, old)["flags"]

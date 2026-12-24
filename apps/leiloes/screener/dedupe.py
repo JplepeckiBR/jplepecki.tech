@@ -675,11 +675,6 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
                                       not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
     if lead:
         every = [lead] + [x for x in every if x is not lead]
-    # Another court's auction of this matrícula that is over: whether it sold is unknown, and its figures are not ours.
-    mine = next((i for i in ranked if i.x is lead), None)
-    elsewhere = [i.x for i in ranked if mine and i is not mine and not is_open(i.x, now)
-                 and len(mine.case) == len(i.case) == 20 and mine.case != i.case and mine.city == i.city
-                 and mine.matricula and mine.matricula == i.matricula and mine.office and mine.office == i.office]
     record, origin = {}, {}
 
     def first(name: str, value=None):
@@ -706,6 +701,15 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         same_sale = [lead] + [x for x in best if x is not lead and (not x.case_number or cases == {_case_number(x)})]
     else:
         same_sale = best
+    # Another court's auction of this matrícula that is over: whether it sold is unknown, and its figures are not
+    # ours. The lead may state no case; the sale's other ads say which one it is.
+    elsewhere = []
+    ours = [i for i in ranked if any(i.x is x for x in same_sale)]
+    mine = {i.case for i in ours if len(i.case) == 20}
+    if lead and len(mine) == 1:
+        deeds = {(i.matricula, i.office, i.city) for i in ours if i.matricula and i.office}
+        elsewhere = [i.x for i in ranked if i not in ours and not is_open(i.x, now) and len(i.case) == 20
+                     and i.case not in mine and (i.matricula, i.office, i.city) in deeds]
 
     def of_sale(name: str, value=None):
         for x in same_sale:
@@ -780,15 +784,20 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             same_sale = [lead] + [x for x in same_sale if x is not lead]
             disputed.add("price")
         price, n = price_of(rounds, now)
-        comprei = any(x.comprei for x in (lead, *peers))
+        # The federal platform sells by proposal, in two phases. While both are still to come, the offer is left as
+        # its sources publish it: the page cannot yet show a direct sale's later, lower price. With one phase left it
+        # is a direct sale at one price, open until the earliest day any copy gives for proposals.
+        comprei = any(x.comprei for x in (lead, *peers)) and not any(
+            x.price_1 and x.price_2 and x.price_2 < x.price_1 and x.date_1 and x.date_2
+            and not over(x.date_1, now) and not over(x.date_2, now) for x in (lead, *peers))
         if comprei:
-            # The federal platform sells by proposal: its phases and the portals' dates are no auction days. One
-            # price, today's, and the last day any copy gives for proposals.
             today = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
-            ends = [d for x in (lead, *peers) if not x.current_price for d in (x.date_1, x.date_2) if d]
+            # each copy's last day still to come; copies that name different days are flagged
+            ends = [max(days) for x in (lead, *peers) if not x.current_price
+                    and (days := [d for d in (x.date_1, x.date_2) if d and not over(d, now)])]
+            dates_differ |= len({d[:10] for d in ends}) > 1
             price, n = (today.price_1 if today else price), 1
-            rounds = [{"n": 1} | ({"date": max(ends)} if ends else {}) | {"min": price}] if price else []
-            dates_differ = False
+            rounds = [{"n": 1} | ({"date": min(ends)} if ends else {}) | {"min": price}] if price else []
             if today:
                 lead = today
                 same_sale = [lead] + [x for x in same_sale if x is not lead]
@@ -802,7 +811,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         if price and any(v and not _close(v, price, 0.005) for v in asked):
             disputed.add("price")
 
-    sale = "venda_direta" if any(x.comprei for x in same_sale) else next((x.sale for x in same_sale if x.sale), "")
+    sale = "venda_direta" if comprei else next((x.sale for x in same_sale if x.sale), "")
     put("sale", sale or ("venda_direta" if any(x.direct_sale for x in same_sale) else "leilao"))
     put("modality", terms("modality", lambda values: len(set(values)) > 1))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
@@ -838,8 +847,6 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     if dates_differ or (opening and any(
             not x.opens and (x.direct_sale or x.date_1 and x.date_1[:10] not in opening) for x in best)):
         flags.append("data_divergente")
-    if comprei:  # no day of a proposal sale is a deadline to check against another
-        flags = [f for f in flags if f != "data_divergente"]
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")
     if (disputed
