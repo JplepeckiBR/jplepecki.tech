@@ -4,7 +4,7 @@ import { filters } from './filter.ts';
 import { dayShort, daysAfter, money, number, short, type Lang } from './format.ts';
 import { t } from './i18n.ts';
 import { BUDGET, PRESETS, profileSearch, type Budget } from './presets.ts';
-import { atNext, dateOf } from './rounds.ts';
+import { atNext, dateOf, phaseText } from './rounds.ts';
 import { doubts, fits, verdict, verdictText } from './verdict.ts';
 
 /** Written by the pipeline: screener/history.py. */
@@ -137,6 +137,7 @@ export function changeText(change: Change, lang: Lang): string {
 /** The recap as a message: plain text, short lines, one link a listing. */
 export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): string {
   const day = (item: Item) => {
+    if (item.phase) return phaseText(item.phase, lang);
     const { date, round } = dateOf(item);
     return date || !round ? dayShort(date, lang) : t(lang, 'roundNoDay', { n: round });
   };
