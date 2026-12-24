@@ -49,7 +49,7 @@ def number_words(n: int) -> str:
 
 def words(text: str) -> list[str]:
     """Both sides of the comparison in the same shape: the recogniser writes digits where we wrote words."""
-    text = text.lower().replace('r$', ' ').replace('%', ' por cento ')
+    text = text.lower().replace('1ª', 'primeira').replace('2ª', 'segunda').replace('3ª', 'terceira').replace('r$', ' ').replace('%', ' por cento ')
     text = re.sub(r'(?<=\d)\.(?=\d{3})', '', text)
     text = re.sub(r'(?<=\d),(?=\d)', ' vírgula ', text).replace('m²', 'metros quadrados')
     text = re.sub(r'\d+', lambda m: f' {number_words(int(m.group()))} ', text)
@@ -95,7 +95,7 @@ def trim(samples: np.ndarray, rate: int) -> np.ndarray:
 def synthesise(args):
     name, voices, build, cues = args
     from piper import PiperVoice, SynthesisConfig
-    voice = PiperVoice.load(str(voices / f'{name}-pt_BR-{name}-medium.onnx'))
+    voice = PiperVoice.load(str(voices / f'pt_BR-{name}-medium.onnx'))
     out = build / 'voice' / name
     out.mkdir(parents=True, exist_ok=True)
     total_words = sum(len(words(c['say'])) for c in cues)

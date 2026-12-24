@@ -7,17 +7,30 @@ the video is made.
 The flow: problem → "Alto padrão Rio" → a Barra listing (type, appraisal, photos, occupancy) → the months slider
 and the maximum bid → "Pedir matrícula" (tapped, without leaving the site) → caveat and address.
 
-## Rerun
+## Set up, once
 
-From the repo root (under 3 minutes on 24 cores):
+Needs Linux (or WSL), Node 24, Python 3.10 or later (tested with 3.12), about 2 GB of disk and network access.
+From the repo root:
 
 ```sh
-source ~/work/tools/env.sh      # browser libraries for Playwright
-node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID
+npm ci
+npx playwright install --with-deps chromium    # the browser and its system libraries (asks for sudo)
+python3 -m venv ~/work/video/.venv
+~/work/video/.venv/bin/pip install piper-tts==1.9.2 faster-whisper==1.2.1 imageio-ffmpeg numpy
+~/work/video/.venv/bin/python -m piper.download_voices --data-dir ~/work/video/voices \
+  pt_BR-cadu-medium pt_BR-faber-medium pt_BR-jeff-medium
 ```
 
-Needs: `npm ci`; a Python venv with `piper-tts`, `faster-whisper`, `imageio-ffmpeg` and `numpy`; the Piper voices.
-The first run downloads the Whisper `small` model (free, MIT).
+That leaves `pt_BR-<name>-medium.onnx` and `.onnx.json` in `voices/`. ffmpeg comes with `imageio-ffmpeg`. The first
+run downloads the Whisper `small` model (free, MIT).
+
+## Rerun
+
+From the repo root (about 3 minutes on 24 cores):
+
+```sh
+node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID
+```
 
 | Variable | Default |
 |---|---|
@@ -44,10 +57,12 @@ maximum bid is below the minimum at the first period, the narration says so befo
 
 ## Hidden on purpose
 
-In the recording only, by editing the page at capture time: the flat, block or house number is cut from addresses,
-the "Complemento" row is removed, a matrícula number loses its last three digits, and the thumbnails of the other
-listings are slightly blurred (some are adverts with the flat number printed in the picture). The example's own photos
-stay sharp: look at them. The run stops if a flat or block number is still on screen as text.
+In the recording only, by editing the page at capture time: every address is cut to its street name (no house, flat,
+block or lot number), the complement, condominium and CEP rows are removed, a matrícula number loses its last three
+digits, the floating explanation boxes stay shut, and the thumbnails of the other listings are slightly blurred (some
+are adverts with the flat number printed in the picture). The example's own photos stay sharp: look at them. Before
+each frame the run stops if a number follows a street name on screen (names such as "Rua 24 de Maio" pass) or if a
+box is open. The rules are in `address.mjs`.
 
 ## Slider frames
 
@@ -56,11 +71,19 @@ Each frame of the slider scene records the months and maximum bid the page shows
 
 ## When the run stops
 
-It fails, naming the scene and the step, if something it must show is missing: the preset or neighbourhood chip, a
-listing that meets the rule, a card section, the slider, "Pedir matrícula", a tap that would miss, or a caption that
-does not fit. It selects mostly by `data-` attributes and roles; keep `data-preset`, `data-hood`, `data-id`,
-`data-section`, `data-row`, `data-state`, `data-hold`, `data-tip` and `data-order` on the page.
-It warns if the video is outside 60–90 s (longer numbers make longer sentences).
+It fails, naming the scene and the step, rather than showing something else:
+
+- something is missing: a preset or chip, a listing that meets the rule, a card section, its photos, the slider,
+  "Pedir matrícula"; or a tap would miss, or a caption does not fit;
+- a photo on screen did not load;
+- the page's text disagrees with the data on minimum bids, appraisal, area, sale type or occupancy;
+- a narrated maximum bid differs from what the slider was recorded showing;
+- the video would be shorter than 60 s or longer than 90 s (longer numbers and two bidding rounds make longer
+  sentences).
+
+It selects mostly by `data-` attributes and roles; keep `data-preset`, `data-hood`, `data-id`, `data-section`,
+`data-row`, `data-state`, `data-hold`, `data-tip`, `data-order` and `data-updated` on the page, and the classes
+`lx-street`, `lx-date`, `lx-facts` and `lx-sale`.
 
 ## Check before sending, frame by frame
 
@@ -84,7 +107,8 @@ ffmpeg -i leiloes-demo-9x16.mp4 -vf "fps=1/3,scale=270:480,tile=8x4" -frames:v 1
 [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0, used as a tool, not shipped), voices `pt_BR` medium:
 `cadu`, `faber`, `jeff`. Their training datasets are CC0 ([OHF voice datasets](https://github.com/OHF-Voice/voice-datasets)).
 Speech recognition for the check: [faster-whisper](https://github.com/SYSTRAN/faster-whisper), model `small`.
-Fonts and textures are the site's own (`src/assets/`). No music.
+Fonts are the site's own, Source Serif 4 and JetBrains Mono, both under the SIL Open Font License 1.1 (OFL; texts in
+`src/assets/fonts/`). Textures are the site's own (`src/assets/textures/`). No music.
 
 Each run speaks the script with all three and keeps the one the recogniser misreads least (then the pace nearest
 160 words a minute). WER is the share of words heard differently from the script. It is a proxy:
@@ -94,9 +118,9 @@ Rehearsal of 2026-12-23:
 
 | Voice | WER | Words/min | Loudness | True peak | Clipped samples |
 |---|---|---|---|---|---|
-| cadu (used) | 5.7 % | 162.0 | −16.2 LUFS | −1.5 dBTP | 0 |
-| faber | 6.2 % | 160.7 | −16.0 LUFS | −1.5 dBTP | 0 |
-| jeff | 19.6 % | 163.1 | −16.6 LUFS | −1.5 dBTP | 0 |
+| cadu | 7.4 % | 160.8 | −16.3 LUFS | −1.5 dBTP | 0 |
+| faber (used) | 4.2 % | 161.8 | −16.0 LUFS | −1.5 dBTP | 0 |
+| jeff | 11.1 % | 163.9 | −16.6 LUFS | −1.5 dBTP | 0 |
 
 Scores move a few points between runs, so `cadu` and `faber` can swap places.
 Spellings changed for the voice only are in `RESPELL` in `voice.py`.

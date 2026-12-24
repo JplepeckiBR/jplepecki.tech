@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import * as art from './art.mjs';
+import { streetName, strayNumber } from './address.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = 'https://jplepecki.tech/tools/leiloes/';
@@ -43,38 +44,66 @@ const BARRA = 'Barra da Tijuca';
 /** The example listing is preferably in this price range; otherwise the dearest that meets the other rules. */
 const PREFERRED = [4e6, 15e6];
 const LATER = [36, 48]; // months the slider moves to
+const DRAG = 1.0; // seconds the finger takes between two of them
 
-/** A flat number, block or house number inside an address line. */
-const UNIT = String.raw`[\s,;./–-]*\b(?:apto?|apartamento|ap|bloco|bl|casa|unidade|sala|cobertura|lote|quadra)\b\.?\s*(?:n[º°o.]*\s*)?(?:\d|[A-Z]\b).*$`;
+const streets = Object.fromEntries(data.listings.map((l) => [l.id, streetName(l.address)]));
 const matriculas = data.listings.map((l) => l.matricula).filter(Boolean);
 const mask = (matricula) => `${matricula.slice(0, -3)}•••`;
 
 /**
- * Runs in the page, on the recording only: the video does not point at one front door. The unit is cut from
- * addresses, the "Complemento" row goes, and a matrícula number loses its last three digits. The page redraws its
- * cards, so every change is cleaned as it happens.
+ * Runs in the page, on the recording only: the video does not point at one front door. An address keeps its street
+ * and neighbourhood; the complement, condominium and CEP rows go; a matrícula number loses its last three digits.
+ * The page redraws its cards, so every change is cleaned as it happens.
  */
-function redact([unit, numbers]) {
-  const cut = new RegExp(unit, 'i');
-  const street = /^\s*(?:rua|r\.|av\.?|avenida|estrada|estr\.|praça|alameda|travessa|rodovia)\s/i;
+function redact([streets, numbers]) {
   const known = new Set(numbers);
+  const set = (element, text, gone = element) => {
+    if (!element) return;
+    if (!text) gone.remove();
+    else if (element.firstChild.nodeValue !== text) element.firstChild.nodeValue = text;
+  };
   const clean = () => {
-    for (const row of document.querySelectorAll('[data-section="property"] dl > div')) {
-      if (/^complemento/i.test(row.querySelector('dt')?.textContent ?? '')) row.remove();
+    for (const card of document.querySelectorAll('[data-id]')) {
+      const street = streets[card.dataset.id];
+      set(card.querySelector('.lx-street'), street);
+      for (const row of card.querySelectorAll('[data-section="property"] dl > div')) {
+        const label = row.querySelector('dt')?.textContent ?? '';
+        if (/^(complemento|condomínio|cep)/i.test(label)) row.remove();
+        else if (/^endereço/i.test(label)) set(row.querySelector('dd'), street, row);
+      }
     }
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.nodeValue;
-      let next = text;
-      if (street.test(text) || node.parentElement.closest('.lx-street, [data-section="property"] dd')) next = text.replace(cut, '');
-      if (known.has(text.trim()) && node.parentElement.closest('[data-section="docs"]')) next = `${text.trim().slice(0, -3)}•••`;
-      if (next !== text) node.nodeValue = next;
+    for (const value of document.querySelectorAll('[data-section="docs"] *')) {
+      const node = value.firstChild;
+      if (node?.nodeType === 3 && known.has(node.nodeValue.trim())) node.nodeValue = `${node.nodeValue.trim().slice(0, -3)}•••`;
     }
   };
   addEventListener('DOMContentLoaded', () => {
     new MutationObserver(clean).observe(document.body, { childList: true, subtree: true, characterData: true });
     clean();
   });
+}
+
+/** Runs in the page before each frame: the first thing on screen that must not be recorded, or null. */
+function forbidden() {
+  const seen = (element, box) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    && box.width > 0 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+  for (const tip of document.querySelectorAll('[role="tooltip"]')) {
+    if (seen(tip, tip.getBoundingClientRect())) return `a tooltip: "${tip.innerText}"`;
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const element = node.parentElement;
+    if (element.closest('script, style')) continue;
+    range.selectNodeContents(node);
+    if (!seen(element, range.getBoundingClientRect())) continue;
+    const row = element.closest('[data-section="property"] dl > div');
+    const address = !!element.closest('.lx-street') || (/^endereço/i.test(row?.querySelector('dt')?.textContent ?? '') && !!element.closest('dd') && !element.closest('.lx-from'));
+    const stray = window.strayNumber(node.nodeValue, address)
+      ?? node.nodeValue.match(/\b(?:apto?\.?|apartamento|bloco|lote|quadra)[ \t]*\d.*/i)?.[0];
+    if (stray) return `a number in an address: "${stray}"`;
+  }
+  return null;
 }
 
 /** Every step names what it needs, so a change in the page says which step it broke. */
@@ -90,7 +119,8 @@ async function need(step, locator, state = 'visible') {
 /** `keep`: the listing whose photos stay sharp. */
 async function open(browser, query, keep) {
   const context = await browser.newContext({ ...PHONE_VIEW, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' });
-  await context.addInitScript(redact, [UNIT, matriculas]);
+  await context.addInitScript({ content: `window.strayNumber = ${strayNumber};` });
+  await context.addInitScript(redact, [streets, matriculas]);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   // Page timers (the slider's delay) advance with video time, not with the time a screenshot takes.
@@ -99,7 +129,8 @@ async function open(browser, query, keep) {
   await page.goto(SITE + query, { waitUntil: 'load' });
   await need('page load', page.locator('[data-list] [data-id]').first());
   if (keep) await page.addStyleTag({ content: `[data-id]:not([data-id="${keep}"]) img{filter:blur(2px)}` });
-  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}' });
+  // The floating explanation boxes stay shut: a tap or a resting pointer would otherwise open one over the card.
+  await page.addStyleTag({ content: '.lx-tip{display:none!important}*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}' });
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
@@ -154,17 +185,22 @@ async function photoOf(card) {
 /** As the page labels its first photo: from the listing's own page (2) beats Caixa's street picture (1) beats illustrative (0). */
 const photoRank = (l) => (l.photos_illustrative?.includes(l.photos[0]) ? 0
   : /venda-imoveis\.caixa\.gov\.br/.test(l.photos[0]) ? 1 : 2);
-const usable = (l) => ['apartamento', 'casa'].includes(l.kind) && l.neighbourhood && l.appraisal && l.price
+const usable = (l) => ['apartamento', 'casa'].includes(l.kind) && ['judicial', 'extrajudicial'].includes(l.modality)
+  && (l.area_private || l.area_total) && l.neighbourhood && l.appraisal && l.price
   && l.matricula && l.cartorio && l.photos?.length;
 
 async function probe() {
   const browser = await chromium.launch();
   const page = await open(browser, '?p=tudo');
+  // The page's own "updated at" time, in São Paulo, decides whether "every morning" is true.
+  const stamp = await (await need('update time', page.locator('[data-updated]'))).innerText();
+  const hour = stamp.match(/às (\d{1,2})[h:](\d{2})/)?.[1];
+  if (hour === undefined) throw new Error(`no update time in "${stamp}"`);
   await (await need('Alto padrão Rio', page.locator('[data-preset="alto"]'))).click();
   const high = await countOf(page);
   // A listing forced with --listing brings its own neighbourhood.
   const wanted = forced && byId.get(forced);
-  if (forced && !(wanted && usable(wanted))) throw new Error(`--listing ${forced}: not a flat or house with appraisal, matrícula, cartório and photo`);
+  if (forced && !(wanted && usable(wanted))) throw new Error(`--listing ${forced}: not a flat or house with sale type, area, appraisal, matrícula, cartório and photo`);
   const chips = await page.$$eval('[data-hood]', (all) => all.map((e) => e.dataset.hood));
   // "Recreio" is the chip for "Recreio dos Bandeirantes".
   const inChip = (l, name) => l.neighbourhood === name || l.neighbourhood?.startsWith(`${name} `);
@@ -191,11 +227,22 @@ async function probe() {
   };
   await shows(l.price, 'minimum bid');
   await shows(l.appraisal, 'appraisal');
-  await openCard(card, ['return']);
+  for (const round of l.rounds ?? []) if (round.min) await shows(round.min, `minimum of round ${round.n}`);
+  await openCard(card, ['auction', 'risks', 'return']);
+  // What the narration says about the listing, against the words the page shows.
+  const area = `${br(Math.round(l.area_private || l.area_total))} m²`;
+  if (!plain(await card.locator('.lx-facts').innerText()).includes(area)) throw new Error(`the card does not show the area ${area}`);
+  const sale = plain(await (await need('sale type', card.locator('[data-section="auction"] .lx-sale'))).innerText());
+  const judged = /extrajudicial/i.test(sale) ? 'extrajudicial' : /\bjudicial\b/i.test(sale) ? 'judicial' : null;
+  if (judged !== l.modality) throw new Error(`the page shows the sale as ${judged}, the data says ${l.modality}`);
+  const stated = plain(await (await need('occupancy', card.locator('[data-section="risks"] dl > div').filter({ hasText: /^Ocupação/ }).locator('dd'))).innerText());
+  const expected = { livre: /^desocupado/i, ocupado: /^ocupado/i }[l.occupancy] ?? /^não informado/i;
+  if (!expected.test(stated)) throw new Error(`the page shows occupancy "${stated}", the data says ${l.occupancy ?? 'nothing'}`);
   const hurdle = card.locator('[data-row="hurdle"]');
   const label = plain(await (await need('monthly target', hurdle.locator('th'))).innerText());
   const total = plain(await hurdle.locator('td').innerText()).trim();
-  const baseRate = label.match(/\d+(,\d+)?%/)?.[0] ?? total;
+  const baseRate = label.match(/\d+(,\d+)?%/)?.[0] ?? (/\+/.test(label) ? null : total);
+  if (!baseRate) throw new Error(`cannot read the base monthly target in "${label}"`);
   const months = Number(await page.locator('[data-hold]').inputValue());
   const maximum = [await maximumOf(card)];
   for (const m of LATER) {
@@ -206,7 +253,7 @@ async function probe() {
   if (!maximum.every((m) => m > 0)) throw new Error(`${l.id}: no bid reaches the target at some period, and the script has no sentence for that`);
   return {
     high, hood, inHood, query, example: l.id, price: l.price, months: [months, ...LATER], maximum, baseRate, totalRate: total,
-    inRange: inRange(l), fitting: fits.length, updated: data.updated,
+    inRange: inRange(l), fitting: fits.length, updated: data.updated, morning: Number(hour) < 12,
   };
 }
 
@@ -250,13 +297,12 @@ function script(f) {
   const min = reais(l.price);
   const appraisal = reais(l.appraisal);
   const max = f.maximum.map(reais);
-  const area = Math.round(l.area_private ?? l.area_total ?? 0);
+  const area = Math.round(l.area_private || l.area_total);
   const house = l.kind === 'casa';
-  const thing = `${house ? 'uma casa' : 'um apartamento'}${area ? ` de ${br(area)} m²` : ''}`;
-  const spokenThing = `${house ? 'uma casa' : 'um apartamento'}${area ? ` de ${words(area)} metros quadrados` : ''}`;
+  const thing = `${house ? 'uma casa' : 'um apartamento'} de ${br(area)} m²`;
+  const spokenThing = `${house ? 'uma casa' : 'um apartamento'} de ${words(area)} metros quadrados`;
   const sale = l.modality === 'judicial' ? 'É um leilão judicial, ou seja, por ordem de um juiz.'
-    : l.modality === 'extrajudicial' ? 'É um leilão extrajudicial, ou seja, sem juiz, a pedido do credor.'
-      : 'O ícone mostra o tipo de venda e quem vende.';
+    : 'É um leilão extrajudicial, ou seja, sem juiz, a pedido do credor.';
   const court = l.modality === 'judicial' ? 'o valor fixado no processo' : 'o valor dado pelo vendedor';
   const occupancy = l.occupancy === 'livre' ? 'O anúncio informa que o imóvel está desocupado.'
     : l.occupancy === 'ocupado' ? 'O anúncio informa que o imóvel está ocupado.'
@@ -265,25 +311,44 @@ function script(f) {
   const trend = (a, b) => (b < a ? 'cai para' : b > a ? 'sobe para' : 'fica em');
   // Said once, at the first period whose maximum does not reach the minimum.
   const first = f.maximum.findIndex((m) => m < l.price);
-  const under = (i) => (i === first ? ', abaixo do lance mínimo' : '');
+  // Rounds with different minimums are both said; the price on the card is one round's.
+  const rounds = l.rounds ?? [];
+  const staged = new Set(rounds.map((r) => r.min)).size > 1;
+  const now = staged && rounds.find((r) => r.n === l.price_round);
+  if (staged && !(rounds.every((r) => r.min && r.date) && now?.min === l.price)) throw new Error(`${l.id}: the rounds do not explain the current minimum`);
+  const ordinal = ['primeira', 'segunda', 'terceira'];
+  const ofNow = staged ? ` da ${now.n}ª data` : '';
+  const sayOfNow = staged ? ` da ${ordinal[now.n - 1]} data` : '';
+  const told = staged && rounds.map((r, i) => {
+    const value = reais(r.min);
+    const past = r.date.slice(0, 10) < f.updated.slice(0, 10);
+    const [text, say] = [`Na ${r.n}ª`, `Na ${ordinal[r.n - 1]}`];
+    return i === 0 ? { text: `${text} data, o mínimo ${past ? 'era' : 'é'} ${value.text}`, say: `${say} data, o mínimo ${past ? 'era' : 'é'} ${value.say}` }
+      : { text: `n${text.slice(1)}, ${value.text}`, say: `n${say.slice(1)}, ${value.say}` };
+  });
+  const under = (i, spoken) => (i === first ? `, abaixo do lance mínimo${spoken ? sayOfNow : ofNow}` : '');
   // Already short at the first period: say so before anything else about it, so it cannot pass for a good deal.
   const short = first === 0;
   const cue = (id, text, say = text) => ({ id, text, say });
   // The listing's alerts raise the target.
   const alert = f.totalRate === f.baseRate ? { text: '', say: '' }
     : { text: `; com o alerta deste anúncio, ${f.totalRate}`, say: `; com o alerta deste anúncio, ${rate(f.totalRate)}` };
+  const minimumLabel = staged ? `lance mínimo na ${now.n}ª data` : 'lance mínimo';
+  Object.assign(f, { staged, minimumLabel });
   return [
     { id: 'problem', drawn: true, cues: [
       cue('p1', 'Antes de um lance, é preciso juntar anúncios, ler documentos e fazer contas.'),
       cue('p2', 'É a lição de casa de um intermediário.'),
     ] },
     { id: 'alto', kicker: 'Alto padrão Rio', cues: [
-      cue('a1', 'Esta ferramenta faz boa parte dessa lição toda manhã.'),
+      cue('a1', `Esta ferramenta faz boa parte dessa lição ${f.morning ? 'toda manhã' : 'todo dia'}.`),
       cue('a2', `Alto padrão Rio: ${br(f.high)} apartamentos e casas.`, `Alto padrão Rio: ${words(f.high)} apartamentos e casas.`),
     ] },
     { id: 'barra', kicker: f.hood, cues: [
       cue('b1', `${hood}, são ${br(f.inHood)}.`, `${hood}, são ${words(f.inHood)}.`),
-      cue('b2', `Este é ${thing}. Lance mínimo, o menor aceito: ${min.text}.`, `Este é ${spokenThing}. Lance mínimo, o menor aceito: ${min.say}.`),
+      staged ? cue('b2', `${house ? 'Esta casa' : 'Este apartamento'} tem ${br(area)} m². ${told.map((r) => r.text).join('; ')}.`,
+        `${house ? 'Esta casa' : 'Este apartamento'} tem ${words(area)} metros quadrados. ${told.map((r) => r.say).join('; ')}.`)
+        : cue('b2', `Este é ${thing}. Lance mínimo, o menor aceito: ${min.text}.`, `Este é ${spokenThing}. Lance mínimo, o menor aceito: ${min.say}.`),
     ] },
     { id: 'listing', kicker: 'O anúncio por dentro', cues: [
       cue('c1', sale),
@@ -293,12 +358,12 @@ function script(f) {
     { id: 'months', kicker: 'Lance máximo', cues: [
       cue('s1', `O lance máximo é o teto para render ${f.baseRate} ao mês${alert.text}.`,
         `O lance máximo é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
-      short ? cue('s3', `Atenção: em ${f.months[0]} meses, o teto é de ${max[0].text}, abaixo do lance mínimo. A conta não fecha.`,
-        `Atenção: em ${words(f.months[0])} meses, o teto é de ${max[0].say}, abaixo do lance mínimo. A conta não fecha.`)
+      short ? cue('s3', `Atenção: em ${f.months[0]} meses, o teto é de ${max[0].text}${under(0)}. A conta não fecha.`,
+        `Atenção: em ${words(f.months[0])} meses, o teto é de ${max[0].say}${under(0, true)}. A conta não fecha.`)
         : cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}.`, `Vendendo em ${words(f.months[0])} meses: ${max[0].say}.`),
-      cue('s4', `Em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}${under(1)}.`,
-        `Em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}${under(1)}.`),
-      cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2)}.`),
+      { ...cue('s4', `Em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}${under(1)}.`,
+        `Em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}${under(1, true)}.`), arrives: f.months[1] },
+      { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
     ] },
     { id: 'registry', kicker: 'Matrícula', cues: [
       cue('m1', 'A matrícula é o registro do imóvel no cartório. O número está aqui.'),
@@ -322,20 +387,21 @@ class Camera {
   get t() { return this.n / FPS; }
   file(n) { return path.join(this.dir, `${String(n).padStart(5, '0')}.jpg`); }
   async shot() {
-    // Never record a half-loaded photo.
-    for (let i = 0; i < 100; i++) {
-      const ready = await this.page.evaluate(() => [...document.images].every((img) => {
+    // Never record a half-loaded or broken photo.
+    let missing;
+    for (let i = 0; this.timed && i < 100; i++) {
+      missing = await this.page.evaluate(() => [...document.images].find((img) => {
         const box = img.getBoundingClientRect();
-        if (box.bottom < 0 || box.top > innerHeight) return true;
+        if (!img.checkVisibility() || !box.width || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) return false;
         img.loading = 'eager';
-        return img.complete;
-      }));
-      if (ready) break;
+        return !(img.complete && img.naturalWidth > 0);
+      })?.src);
+      if (!missing) break;
       await sleep(100);
     }
-    const leak = this.timed && await this.page.evaluate(() => [...document.querySelectorAll('[data-list], [data-pinned]')]
-      .map((e) => e.innerText.match(/\b(?:apto?\.?|apartamento|bloco)[ \t]*\d.*/i)?.[0]).find(Boolean));
-    if (leak) throw new Error(`a unit number is on screen: "${leak}"`);
+    if (missing) throw new Error(`a photo did not load: ${missing}`);
+    const bad = this.timed && await this.page.evaluate(forbidden);
+    if (bad) throw new Error(`on screen at frame ${this.n}, ${bad}`);
     // Read and pictured while the page's clock stands still, so the two cannot differ.
     if (this.watch) this.states[this.n] = await this.watch();
     this.last = this.file(this.n);
@@ -460,7 +526,7 @@ const SCENES = {
     await need('example listing', card, 'attached');
     await c.until(at[1] - 0.6);
     await toElement(c, card, 12, 2.0);
-    await point(c, at[1] + 3.0, card.getByText(f.price.toLocaleString('pt-BR')).first().locator('..'));
+    await point(c, at[1] + 3.0, f.staged ? card.locator('.lx-date') : card.getByText(f.price.toLocaleString('pt-BR')).first().locator('..'));
     await c.until(at.end);
   },
 
@@ -473,7 +539,8 @@ const SCENES = {
     await c.tap(detailsButton(card));
     // The photos, then what is said about occupancy.
     const gallery = card.locator('[data-section="property"] img');
-    await toElement(c, (await gallery.count()) ? gallery.last() : card.locator('img').first(), 330, 0.9);
+    await need('photos in the opened listing', gallery.first(), 'attached');
+    await toElement(c, gallery.last(), 330, 0.9);
     await c.until(at[2] + 0.8);
     const risks = summaryOf(card, 'risks');
     await toElement(c, risks, 260, 0.8);
@@ -497,6 +564,7 @@ const SCENES = {
       months: Number(await page.locator('[data-hold]').inputValue()),
       maximum: `R$ ${br(await maximumOf(card))}`,
       minimum: `R$ ${br(f.price)}`,
+      label: f.minimumLabel,
     });
     await point(c, at[0] + 0.5, card.locator('[data-row="hurdle"]'));
     await c.until(at[1] - 0.9);
@@ -533,11 +601,17 @@ const SCENES = {
         await c.scroll(home, 0.7);
       }
     };
-    await c.until(at[2] - 0.2);
-    await drag(f.months[0], f.months[1], 1.2);
-    await c.until(at[3] - 0.2);
-    await drag(f.months[1], f.months[2], 1.2);
+    // Each drag ends as its sentence is due; the sentence and its caption start on the frame the value is reached.
+    const cues = f.cues.months;
+    for (const i of [1, 2]) {
+      await c.until(at[i + 1] - DRAG - 0.15);
+      const before = c.n;
+      await drag(f.months[i - 1], f.months[i], DRAG);
+      const arrived = c.states.findIndex((s, n) => n >= before && s.months === f.months[i]);
+      at[i + 1] = arrived / FPS + 0.15;
+    }
     await need('maximum bid beside the slider', box);
+    at.end = Math.max(at.end, at[3] + cues[3].seconds + 0.15);
     await c.until(Math.max(at.end + 0.3, c.t + 1.0));
   },
 
@@ -588,6 +662,7 @@ async function capture(scene, audio, facts) {
   const at = [];
   let t = 0.2;
   for (const cue of scene.cues) {
+    if (cue.arrives) t += DRAG;
     at.push(t);
     cue.seconds = audio.get(cue.id).seconds;
     t += cue.seconds + GAP;
@@ -612,7 +687,7 @@ async function capture(scene, audio, facts) {
         await prepare?.(page);
         return (camera = new Camera(page, framesOf(scene), true));
       };
-      await SCENES[scene.id](cam, at, facts);
+      await SCENES[scene.id](cam, at, { ...facts, cues: { [scene.id]: scene.cues } });
       await camera.until(at.end);
       scene.frames = camera.n;
       scene.states = camera.watch ? camera.states : null;
@@ -624,6 +699,19 @@ async function capture(scene, audio, facts) {
     await browser.close();
   }
   scene.cues.forEach((cue, i) => { cue.at = at[i]; });
+  for (const [i, cue] of scene.cues.entries()) {
+    if (i && scene.cues[i - 1].at + scene.cues[i - 1].seconds > cue.at) throw new Error(`scene "${scene.id}": "${cue.id}" starts before the sentence ahead of it ends`);
+  }
+  if (scene.id === 'months') {
+    // The maximum bids the narration says must be the ones the slider was recorded showing.
+    facts.maximum.forEach((maximum, i) => {
+      const frame = Math.round((at[i + 1] - 0.15) * FPS);
+      const shown = scene.states[frame];
+      if (shown?.months !== facts.months[i] || shown.maximum !== `R$ ${br(maximum)}` || !scene.cues[i + 1].text.includes(reais(maximum).text)) {
+        throw new Error(`the narration says ${br(maximum)} at ${facts.months[i]} months; the recorded page shows ${shown?.maximum} at ${shown?.months}`);
+      }
+    });
+  }
   log(`captured ${scene.id}: ${(scene.frames / FPS).toFixed(1)} s`);
 }
 
@@ -694,7 +782,7 @@ async function segment(scene, format, images, crf) {
     filters.push(`[${last}][${picture(file)}]overlay=0:0:enable='between(n,${from},${to - 1})'[v${i}]`);
     last = `v${i}`;
   });
-  filters.push(`[${last}]fade=t=in:st=0:d=0.25:color=0x2e5c48,scale=out_range=limited,format=yuv420p[out]`);
+  filters.push(`[${last}]scale=out_range=limited,format=yuv420p[out]`);
   const out = path.join(BUILD, `${scene.id}-${format}.mp4`);
   await ffmpeg([...inputs.flat(), '-filter_complex', filters.join(';'), '-map', '[out]', '-frames:v', String(scene.frames), ...x264(crf), out]);
   return out;
@@ -726,13 +814,14 @@ for (const scene of scenes) {
   for (const cue of scene.cues) timeline.push({ ...cue, start: offset + cue.at, file: audio.get(cue.id).file });
   offset += scene.frames / FPS;
 }
+if (offset < 60 || offset > 90) throw new Error(`the video would last ${offset.toFixed(1)} s, outside 60–90 s`);
 await writeFile(path.join(BUILD, 'timeline.json'), JSON.stringify({ seconds: offset, cues: timeline }, null, 1));
 await run(PYTHON, [path.join(HERE, 'voice.py'), 'mix', BUILD]);
 
 const clock = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(3).padStart(6, '0')}`;
 const vtt = `WEBVTT\n\n${timeline.map((c, i) => {
   const next = timeline[i + 1];
-  return `${clock(c.start)} --> ${clock(next ? Math.min(c.start + c.seconds + 0.4, next.start - 0.05) : offset)}\n${c.text}`;
+  return `${clock(c.start)} --> ${clock(next ? Math.min(c.start + c.seconds + 0.4, next.start - 0.05) : offset)}\n${c.text.replace(/R\$ /g, 'R$\u00a0')}`;
 }).join('\n\n')}\n`;
 
 log('composing');
@@ -777,4 +866,3 @@ log((await run(PYTHON, [path.join(HERE, 'check.py'), BUILD])).stdout.trim());
 
 const sound = JSON.parse(await readFile(path.join(BUILD, 'mix.json')));
 log(`done: ${offset.toFixed(1)} s · ${sound.lufs} LUFS, peak ${sound.true_peak_db} dBTP, ${sound.clipped_samples} clipped\n  ${sizes.join('\n  ')}`);
-if (offset < 60 || offset > 90) console.warn(`WARNING: ${offset.toFixed(1)} s is outside 60–90 s`);

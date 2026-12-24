@@ -26,7 +26,8 @@ const CSS = [
 export const page = (body, script = '') =>
   `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${CSS}</style><body>${body}<script>${script}</script></body></html>`;
 
-const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// A line never breaks between "R$" and its number.
+const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ /g, 'R$\u00a0');
 
 /** The two videos: their size, and where the phone's screen sits. Each has its own layout. */
 export const FORMATS = {
@@ -54,7 +55,7 @@ export function caption(format, { kicker, text, readout }) {
   const figures = readout ? `
     <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · lance máximo estimado</div>
     <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:#1d5a3c">≈ ${escape(readout.maximum)}</div>
-    <div class="mono" style="font-size:${tall ? 28 : 30}px;margin:6px 0 ${tall ? 16 : 40}px">lance mínimo ${escape(readout.minimum)}</div>` : '';
+    <div class="mono" style="font-size:${tall ? 28 : 30}px;margin:6px 0 ${tall ? 16 : 40}px">${readout.label} ${escape(readout.minimum)}</div>` : '';
   const size = tall ? (readout ? 44 : 56) : (readout ? 48 : 64);
   const box = tall ? 'left:50px;width:980px;top:300px;transform:translateY(-50%);padding:34px 50px 38px'
     : 'left:130px;top:50%;transform:translateY(-50%);width:1010px;padding:60px 70px 66px';
@@ -97,7 +98,7 @@ export function problemHtml(format, at) {
   `${EASE}
   const at=${JSON.stringify(at)};
   window.render=(t)=>{
-    for(let i=0;i<3;i++)put('s'+i,ease((t-.1-i*.25)/.6),(i%2?1:-1)*140,80,[-4,3,-2][i]);
+    for(let i=0;i<3;i++)put('s'+i,ease((t+.3-i*.25)/.6),(i%2?1:-1)*140,80,[-4,3,-2][i]);
     put('docs',ease((t-at[0]-1.4)/.6),0,100,1.1);put('sums',ease((t-at[0]-2.8)/.6),0,100,-1.3);
     for(let i=0;i<3;i++){put('docs'+i,ease((t-at[0]-1.9-i*.35)/.4),40,0,0);put('sums'+i,ease((t-at[0]-3.3-i*.35)/.4),40,0,0)}
   };render(0);`);
@@ -115,5 +116,5 @@ export function closeHtml(format, second) {
       <div class="mono" id="c" style="font-size:${tall ? 44 : 54}px;font-weight:600;color:#1d5a3c;white-space:nowrap">jplepecki.tech/tools/leiloes</div>
     </div>`,
   `${EASE}
-  window.render=(t)=>{put('card',ease(t/.6),0,80,0);put('a',ease((t-.2)/.5),0,24,0);put('b',ease((t-${second})/.5),0,24,0);put('c',ease((t-.7)/.5),0,24,0)};render(0);`);
+  window.render=(t)=>{put('b',ease((t-${second})/.5),0,24,0);put('c',ease((t-.7)/.5),0,24,0)};render(0);`);
 }

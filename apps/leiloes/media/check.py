@@ -14,7 +14,6 @@ import imageio_ffmpeg
 import numpy as np
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
-FADE = 8  # frames of the 0.25 s fade
 
 
 def gray(source: list[str], filters: str, width: int, height: int) -> np.ndarray:
@@ -55,10 +54,6 @@ def check(name: str, states: list[dict], take: dict) -> None:
         sheet = sheets[current[0]]
         if (sheet['months'], sheet['maximum']) != (state['months'], state['maximum']):
             fail(n, f"caption says {sheet['months']} months, {sheet['maximum']}; page says {state['months']}, {state['maximum']}")
-        if n < FADE:  # the scene fades in from the mat: nothing to read yet, and nothing moves
-            if state != states[FADE]:
-                fail(n, 'the figures change during the fade')
-            continue
         errors = [float(((video[n][area] - image) ** 2).mean()) for area, image in pictures]
         shown = sheets[int(np.argmin(errors))]
         if said(shown) != said(sheet):
