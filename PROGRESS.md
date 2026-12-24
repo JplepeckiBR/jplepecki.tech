@@ -1,20 +1,19 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** check that refresh run 51490069783 (started 24 Dec, 02:17 UTC) finished and deployed. Then merge PR 26 (video scripts), let the third session record the video on the live site ([round3.md](apps/leiloes/docs/round3.md)), and write `apps/leiloes/docs/audit.md` on `leiloes/add-audit` with numbers measured on the refreshed data.
+**Next step if this stops:** finish `leiloes/add-accuracy2` (contains PR 28, which is on hold), have it reviewed, merge it into main, and run `leiloes-refresh`. Nothing from it is live yet.
 
-| # | Item | State |
-|---|---|---|
-| 1 | Appraisal on every card | live (PR 21); 23 more appraisals from the sources merged (PR 24), live after the refresh |
-| 2 | Matrícula: copy buttons and one-tap request | live (PR 21); 39 more registry offices merged (PR 24), live after the refresh |
-| 3 | Top picks and Flip rápido, with reasons | live (PR 21) |
-| 4 | Maximum bid on the card, with the sum line by line | live (PR 21); prices by building and street merged (PR 23), live after the refresh |
-| 5, 9 | Sale-type icons, icon filters, legend | live (PR 21) |
-| 6, 12 | Demo video | recording scripts in PR 26; the third session records and embeds it |
-| 7 | Everything on GitHub | continuous |
-| 8 | Audit in Portuguese and English | next, after the refresh |
-| 10, 11 | More sites, photos with their source | merged by the third session (PR 25), live after the refresh |
+Order from here: accuracy fix, market value (item 14), redesign with settings (15 and 13), video on the new layout (12), audit (8).
 
-PR 22 (second session) fixed auction dates lost when a source fails.
+| # | Item | State | Session |
+|---|---|---|---|
+| 1 to 5, 9 | Appraisal, matrícula, presets, maximum bid, icons | live (PRs 21, 23, 24) | this one |
+| 10, 11 | More sites, photos with their source | live since the refresh of 24 Dec, 03:31 UTC (PR 25) | round 3 |
+| | Accuracy fixes | second review round; two reviews rejected the first versions | this one |
+| 14 | Market value | starting | redesign |
+| 13, 15 | Settings and redesign | after 14; status in `apps/leiloes/docs/redesign.md` | redesign |
+| 6, 12 | Demo video | scripts merged (PR 26); waits for the redesign | round 3 |
+| 8 | Audit in Portuguese and English | draft on `leiloes/add-audit`; final numbers last | this one |
+| 7 | Everything on GitHub | continuous | all |
 
 ## Decisions
 
@@ -31,6 +30,9 @@ PR 22 (second session) fixed auction dates lost when a source fails.
 ## Known problems
 
 - Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings expire after 14 days.
+- Accuracy, measured on 151 auctioneer listings: 3.2% of values wrong, 4.3% missing; dates and rounds 12% wrong. New sites: 5% and 4%, dates half wrong. Fixes are in `leiloes/add-accuracy2`.
+- About ten properties appear twice since the new sites were added. The fix is in the same branch.
+- "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
 - No scheduled run has been seen yet. The first is due 24 Dec, 08:40 UTC.
 
 ## Corrections to what we assumed
