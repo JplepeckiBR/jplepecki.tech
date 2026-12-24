@@ -12,7 +12,7 @@ import re
 import statistics
 from pathlib import Path
 
-from . import geo, market
+from . import geo, market, streets
 from .http import USER_AGENT, Blocked, Client
 
 MIN_N = 5
@@ -30,6 +30,9 @@ ITBI_KINDS = {
 # Plausible R$/m²; anything outside is a typing error or a sale of a fraction.
 BOUNDS = {"apartamento": (800, 150_000), "casa": (500, 150_000), "terreno": (100, 60_000),
           "comercial": (500, 150_000), "garagem": (300, 60_000)}
+
+# Below this, a street or size-band median is neither published nor used (see docs/market.md, backtest).
+MIN_NARROW = 8
 
 # 2. Asking-price medians by neighbourhood and type, published under CC BY 4.0.
 ACB = "https://acorridadosbairros.com.br/rj/{}/"
@@ -78,8 +81,15 @@ def itbi_rows(paths: list[Path]):
             yield dict(zip(head, map(decode, row)))
 
 
-def itbi_entries(rows: list[dict], url: str) -> list[dict]:
-    """Median R$/m² per neighbourhood and type over the latest 12 months (all months when that is too few)."""
+def hood_name(bairro: str) -> str:
+    """Neighbourhood as published, from the ITBI file's spelling."""
+    if market.key(bairro) == "freguesia ilha":
+        return "Freguesia Ilha"
+    return geo.canonical_bairro(market.key(bairro))
+
+
+def itbi_sales(rows: list[dict]) -> list[tuple]:
+    """(month number, neighbourhood, kind, R$/m², m², street key) of each usable transfer."""
     sales = []
     plots = collections.Counter()
     for r in rows:
@@ -94,32 +104,80 @@ def itbi_entries(rows: list[dict], url: str) -> list[dict]:
             plots[plot] += 1
         low, high = BOUNDS[kind]
         if low <= ppm2 <= high:
-            sales.append((month, r["bairro"], kind, ppm2, plot, float(r["area"])))
-    last = max(s[0] for s in sales)
+            sales.append((month, r["bairro"], kind, ppm2, float(r["area"]), streets.key(r["logradouro"] or ""), plot))
+    # One plot sold many times is a building being sold off in fractions, not land.
+    return [s[:6] for s in sales if not (s[2] == "terreno" and plots[s[6]] > 1)]
+
+
+def recent(values: list[tuple], last: int, first: int, min_n: int) -> tuple[int, list[tuple]]:
+    """Latest 12 months of a group, or all of it when that is fewer than `min_n` sales; and how many months."""
+    sample = [v for v in values if v[0] > last - 12]
+    if len(sample) >= min_n:
+        return 12, sample
+    return last - first + 1, values
+
+
+def itbi_entries(sales: list[tuple], url: str) -> list[dict]:
+    """Median R$/m² per neighbourhood and type over the latest 12 months (all months when that is too few)."""
+    first, last = min(s[0] for s in sales), max(s[0] for s in sales)
     ref = f"{last // 12}-{last % 12 + 1:02d}"
     groups = collections.defaultdict(list)
-    for month, bairro, kind, ppm2, plot, area in sales:
-        # One plot sold many times is a building being sold off in fractions, not land.
-        if kind == "terreno" and plots[plot] > 1:
-            continue
-        groups[bairro, kind].append((month, ppm2, area))
+    for s in sales:
+        groups[s[1], s[2]].append(s)
     out = []
     for (bairro, kind), values in sorted(groups.items()):
-        months, sample = 12, [v for v in values if v[0] > last - 12]
-        if len(sample) < MIN_N:
-            months, sample = last - min(s[0] for s in sales) + 1, values
-        picked = [v[1] for v in sample]
+        months, sample = recent(values, last, first, MIN_N)
+        picked = [v[3] for v in sample]
         if len(picked) < MIN_N:
             continue
         p25, median, p75 = statistics.quantiles(picked, n=4)
         if kind == "terreno" and p75 > 4 * p25:  # too scattered to mean anything
             continue
-        name = geo.canonical_bairro(market.key(bairro))
-        if market.key(bairro) == "freguesia ilha":
-            name = "Freguesia Ilha"
-        out.append(entry("Rio de Janeiro", name, kind, median, len(picked), "transaction", ITBI_NAME, ref, url,
-                         area=round(statistics.median(v[2] for v in sample)), months=months, p25=round(p25), p75=round(p75)))
+        out.append(entry("Rio de Janeiro", hood_name(bairro), kind, median, len(picked), "transaction", ITBI_NAME, ref,
+                         url, area=round(statistics.median(v[4] for v in sample)), months=months, p25=round(p25),
+                         p75=round(p75)))
     return out
+
+
+def itbi_narrow(sales: list[tuple], min_n: int = MIN_NARROW) -> dict:
+    """Medians narrower than the neighbourhood, for flats and houses: by street, by size band, and by both.
+
+    {neighbourhood key: {kind: {street key or "": {band number or "": [ppm2, n, median m², p25, p75]}}}}
+    Street "" is the whole neighbourhood, band "" every size. Groups under `min_n` sales are left out.
+    """
+    first, last = min(s[0] for s in sales), max(s[0] for s in sales)
+    groups = collections.defaultdict(list)
+    for s in sales:
+        _, bairro, kind, _, area, street = s
+        if kind not in market.NARROW_KINDS:
+            continue
+        hood, band = market.key(hood_name(bairro)), str(market.band(area))
+        for group in ((street, ""), (street, band), ("", band)):
+            if group != ("", "") and (group[0] or group == ("", band)):
+                groups[(hood, kind) + group].append(s)
+    out: dict = {}
+    for (hood, kind, street, band), values in sorted(groups.items()):
+        _, sample = recent(values, last, first, min_n)
+        if len(sample) >= min_n:
+            p25, median, p75 = statistics.quantiles([v[3] for v in sample], n=4)
+            stats = [round(median), len(sample), round(statistics.median(v[4] for v in sample)), round(p25), round(p75)]
+            out.setdefault(hood, {}).setdefault(kind, {}).setdefault(street, {})[band] = stats
+    return out
+
+
+def write(path: Path, built: str, entries: list[dict], narrow: dict) -> None:
+    """One entry per line, and one line per street, so that a monthly rebuild has a readable diff."""
+    def dump(v):
+        return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+
+    lines = ",\n".join(json.dumps(e, ensure_ascii=False) for e in entries)
+    hoods = ",\n".join(
+        dump(hood) + ":{" + ",".join(
+            dump(kind) + ":{\n" + ",\n".join(f"{dump(s)}:{dump(v)}" for s, v in by_street.items()) + "}"
+            for kind, by_street in kinds.items()) + "}"
+        for hood, kinds in narrow.items())
+    path.write_text(f'{{"built": "{built}", "bands": {dump(list(market.BANDS))}, "entries": [\n{lines}\n],\n'
+                    f'"narrow": {{\n{hoods}\n}}}}\n', encoding="utf-8")
 
 
 # The aggregator's neighbourhood list includes addresses and other cities taken from badly filled ads.
@@ -190,7 +248,8 @@ def main() -> None:
     page = client.get(ITBI_PAGE)
     links = sorted(set(re.findall(r'href="([^"]*ITBI_TRANSACOES[^"]*\.xlsx)"', page)))
     links = [u for u in links if "2025_diante" in u]  # earlier years are too old to price today
-    entries = itbi_entries(list(itbi_rows([download(client, u, folder) for u in links])), ITBI_PAGE)
+    sales = itbi_sales(list(itbi_rows([download(client, u, folder) for u in links])))
+    entries = itbi_entries(sales, ITBI_PAGE)
 
     for slug, city in ACB_CITIES.items():
         data = json.loads(client.get(ACB.format(slug) + "dados.json", encoding="utf-8"))
@@ -205,9 +264,8 @@ def main() -> None:
         report = "\n".join(p.extract_text() or "" for p in pdf.pages)
     entries += fipezap_entries(report, yyyymm, url)
 
-    table = {"built": datetime.date.today().isoformat(), "entries": entries}
-    lines = ",\n".join(json.dumps(e, ensure_ascii=False) for e in entries)
-    Path(args.out).write_text(f'{{"built": "{table["built"]}", "entries": [\n{lines}\n]}}\n', encoding="utf-8")
+    narrow = itbi_narrow(sales)
+    write(Path(args.out), datetime.date.today().isoformat(), entries, narrow)
     print(len(entries), "entries", dict(collections.Counter((e["source"], e["kind"]) for e in entries)))
 
 

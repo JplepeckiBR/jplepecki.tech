@@ -3,12 +3,13 @@
 A figure is used only for its own property type: an apartment price is never used for a house, land or shop.
 No figure means no `market`, and therefore no return estimate. See docs/market.md.
 """
+import bisect
 import collections
 import json
 import re
 from pathlib import Path
 
-from . import text
+from . import streets, text
 
 TABLE = Path(__file__).resolve().parent.parent / "data" / "market.json"
 KINDS = ("apartamento", "casa", "terreno", "comercial", "garagem")
@@ -19,7 +20,14 @@ _ALIASES = {
     "braz de pina": "bras de pina",
     "imperial de sao cristovao": "sao cristovao",
 }
-_FIELDS = ("ppm2", "n", "level", "source", "ref", "basis", "url", "area")
+_FIELDS = ("ppm2", "n", "level", "source", "ref", "basis", "url", "area", "p25", "p75")
+# Upper limit, in m², of each size band; the last band is open. Chosen by backtest (docs/market.md).
+BANDS = (45, 70, 100, 150, 220)
+NARROW_KINDS = ("apartamento", "casa")
+
+
+def band(area: float) -> int:
+    return bisect.bisect_left(BANDS, area)
 
 
 def key(name: str) -> str:
@@ -39,13 +47,39 @@ def load(path: Path = TABLE) -> dict:
     return index
 
 
-def find(index: dict, city: str, neighbourhood: str, kind: str) -> dict | None:
+def load_narrow(path: Path = TABLE) -> dict:
+    """Street and size-band medians of the city of Rio; see market_build.itbi_narrow."""
+    return json.loads(path.read_text(encoding="utf-8")).get("narrow", {})
+
+
+def narrowest(groups: dict, street: str, area: float | None) -> tuple[str, list] | None:
+    """(level, [ppm2, n, median m², p25, p75]) of the best group of one neighbourhood and type, narrower than the whole.
+
+    In order: the street at this size, the street, the size band of the neighbourhood.
+    """
+    b = str(band(area)) if area else None
+    for level, s, size in (("rua", street, b), ("rua", street, ""), ("faixa", "", b)):
+        if size is not None and (level == "faixa" or s) and (v := groups.get(s, {}).get(size)):
+            return level, v
+    return None
+
+
+def find(index: dict, city: str, neighbourhood: str, kind: str, street: str = "", area: float | None = None,
+         narrow: dict | None = None) -> dict | None:
     c, b = key(city), key(neighbourhood)
     if not c:
         return None
     # City-wide figures exist only outside Rio, whose neighbourhoods are too unlike each other.
     e = (b and index.get((c, b, kind))) or index.get((c, "", kind))
-    return {f: e[f] for f in _FIELDS if f in e} if e else None
+    if not e:
+        return None
+    m = {f: e[f] for f in _FIELDS if f in e}
+    # Narrower figures come from the same registry as the neighbourhood's, so only replace a figure of that registry.
+    if narrow and c == "rio de janeiro" and e["basis"] == "transaction":
+        if found := narrowest(narrow.get(b, {}).get(kind, {}), street, area):
+            level, (ppm2, n, typical, p25, p75) = found
+            m.update(level=level, ppm2=ppm2, n=n, area=typical, p25=p25, p75=p75)
+    return m
 
 
 # From this many lots at one street number, a neighbourhood median says little about each of them.
@@ -61,10 +95,12 @@ def building(r: dict) -> tuple | None:
 
 def attach(records: list[dict]) -> None:
     """Add `market` to records in the data contract's format, where a fair reference exists."""
-    index = load()
+    index, narrow = load(), load_narrow()
     lots = collections.Counter(building(r) for r in records)
     for r in records:
-        if m := find(index, r.get("city", ""), r.get("neighbourhood", ""), r.get("kind", "")):
+        area = r.get("area_private") or r.get("area_total")
+        street = streets.of_address(r.get("address", ""))
+        if m := find(index, r.get("city", ""), r.get("neighbourhood", ""), r.get("kind", ""), street, area, narrow):
             b = building(r)
             if b and lots[b] >= CROWDED:
                 m["units"] = lots[b]
