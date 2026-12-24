@@ -600,6 +600,13 @@ step('a direct sale in phases: today\'s price, the cheaper one to come, and a ve
   assert.match(all, /1ª fase.*até 07\/01\/2099.*2ª fase.*até 07\/02\/2099/s);
   await healthy(page, 'a sale in phases');
   await page.context().close();
+  const tags = async (listing) => { const p = await property(listing); await openSections(p); const text = await p.locator('.lx-detail').innerText(); await p.context().close(); return text; };
+  for (const more of [{}, { area_private: undefined }]) { // with an estimate and without one
+    const text = await tags(sale({ flags: ['data_divergente'], ...more }));
+    assert.equal(text.match(/datas das fases: confira no edital/g)?.length, 2, 'at the top and among the warnings of the return');
+    assert.doesNotMatch(text, /vale a mais próxima/);
+  }
+  assert.match(await tags(one({ flags: ['data_divergente'] })), /vale a mais próxima/, 'an auction keeps its text');
   const soon = await property(sale({ rounds: [{ n: 1, start: '2099-01-02', date: '2099-01-07', min: 3900000 }, { n: 2, min: 1500000 }] }));
   assert.match(await soon.locator('.lx-hero').innerText(), /Abre em 2 jan\. Cai para R\$\s1,50 mi depois de 7 jan/);
   await soon.context().close();
