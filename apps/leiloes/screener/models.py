@@ -61,4 +61,11 @@ class Listing:
     comprei: bool = False  # offered on the federal debt office's platform, which sells by proposal
     report_url: str = ""  # the valuation report, read like the notice and never exported
     ad_missing: bool = False  # the partner's page it points to answered "not found" this run; never exported
+    # What facts.py reads. floor keeps the source's word: "3º andar", "4º pavimento", "térreo".
+    bathrooms: int | None = None
+    floor: str = ""
+    condo_fee: float | None = None  # reais a month
+    iptu: float | None = None  # reais a year
+    built: int | None = None  # year of construction
+    apparent_age: int | None = None  # years, by the looks of it, from a valuation
     origin: dict[str, str] = field(default_factory=dict)  # field -> anuncio | edital | matricula | calculado

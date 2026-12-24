@@ -11,7 +11,7 @@ from itertools import combinations
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from . import text
+from . import facts, text
 from .models import Listing
 
 # Catalogues of the owner's own stock: two of their pages are two properties, however alike.
@@ -670,9 +670,11 @@ def _photo_rank(url: str) -> int:
 
 
 def _facts(x: Listing) -> int:
-    """How much an ad states, for ranking. What the seller may refuse, and the value beside it, are no facts."""
-    return sum(bool(set(v) - {"sujeito_aprovacao"} if k == "flags" else v)
-               for k, v in vars(x).items() if k != "price_suggested")
+    """How much an ad states, for ranking. What the seller may refuse, and the value beside it, are no facts;
+    nor does what facts.py reads decide whose address or terms are shown."""
+    beside = {"flags": {"sujeito_aprovacao"}, "origin": set(facts.NAMES)}
+    return sum(bool(set(v) - beside[k] if k in beside else v)
+               for k, v in vars(x).items() if k != "price_suggested" and k not in facts.NAMES)
 
 
 def _at_minimum(members: list[Listing], now: str) -> tuple[list[Listing], dict[int, Listing]]:
@@ -797,7 +799,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     total, land = record.get("area_total"), record.get("area_land")
     if record["kind"] not in ("terreno", "rural") and total and land and _close(total, land, 0.005) and not any(x.area_total == x.area_land == total for x in best):
         del record["area_total"]
-    for key in ("bedrooms", "suites", "parking"):
+    for key in ("bedrooms", "suites", "parking", *facts.NAMES):
         put(key, first(key))
 
     dates_differ = False

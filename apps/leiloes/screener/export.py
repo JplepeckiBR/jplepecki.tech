@@ -32,6 +32,7 @@ FILL = {
     "dates": lambda r: any(x.get("date") for x in r.get("rounds", [])),
     "occupancy": lambda r: "occupancy" in r,
     "bedrooms": lambda r: "bedrooms" in r,
+    **{k: lambda r, k=k: k in r for k in ("suites", "bathrooms", "parking", "floor", "condo_fee", "iptu", "built")},
     "neighbourhood": lambda r: "neighbourhood" in r,
     "photo": lambda r: bool(r.get("photos")),
 }
@@ -240,8 +241,12 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
         if lost:  # keep what the failing source had told us
             record["sources"] += lost
             for key, value in old.items():
-                if key not in ("market", "ended"):
-                    record.setdefault(key, value)
+                if key in ("market", "ended", "origin") or key in record:
+                    continue
+                record[key] = value
+                came = {k: v for k, v in old.get("origin", {}).items() if k == key or (key == "debts" and k.startswith("debt_"))}
+                if came:  # a copied value still says where it came from
+                    record["origin"] = record.get("origin", {}) | came
             _restore_rounds(record, lost, now)
             _reprice(record, now)
 

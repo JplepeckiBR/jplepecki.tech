@@ -181,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
     opened, finished = dedupe.dedupe(listings, now)
     merged = sum(1 for x in listings if dedupe.link(x.url)) - len(opened) - len(finished)
     opened, past = export.assemble(opened, finished, previous, status, now, unread)
+    optional("buildings", lambda m: print(f"ano do prédio, por outro anúncio: {m.attach(opened, past)} · "
+                                              f"andares do prédio: {m.attach_storeys(opened)}"))
     optional("market", lambda m: m.attach(opened))
     pictures, guard = {}, []
     optional("guard", lambda m: guard.append(m.Guard(export.read(previous, export.OPEN).get("listings", []),

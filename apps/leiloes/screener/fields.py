@@ -4,15 +4,15 @@
 """
 import re
 
-from . import legal
-from .documents import NOT_CLEARED
+from . import facts, legal
+from .documents import NOT_CLEARED, fold
 from . import geo
 from .models import Listing
 from .text import norm as text_norm
 
 _NUMBER_WORDS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "três": 3, "quatro": 4, "cinco": 5,
                  "seis": 6, "sete": 7, "oito": 8}
-_COUNT = r"(?<![\d.,/])\b(\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")\b(?:\s*\([^)]{1,20}\))?\s*"
+_COUNT = r"(?<![\d/])(?<!\d[.,])\b(\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")\b(?:\s*\([^)]{1,20}\))?\s*"
 
 
 def number(s: str) -> float:
@@ -143,13 +143,14 @@ def _fill_areas(x: Listing, texts: list[str]) -> None:
 # ---- rooms -----------------------------------------------------------------
 
 _BEDROOM = r"(?:quartos?|qtos?\.?|qts?\b\.?|dormit[óo]rios?|dorms?\.?)(?!\w)(?!\s+de\s+(?:empregad|servi[çc]))"
-_SUITE = r"su[íi]tes?\b"
+_SUITE = r"(?:(?:luxuosas?|amplas?|[óo]timas?|belas?)\s+)?su[íi]tes?\b"
+_ONE_OF_THEM = re.compile(r"\bum(?:a)?\s+del[ea]s\s+(?:(?:é|sendo|com)\s+)?(?:uma\s+)?su[íi]te\b", re.I)
 
 
 def rooms(text: str) -> tuple[int | None, int | None]:
     """(bedrooms, suites)."""
     suite = re.search(_COUNT + _SUITE, text, re.I)
-    suites = _count(suite.group(1)) if suite else None
+    suites = _count(suite.group(1)) if suite else 1 if _ONE_OF_THEM.search(text) else None
     bed = re.search(_COUNT + _BEDROOM, text, re.I)
     bedrooms = _count(bed.group(1)) if bed else None
     if not bed and (m := re.search(r"\bquartos\s*:\s*(\d)\b", text, re.I)):
@@ -171,6 +172,12 @@ def parking(text: str) -> int | None:
             return _count(m.group(1)) or None
     if re.search(r"(?<!n[ãa]o tem )(?<!sem )\b(?:com|possui|direito (?:ao uso de |[aà] ))\s*(?:uma\s+)?vaga\b", text, re.I):
         return 1
+    if (m := re.search(r"\bvagas(?:\s+de\s+garagem)?\s*:\s*(\d{1,2})\b", text, re.I)) and int(m[1]) <= 10:
+        return int(m[1]) or None  # more is the building's count
+    # "sala, 2 quartos + vaga", "apartamento e vaga de garagem"
+    for m in re.finditer(r"(?:\+|\be)\s*(?:uma\s+)?vaga\b(?!\s+(?:de|para)\s+(?:visit|defic|idos|mor))", text, re.I):
+        if not re.search(r"\b(?:sem|nem|n[ãa]o)\b[^.;]*$", text[max(0, m.start() - 80):m.start()], re.I):
+            return 1
     return None
 
 
@@ -666,8 +673,10 @@ def fill(x: Listing, *texts: str) -> Listing:
     if x.kind not in ("terreno", "rural", "garagem", "comercial"):  # a former clinic has no bedrooms
         for t in texts:
             bedrooms, suites = rooms(t)
-            if x.bedrooms is None and x.suites is None and (bedrooms or suites):
+            if x.bedrooms is None and x.suites is None:
                 x.bedrooms, x.suites = bedrooms, suites
+            elif x.suites is None and suites and suites <= x.bedrooms and bedrooms in (None, x.bedrooms):
+                x.suites = suites  # the page's own field gave the bedrooms, the text says how many are suites
     for attr, fn in (("parking", parking), ("commission", commission), ("matricula", matricula),
                      ("cartorio", cartorio), ("case_number", case_number), ("seller", seller),
                      ("financing", financing), ("fgts", fgts)):
@@ -677,6 +686,10 @@ def fill(x: Listing, *texts: str) -> Listing:
             if attr == "parking" and value and value > (10 if x.kind in ("apartamento", "casa") else 20):
                 value = None
             if value is not None:
+                setattr(x, attr, value)
+    for t in texts:
+        for attr, value in facts.read(fold(t), x.kind, x.suites).items():
+            if getattr(x, attr) in (None, ""):
                 setattr(x, attr, value)
     if x.share is None:
         headline = share(x.title) or share(x.address)

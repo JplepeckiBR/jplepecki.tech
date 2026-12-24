@@ -15,7 +15,7 @@ The single agreement between scrapers, pipeline, return estimate and page.
 ## Rules
 
 - **Unknown stays unknown.** Leave the field out. Never fill in a guess, and never use 0 for "not stated".
-- **Provenance.** `Listing.origin[field]` is `anuncio`, `edital`, `matricula` or `calculado`.
+- **Provenance.** `Listing.origin[field]` is `anuncio`, `edital`, `matricula`, `laudo`, `predio` (another listing in the building) or `calculado`.
 - **No personal data.** Never export names, CPF or contacts of debtors, owners or occupants, nor raw text
   that may hold them. Case number, matrícula number and company names (bank, auctioneer) are fine.
 - **Links** are exported only when they start with `https://` or `http://`. Photos are links, never copies.
@@ -33,7 +33,12 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `kind` | `apartamento` `casa` `terreno` `comercial` `rural` `garagem` `outro` |
 | `address` `complement` `condo` `neighbourhood` `city` `cep` | Where it is |
 | `area_private` `area_total` `area_land` | m² |
-| `bedrooms` `suites` `parking` | Counts |
+| `bedrooms` `suites` `bathrooms` `parking` | Counts. `bathrooms` includes those of the suites and is absent when the text doesn't settle it. Caixa's list writes only "WC", which is no count |
+| `floor` | In the source's words: `3º andar`, `4º pavimento` or `térreo`. The 4th pavimento is often the 3rd andar, so one is never turned into the other |
+| `built` | Year of construction: as stated, else the year of the occupancy permit (habite-se). `origin.built` is `predio` when it comes from other listings at the same street number that agree |
+| `storeys` | Storeys of the building in the city of Rio's street-number survey (`docs/fields.md`) |
+| `apparent_age` | Years, only when a valuation says so |
+| `condo_fee` `iptu` | Reais a month and reais a year. Current charges only, never arrears; absent when the period is not stated |
 | `share` | Percent of the property on sale, when below 100 |
 | `appraisal` | Seller's or court's valuation |
 | `rounds` | `[{n, date, start, min}]`, in date order. In a `venda_direta` with two rounds they are its two phases: `n` in phase order, `date` the end of the phase, and `start`, present only when a source states an opening date and hour, when it opens. `rounds`, `price`, `price_round`, `appraisal` and `modality` are one source's, never pieced together: the one, among the most authoritative, whose next round is soonest. It is `sources[0]`, and `case_number` is its own when it states one. Where other ads of that sale ask another minimum for a round, it is the seller's own figure, else one stated for the lot over one computed from a general rule, else the higher, always flagged `preco_divergente`. `appraisal` and `modality` it lacks come from the other ads of the same sale when they agree. Sources that differ on a date are flagged `data_divergente` |
