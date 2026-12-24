@@ -55,7 +55,7 @@ These PDFs name debtors, and many are scans, so a mistake could publish someone'
    `uv run python -m screener.photo_files URL_DO_EDITAL pasta/`. To publish it, add the fingerprint to
    `data/fotos-aprovadas.json`; the next refresh does the rest.
 
-Tried on 24 Dec 2026 on 15 PDFs (properties without a photo, and a sample of others): no property photo in any of them.
+Tried on 24 Dec 2026 on 16 PDFs (properties without a photo, and a sample of others): no property photo in any of them.
 
 ## Decisions
 
