@@ -82,7 +82,7 @@ def parse_detail(html: str, lot: dict) -> Listing:
     # "Descrição:" is the lot's own text; the sales terms follow.
     said = re.search(r"\nDescrição(?: do Bem)?:\s*(.*?)\n(?:Valor de Avaliação:|Lance Mínimo:|Considerações|Acesse o)", page, re.S)
     described = " ".join(said.group(1).split()) if said else ""
-    registry = re.search(r"\nMatrícula\n([\d.]+)\s*\(Cnpj Do Cartório [\d./-]+\s+Nome Do Cartório ([^)]+)\)\s*:(.*?)"
+    registry = re.search(r"\nMatrícula\n([\d.]+(?:-?[A-Z]{1,3}\b)?)\s*\(Cnpj Do Cartório [\d./-]+\s+Nome Do Cartório ([^)]+)\)\s*:(.*?)"
                          r"\[\.\.\.\]", page, re.S)
     extract = ""
     if registry:
