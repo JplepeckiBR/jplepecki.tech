@@ -57,3 +57,16 @@ def test_a_value_kept_from_a_failed_source_keeps_its_origin(tmp_path):
     opened, _ = export.assemble([new], [], tmp_path, status, today)
     assert (opened[0]["built"], opened[0]["suites"]) == (1998, 1)
     assert opened[0]["origin"] == {"built": "matricula"}  # today's own floor came from the ad
+
+
+def test_facts_do_not_raise_a_sources_rank():
+    """The tie between equal sources goes to the fuller one; reading more facts must not decide whose address is shown."""
+    from screener import dedupe
+    common = dict(kind="casa", city="Rio de Janeiro", price_1=900000.0, date_1="2099-01-10 10:00")
+    numbered = Listing("a", "https://a.example/1", "Casa", address="Rua das Acácias, 50", area_total=200.0, **common)
+    vague = Listing("b", "https://b.example/2", "Casa", address="Rua das Acácias", **common)
+    before = dedupe.merge([numbered, vague])[0]["address"]
+    vague.bathrooms, vague.floor, vague.condo_fee, vague.iptu, vague.built, vague.apparent_age = 3, "térreo", 900.0, 4000.0, 1990, 20
+    merged = dedupe.merge([numbered, vague])[0]
+    assert merged["address"] == before == "Rua das Acácias, 50"
+    assert (merged["bathrooms"], merged["built"]) == (3, 1990)

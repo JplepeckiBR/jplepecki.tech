@@ -676,7 +676,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     ranked = sorted((item(x) for x in members), key=lambda i: (
         not is_open(i.x, now),
         not i.x.share,  # who states the share for sale quotes its price; others may quote the whole property
-        i.rank, not any(d and not over(d, now) for d in (i.x.date_1, i.x.date_2)), -sum(bool(v) for v in vars(i.x).values()), i.x.url))
+        i.rank, not any(d and not over(d, now) for d in (i.x.date_1, i.x.date_2)), -sum(bool(v) for k, v in vars(i.x).items() if k not in facts.NAMES), i.x.url))
     every = [i.x for i in ranked]
     # A finished lot supplies nothing to one still on sale: the newer publication wins.
     best = [x for x in every if is_open(x, now)] or every
