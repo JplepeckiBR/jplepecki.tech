@@ -84,7 +84,6 @@ def test_a_tax_total_beside_another_registration_is_not_this_lots():
 def test_old_debts_the_buyer_does_not_pay():
     for text, both in (
             ("sub-rogando-se os débitos fiscais e de caráter propter-rem no respectivo preço", True),
-            ("o comprador recebe o bem, sendo a compra causa originária de aquisição, desembaraçado e livre de ônus", True),
             ("O condomínio outorgará, em favor do arrematante, quitação do débito condominial da unidade pelo produto "
              "do leilão.", False)):
         found = documents.debts(documents.fold(text))
@@ -154,3 +153,19 @@ def test_no_update_of_the_appraisal_is_read_into_a_denial_or_a_debt(said):
 def test_only_a_quarter_seized():
     said = "fica penhorado tão somente a proporção de 25% do imóvel objeto desta matrícula"
     assert legal.warnings(documents.fold(said), registry=True) == ["penhora_parcial"]
+
+
+def test_burdens_on_the_registry_are_not_debts():
+    portal = ("A compra de bens no Comprei é causa originária de aquisição de propriedade, portanto, o comprador recebe "
+              "o bem desembaraçado e livre de ônus em registro público, salvo disposição judicial em sentido diverso, "
+              "conforme art. 130 do CTN e art. 908, §1º do CPC.")
+    assert fields.debts(portal) == {} and documents.debts(documents.fold(portal)) == {}
+
+
+def test_art_130_and_municipal_taxes_cover_taxes_only():
+    for text in ("o comprador recebe o bem desembaraçado e livre de ônus em registro imobiliário. Eventuais créditos "
+                 "subrogam-se no preço da arrematação (art. 130, parágrafo único, do CTN)",
+                 "Determino que os débitos correspondentes às taxas municipais e IPTU existentes serão sub-rogados no "
+                 "preço da arrematação"):
+        assert documents.debts(documents.fold(text)) == {"debt_iptu": "vendedor"}, text
+

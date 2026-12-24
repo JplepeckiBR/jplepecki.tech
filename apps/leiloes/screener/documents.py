@@ -29,7 +29,7 @@ from .text import residence
 
 log = logging.getLogger(__name__)
 
-VERSION = 7  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 8  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -325,7 +325,7 @@ def occupancy(folded: str) -> str:
 
 
 _SUBROGATED = re.compile(r"sub-?\s?roga")
-_TAX = re.compile(r"\biptu\b|\btributari|\btributos?\b|\bfiscais\b|\bartigo 130\b|\bart\.? ?130\b")
+_TAX = re.compile(r"\biptu\b|\btributari|\btributos?\b|\bfiscais\b|\bart(?:igo|\.)?\s*130\b")
 _CONDO = re.compile(r"\bcondomini(?:o|ais|al)\b|\bpropter[\s-]*rem\b|\bcotas\b")
 _REMAINDER = re.compile(r"\b(?:remanescente|saldo devedor|excedente|que exceder\w*|nao (?:for|seja|sendo) suficiente"
                         r"|insuficien\w+|nao cobert\w+|ate o limite)\b")
@@ -340,8 +340,6 @@ _CLEARED = re.compile(r"\b(?:livres?|desembaracad[oa]s?) (?:e desembaracad[oa]s?
 _FROM_PRICE = re.compile(r"\bpreco tem o condao de satisfazer\b[^.;]{0,120}\bdebitos relativos ao bem\b")
 # "o condomínio outorgará, em favor do arrematante, quitação do débito condominial pelo produto do leilão"
 _SETTLED_BY_PRICE = re.compile(r"\bquitacao d[oe]s? debitos? [^.;]{0,90}?\bpelo produto d[ao] (?:leilao|arrematacao|venda)\b")
-# The federal Comprei platform's wording: "o comprador recebe o bem desembaraçado e livre de ônus"
-_FREE_OF_BURDENS = re.compile(r"causa (?:originaria )?de aquisicao[^;]{0,160}?desembaracado e livre de onus")
 _LATER = re.compile(r"transferencia|apos a|a partir d|posteriores|futur|itbi|imissao")
 
 
@@ -374,8 +372,6 @@ def debts(folded: str) -> dict:
             general = False
         elif _CLEARED.search(s) or _FROM_PRICE.search(s):
             value, general = "vendedor", False
-        elif _FREE_OF_BURDENS.search(s):  # free of every burden: tax and condominium alike
-            value, general, tax, condo = "vendedor", True, True, True
         else:
             continue
         # What an exception names is not cleared by the rest of the sentence.
