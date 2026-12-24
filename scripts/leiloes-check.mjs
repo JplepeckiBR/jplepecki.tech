@@ -117,6 +117,9 @@ for (const width of [320, 390, 768, 1440]) {
 
 await step('the default view is a preset, and everything else is one tap away', async () => {
   const page = await visit();
+  assert.equal(await page.locator('[data-preset="top"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-sort]').inputValue(), 'ajustado');
+  await page.locator('[data-preset="alto"]').click();
   assert.equal(await page.locator('[data-preset="alto"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await count(page), 3, 'no minimum price: the cheap flat is in');
   assert.equal(await page.locator('[data-sort]').inputValue(), 'preco_desc');
@@ -129,7 +132,7 @@ await step('the default view is a preset, and everything else is one tap away', 
 });
 
 await step('presets, neighbourhood chips and the address bar', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   await page.locator('[data-preset="terrenos"]').click();
   assert.equal(await count(page), 1);
   assert.match(page.url(), /\?p=terrenos$/);
@@ -147,6 +150,14 @@ await step('presets, neighbourhood chips and the address bar', async () => {
   assert.equal(await count(page), 2, 'the last search is remembered');
   await page.context().close();
   await shared.context().close();
+});
+
+await step('links made before "how it is sold" still filter', async () => {
+  const page = await visit({ url: `${PAGE}?v=venda_direta` });
+  assert.equal(await count(page), 1);
+  await page.locator('[data-open="filters"]').click();
+  assert.equal(await page.locator('[name="hows"][value="direta"]').isChecked(), true);
+  await page.context().close();
 });
 
 await step('return presets leave low confidence out and say so', async () => {
@@ -173,7 +184,7 @@ await step('the flip search leaves out the occupied and keeps those that do not 
 });
 
 await step('a new place search replaces the previous one', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   await page.route('https://viacep.com.br/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ uf: 'RJ', bairro: 'Leblon', localidade: 'Rio de Janeiro' }) }));
   await page.locator('[data-q]').fill('22440-000');
   await page.waitForFunction(() => new URLSearchParams(location.search).get('b') === 'Leblon');
@@ -242,7 +253,7 @@ await step('sorting and more results', async () => {
 });
 
 await step('an opened listing: sections, safe links, text stays text, settings apply at once', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   const card = page.locator('.lx-card[data-id="aaaaaaaaaaaa"]');
   await card.locator('.lx-card__main h2').click();
   assert.equal(await card.locator('.lx-section').count(), 6);
@@ -272,7 +283,7 @@ await step('saving a listing and the saved filter', async () => {
 });
 
 await step('language toggle and glossary', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   await page.locator('[data-lang="en"]').click();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.match(await page.locator('h1').innerText(), /Property auctions/);
