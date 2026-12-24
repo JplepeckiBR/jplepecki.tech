@@ -11,7 +11,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import fields
+from . import documents, fields
 from .dedupe import leftovers, over, price_of
 
 OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
@@ -161,10 +161,12 @@ def _reprice(record: dict, now: str) -> None:
 _DOCUMENT = {"edital": "edital_url", "matricula": "registry_url"}
 
 
-def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]], last: str, today: str) -> None:
+def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]], last: str, today: str, outdated: bool) -> None:
     """A document that could not be read today says nothing new: keep what it said before, if it is still the
     same file, this run got nothing for the field and it was read not too long ago. `kept` records when."""
     for name, origin in old.get("origin", {}).items():
+        if outdated and name == "debts":
+            continue  # read under other rules, which may have said the opposite: who pays is never guessed
         link = _DOCUMENT.get(origin)
         url = link and old.get(link)
         if not url or record.get(link) != url or not any((url, s["url"]) in unread for s in record["sources"]):
@@ -212,9 +214,10 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
     found = identify(fresh, was_open + [r for r in was_past if r["id"] not in {o["id"] for o in was_open}], today)
     open_ids = {r["id"] for r in was_open}
     last = read(folder, COVERAGE).get("updated", "")[:10] or today
+    outdated = read(folder, COVERAGE).get("rules") != documents.VERSION
     for record in opened:
         if old := found.get(record["id"]):
-            _keep_unread(record, old, unread or set(), last, today)
+            _keep_unread(record, old, unread or set(), last, today, outdated)
     for record in opened:
         old = found.get(record["id"])
         if not old or record["id"] not in open_ids:
@@ -272,7 +275,7 @@ def coverage(opened: list[dict], past: list[dict], status: dict[str, dict], merg
                         "fill": fill_rates(own)})
     run = {"updated": updated, "listings": len(opened), "past": len(past), "merged": merged,
            "sources": {s["name"]: s["count"] for s in sources}, "fill": fill_rates(opened)}
-    return {"updated": updated, "listings": len(opened), "past": len(past), "merged": merged,
+    return {"updated": updated, "rules": documents.VERSION, "listings": len(opened), "past": len(past), "merged": merged,
             "fill": run["fill"], "sources": sources,
             "history": (before.get("history", []) + [run])[-HISTORY:]}
 

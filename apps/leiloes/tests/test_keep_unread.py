@@ -12,7 +12,8 @@ OLD = {"id": "a" * 12, "first_seen": "2027-01-01", "kind": "apartamento", "addre
        "origin": {"cartorio": "matricula", "matricula": "matricula", "debts": "matricula"}}
 
 
-def today(tmp_path, unread, **new):
+def today(tmp_path, unread, rules=documents.VERSION, **new):
+    (tmp_path / export.COVERAGE).write_text(json.dumps({"rules": rules}), encoding="utf-8")
     (tmp_path / export.OPEN).write_text(json.dumps({"listings": [OLD]}), encoding="utf-8")
     record = {"kind": "apartamento", "address": "Rua das Amostras, 1", "city": "Rio de Janeiro", "sale": "leilao",
               "registry_url": URL, "sources": [{"name": "Franco Leilões", "url": PAGE}]} | new
@@ -24,6 +25,11 @@ def test_an_unread_document_keeps_what_it_said_before(tmp_path):
     out = today(tmp_path, {(URL, PAGE)})
     assert (out["cartorio"], out["matricula"], out["debts"]) == ("9º Ofício", "100", {"iptu": "vendedor"})
     assert out["origin"] == OLD["origin"]
+
+
+def test_debts_read_under_older_rules_are_not_kept(tmp_path):
+    out = today(tmp_path, {(URL, PAGE)}, rules=documents.VERSION - 1)
+    assert "debts" not in out and out["matricula"] == "100"
 
 
 def test_a_read_document_or_a_new_one_replaces_it(tmp_path):
