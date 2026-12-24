@@ -750,6 +750,13 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         # An ad with no date at all may be left over from another sale: it does not set a figure.
         if _agreed_minimums(rounds, lead, peers):
             disputed.add("price")
+        # A sale open today at a lower price comes before any round still to come: its price is the minimum now.
+        open_now = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
+        shown = price_of(rounds, now)[0]
+        if open_now and shown and open_now.price_1 < shown and not _close(open_now.price_1, shown, 0.005):
+            lead, rounds = open_now, _rounds(open_now)
+            same_sale = [lead] + [x for x in same_sale if x is not lead]
+            disputed.add("price")
         put("rounds", rounds)
         price, n = price_of(rounds, now)
         put("price", price)

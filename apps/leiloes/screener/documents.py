@@ -342,7 +342,7 @@ _LATER = re.compile(r"transferencia|apos a|a partir d|posteriores|futur|itbi|imi
 
 # "não se sub-rogam no preço", "sem quitação pelo vendedor": the clause says the opposite of a clearance.
 NOT_CLEARED = re.compile(
-    r"\b(?:nao|nem|sem)\s+(?:(?:se|serao|sera|sao|e|estao|estarao|havera|ha|ocorre|ocorrera|a)\s+){0,3}"
+    r"\b(?:nao|nem|sem)\s+(?:(?:se|serao|sera|sao|e|estao|estarao|havera|ha|ocorre|ocorrera|a|fica|ficam|ficara|ficarao)\s+){0,3}"
     r"(?:sub-?\s?rog\w+|livres?\b|desembaracad\w+|quitad\w+|abatid\w+|(?:por conta|de responsabilidade)\s+d[oe]\s+"
     r"(?:vendedor|comitente))|\bsub-?\s?rogacao\b[^,.;]{0,20}\bnao\s+(?:se aplica|ocorr|havera)")
 _EXCEPT = re.compile(r"\b(?:excecao|exceto|salvo|com excecao)\b")

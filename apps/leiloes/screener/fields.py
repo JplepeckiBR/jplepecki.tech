@@ -302,10 +302,17 @@ def debts(text: str) -> dict:
     """Who pays IPTU and condominium arrears, and how much they are, when the text says."""
     out: dict = {}
     who: dict[str, set] = {"iptu": set(), "condo": set()}
+    text = re.sub(r"IPTU\s+anual\s*:?\s*R\$\s*[\d.]+(?:,\d\d)?", " ", text, flags=re.I)  # the yearly tax, not a debt
     for s in _sentences(text):
         topics = [k for k, p in _TOPIC.items() if re.search(p, s, re.I)]
         if not topics:
             continue
+        # "Salvo os débitos de condomínio, todos serão sub-rogados": what opens the sentence is left out of the rest.
+        if m := re.match(r"\s*(?:salvo|exceto|com\s+exce[çc][ãa]o)\b([^,]*),(.*)", s, re.I | re.S):
+            topics = [k for k in topics if not re.search(_TOPIC[k], m[1], re.I)]
+            s = m[2]
+            if not topics:
+                continue
         # "the buyer pays the charges, except IPTU, which comes out of the price"
         exception = re.split(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, maxsplit=1, flags=re.I)
         if len(exception) > 1 and re.search(_NOT_BUYER, exception[1], re.I):
@@ -318,6 +325,12 @@ def debts(text: str) -> dict:
         elif re.search(r"\b(?:arrematante|comprador|adquirente)\s+n[ãa]o\s+(?:\w+\s+){0,2}?(?:arcar|respond|pagar|"
                        r"ser[áa]\s+respons|[ée]\s+respons)", s, re.I):
             continue
+        # "the seller pays up to the auction, the buyer from then on": what is owed today is the seller's.
+        elif re.search(r"(?:(?:por\s+conta|responsabilidade)\s+d[oe]|quitad[oa]s\s+pel[oa])\s+(?:vendedor|comitente)"
+                       r"(?:\s+vendedor[a]?)?\s+at[ée]\s+[ao]\s+(?:data|dia|encerramento|leil|arremata|posse|assinatura)",
+                       s, re.I):
+            for k in topics:
+                who[k].add("vendedor")
         # "from the auction date on, the buyer pays" says nothing about arrears.
         elif re.search(_BUYER, s, re.I) and not re.search(r"a\s+partir\s+d[aeo]|posterior", s, re.I):
             for k in topics:
