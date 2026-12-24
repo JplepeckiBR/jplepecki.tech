@@ -14,7 +14,9 @@ from .auctioneer import complete, kind, post
 from .common import company, is_closed, photos, plain
 
 SITES = {"Rio Leilões": "https://www.rioleiloes.com.br", "HD Leilões": "https://www.hdleiloes.com.br",
-         "Fábio Leilões": "https://www.fabioleiloes.com.br", "Gilson Leilões": "https://www.gilsonleiloes.com.br"}
+         "Fábio Leilões": "https://www.fabioleiloes.com.br", "Gilson Leilões": "https://www.gilsonleiloes.com.br",
+         "Carlo Ferrari Leilões": "https://www.carloferrarileiloes.com.br", "Deonízia Leilões": "https://www.deonizialeiloes.com.br",
+         "Giordano Leilões": "https://www.giordanoleiloes.com.br", "Rigolon Leilões": "https://www.rigolonleiloes.com.br"}
 MAX_PAGES = 20
 
 

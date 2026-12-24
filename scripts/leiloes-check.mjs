@@ -833,6 +833,18 @@ step('ordering the matrícula: a button when the listing says which, otherwise w
   await bare.page().context().close();
 });
 
+step('Fontes não lidas: every source that refuses us is named, with a safe link', async () => {
+  const page = await visit({ url: `${PAGE}?tela=ajustes`, ready: '[data-settings] input' });
+  const box = page.locator('[data-unread]');
+  await box.locator('summary').click();
+  const links = await box.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.rel, a.target]));
+  assert.ok(links.length > 30);
+  for (const [href, rel, target] of links) assert.ok(/^https:\/\//.test(href) && rel.includes('noopener') && target === '_blank', href);
+  assert.match(await box.innerText(), /não aceitam leitura automática/);
+  await healthy(page, 'unread sources');
+  await page.context().close();
+});
+
 step('the matrícula, free first: the copy, its age, the burdens the notice cites, and the paid order behind it', async () => {
   const day = (n) => new Date(Date.now() - 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
   const docs = async (extra) => {

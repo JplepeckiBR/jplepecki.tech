@@ -1,6 +1,6 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** nothing is left to build. Check that a full refresh runs by itself after 11:08 UTC on 25 Dec (PR 66); starting one by hand before then moves that time, then answer the questions below.
+**Next step if this stops:** nothing is left to build. After the next full refresh, write in `sources.md` and `matricula.md` how many listings and free copies there are (item 23). Check that a full refresh runs by itself after 11:08 UTC on 25 Dec (PR 66); starting one by hand before then moves that time, then answer the questions below.
 
 | # | Item | State | Session |
 |---|---|---|---|
@@ -15,7 +15,9 @@
 | 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
 | | Daily refresh | works by hand; first scheduled start seen 24 Dec, 15:54 UTC, skipped as the data was fresh; a full automatic refresh not yet seen | this one |
 | 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
-| 22 | Renovation presets R$ 1,000 / 2,000 / 3,000, default 2,000 | in PR; "Melhores negócios" goes from 6 to 1 and Flip rápido from 382 to 11 (`apps/leiloes/docs/estimate.md`) | items 22 and 23 |
+| 22 | Renovation presets R$ 1,000 / 2,000 / 3,000, default 2,000 | live (PR 70); "Melhores negócios" goes from 6 to 1 and Flip rápido from 382 to 11 (`apps/leiloes/docs/estimate.md`) | items 22 and 23 |
+| 22, 23 | Matrícula: the seller's free copy first, then the portal with number and office copied | merged (PR 71); paid routes only documented (`apps/leiloes/docs/matricula.md`) | items 22 and 23 |
+| 23 | RJ source inventory, coverage, 16 more auctioneers, "Fontes não lidas" | PR 74; `apps/leiloes/docs/sources.md` | items 22 and 23 |
 | 7 | Everything on GitHub | done with this PR (68) | all |
 
 ## Numbers (24 Dec, 15:08 UTC)
@@ -41,6 +43,11 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 - An auction whose page does not say judicial or extrajudicial gets the "?" icon.
 - Closed cards never write the sale type, so rounds read "1ª data" and a court's appraisal reads "Avaliação do processo".
 
+- Copies of the matrícula are linked, never republished: they name owners and debtors (item 23).
+- Caixa's copy is linked from its property number, though its list does not state the link: 36 of 36 random ones were the right property.
+- A burden is shown only when no sentence of the notice speaks of lifting it. Missing one is better than showing a dead one.
+- Added under the rule of item 10 (robots.txt names AI crawlers, not our reader): BSP, Ricardo Corrêa, Frederico, Pedro Castro, Tostes, Marcos Costa, Octavio Vianna, Onildo Bastos, Carlo Ferrari, Deonízia. The other 6 new ones name none.
+- Nexus and Spy Leilões were compared by their public totals only: their terms forbid automatic reading.
 - A building's own sales set its price even when far below the neighbourhood. The rule that ignored them predicted 2.18 times what was paid, against 0.93 without it.
 - When sources disagree about the phase of a direct sale, the higher price is shown, with a warning. A site's lowest possible price is not today's price.
 - Only part seized is not the same as only part sold; each has its own warning.
@@ -68,6 +75,7 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 
 ## Questions for JP
 
+- May we write to the sites that refuse us? Who and what to ask is in `apps/leiloes/docs/sources.md`; six of the nine that block GitHub share one platform.
 - Renovation now follows the buyer's answer (default R$ 2,000/m², item 22). A full, furnished renovation should also raise the resale price or the rent; the sum ignores that. By how much?
 - The page says "cabem no seu lance máximo", as the brief asks. After the check above, would "passam na primeira conta" be more honest?
 - Do you want street photos from Mapillary? It needs a free token saved as the secret `MAPILLARY_TOKEN`.

@@ -20,6 +20,18 @@ SITES = {
     # silasleiloeiro.lel.br and andersonleiloeiro.lel.br are one shared catalogue.
     "Silas e Anderson Leiloeiros": ("https://www.silasleiloeiro.lel.br", "Silas e Anderson"),
     "Alexandre Costa Leilões": ("https://www.alexandrecostaleiloes.com.br", "Alexandre Costa"),
+    "BSP Leilões": ("https://www.bspleiloes.com.br", "Bianca Soares Pais de Carvalho"),
+    "Ricardo Corrêa Leilões": ("https://www.ricardocorrealeiloes.com.br", "Ricardo Corrêa"),
+    "Frederico Leilões": ("https://www.fredericoleiloes.com.br", "Frederico Krausegg"),
+    "Pedro Castro Leilões": ("https://www.pedrocastroleiloes.com.br", "Pedro Castro"),
+    "Brites Leiloeiro": ("https://www.britesleiloeiro.com.br", "Antonio Claudio Brites"),
+    # Nothing in RJ on 24 Dec 2026, but they are RJ auctioneers and their lists can be read.
+    "Ana Lúcia Leiloeira": ("https://www.analucialeiloeira.com.br", "Ana Lúcia Gomes de Sá"),
+    "Tostes Leiloeiro": ("https://www.tostesleiloeiro.com.br", "Celso Tostes"),
+    "Marcos Costa Leiloeiro": ("https://www.marcoscostaleiloeiro.com.br", "Marcos Costa"),
+    "Octavio Vianna": ("https://www.octaviovianna.lel.br", "Octavio Vianna"),
+    "Onildo Bastos": ("https://www.onildobastos.com.br", "Onildo Bastos"),
+    "Leiloeira Silvani": ("https://www.leiloeirasilvani.com.br", "Silvani Lopes Dias"),
 }
 MAX_PAGES = 30
 _DATES = re.compile(r"\d\d/\d\d/\d{4}")
@@ -117,7 +129,8 @@ def parse_detail(html: str, card: dict, source: str, base: str, auctioneer: str,
         x.city, x.neighbourhood = geo.locate(title)
         if not x.neighbourhood and x.city in ("", geo.RIO):
             x.city, x.neighbourhood = geo.locate(address, title)
-        x.matricula = fields.matricula(described) or fields.matricula(note)
+        # `described` ends at the first "LOTE", which may be the land's own name; the block is about this lot only.
+        x.matricula = fields.matricula(described) or fields.matricula(note) or fields.matricula(body)
         x.occupancy = text.occupancy(title, described, note)
         if x := complete(x, f"{described} {note}"[:3000], note):
             found.append(x)
