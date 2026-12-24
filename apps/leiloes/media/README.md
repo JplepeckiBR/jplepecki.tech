@@ -4,8 +4,10 @@ A 60–90 s video in Brazilian Portuguese of the live tool, recorded from jplepe
 (1920×1080) and 9:16 (1080×1920, its own layout, for phones). Every number is read from the live data and page when
 the video is made.
 
-The flow: problem → the day's page → "Alto padrão" in Explorar → a Barra listing (type, photo, appraisal, occupancy) → the months slider
-and the maximum bid → "Pedir matrícula" (tapped, without leaving the site) → caveat and address.
+The flow: problem → Hoje on the buyer's profile (how many are open, how many fit) → a Barra or Leblon home tapped there →
+type of sale, appraisal, occupancy and its warning → the maximum and the months slider → "Pedir matrícula" (tapped, without
+leaving the site) → caveat and address. When nothing in the profile fits, the narration says so, and when no period on the
+slider makes the price fit, it says that too.
 
 ## Set up, once
 
@@ -29,7 +31,7 @@ run downloads the Whisper `small` model (free, MIT).
 From the repo root (about 3 minutes on 24 cores):
 
 ```sh
-node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID
+node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID, --cover X,Y,W,H, --early DAYS
 ```
 
 | Variable | Default |
@@ -44,18 +46,12 @@ Output, in `VIDEO_DIR` (not committed), with `16x9` and `9x16` for each:
 
 ## The example listing
 
-Chosen by rule among the Barra da Tijuca apartments and houses of "Alto padrão Rio": estimate with medium or high
-confidence, appraisal, matrícula, cartório, a photo that loads, not stated as occupied, no warning that sources disagree
-or that only a share or rights are sold. First come those whose next date is three weeks away or more, then those priced
-R$ 4–15 million, then the highest price. The log line `facts` shows the choice
-(`example`), how many met the rule (`fitting`) and whether it is in the range (`inRange`) and
-far enough ahead (`lasts`).
+The first card on Hoje that is a home in Barra da Tijuca or Leblon with an estimate, appraisal, matrícula, cartório and a
+photo that loads. Its warnings are allowed when the script has a sentence for them (`ALERTS` in `make-video.mjs`); one it
+can't explain rules the listing out. The log line `facts` shows the choice (`example`), how many are in the profile
+(`followed`), fit (`fitting`) and have no estimate (`unpriced`), and whether no period makes it fit (`never`).
 
-Among equals, a photo the page labels "site" comes before one labelled "Caixa" (usually the building or the street), and
-"ilustrativa" comes last. Nothing is cropped, so a label the page
-puts on a photo stays.
-
-`--listing ID` forces one listing (same requirements, any neighbourhood with a chip; it may be occupied). If its
+`--listing ID` forces another card of Hoje (same requirements, any neighbourhood). If its
 maximum bid is below the minimum at the first period, the narration says so before anything else; when the two are the
 same to the thousand, it says there is no room to bid higher, then shows a slower sale and a faster one.
 
@@ -68,7 +64,11 @@ updated, so the minimum may rise; use it when the notice says so.
 In the recording only, by editing the page at capture time: every address is cut to its street name (no house, flat,
 block or lot number), the complement, condominium, CEP and court case rows are removed, a matrícula number loses its last three
 digits, the floating explanation boxes stay shut, and the thumbnails of the other listings are slightly blurred (some
-are adverts with the flat number printed in the picture). The example's own photos stay sharp: look at them. Before
+are adverts with the flat number printed in the picture). The example's own photos stay sharp: look at them. If the first
+one shows a house number, `--cover X,Y,W,H` (fractions of the picture) blurs that part.
+
+`--early DAYS`: use it when the notice says that in the first DAYS days only an offer at the full appraisal closes the
+sale. Without that sentence the minimum price alone would mislead. Before
 each frame the run stops if a number follows a street name on screen (names such as "Rua 24 de Maio" pass) or if a
 box is open. The rules are in `address.mjs`.
 
@@ -83,7 +83,7 @@ Tests of the address and bidding-round rules: `node --test apps/leiloes/media/me
 
 It fails, naming the scene and the step, rather than showing something else:
 
-- something is missing: a preset or chip, a listing that meets the rule, a section, its photos, the slider,
+- something is missing: the profile or a listing that meets the rule on Hoje, a section, its photos, the slider,
   "Pedir matrícula"; or a tap would miss, or a caption does not fit;
 - a photo on screen did not load;
 - the page's text disagrees with the data on minimum bids, appraisal, area, sale type or occupancy;
@@ -91,9 +91,9 @@ It fails, naming the scene and the step, rather than showing something else:
 - the video would be shorter than 60 s or longer than 90 s (longer numbers and two bidding rounds make longer
   sentences).
 
-It selects mostly by `data-` attributes and roles; keep `data-nav`, `data-open`, `data-hood`, `data-see`, `data-list`,
-`data-id`, `data-section`, `data-row`, `data-state`, `data-weak`, `data-max`, `data-registry` and `data-order` on the page,
-and the classes `lx-detail__title`, `lx-detail__line`, `lx-meta`, `lx-tags`, `lx-tile`, `lx-flags`, `lx-math`,
+It selects mostly by `data-` attributes and roles; keep `data-hoje`, `data-profile-line`,
+`data-unpriced`, `data-id`, `data-section`, `data-row`, `data-max`, `data-registry` and `data-order` on the page,
+and the classes `lx-stat`, `lx-list`, `lx-head`, `lx-hero__cell`, `lx-hero__conf`, `lx-detail__title`, `lx-detail__line`, `lx-meta`, `lx-tags`, `lx-tile`, `lx-flags`, `lx-math`,
 `lx-hero__slider`, `lx-hero__max` and `lx-hero__rounds`.
 
 ## Check before sending, frame by frame

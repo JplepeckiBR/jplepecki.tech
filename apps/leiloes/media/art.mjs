@@ -27,7 +27,9 @@ export const page = (body, script = '') =>
   `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${CSS}</style><body>${body}<script>${script}</script></body></html>`;
 
 // A line never breaks inside "R$ 700 mil".
-export const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ ([\d.,]+)(?: (?=mi))?/g, (all, n) => `R$\u00a0${n}${all.endsWith(' ') ? '\u00a0' : ''}`);
+export const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ ([\d.,]+)(?: (?=mi))?/g, (all, n) => `R$\u00a0${n}${all.endsWith(' ') ? '\u00a0' : ''}`)
+  // A number stays with the word it counts: "5 ficaram", "24 meses".
+  .replace(/(?<!R\$\u00a0[\d.,]*)(\d) (?=[a-zà-ú])/g, '$1\u00a0');
 
 /** The two videos: their size, and where the phone's screen sits. Each has its own layout. */
 export const FORMATS = {
@@ -51,13 +53,13 @@ const round = (x, y, w, h, r) =>
 
 /** The caption beside (16:9) or above (9:16) the phone, with live figures while the slider moves. */
 /** The end card shows what the voice says. */
-export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, que traz as regras do leilão.';
+export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, com as regras da venda.';
 
 /** `moving`: the slider is between two periods, so the sentence about one of them makes way for the figures. */
 export function caption(format, { kicker, text, readout, moving }) {
   const tall = format === '9x16';
   const figures = readout ? `
-    <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · lance máximo estimado</div>
+    <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · ${readout.what}</div>
     <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:${readout.level ? '#1c2320' : readout.short ? '#8f2d1f' : '#1d5a3c'}">≈ ${escape(readout.maximum)}</div>
     <div class="mono" style="font-size:${tall ? 28 : 30}px;margin:6px 0 ${tall ? 16 : 40}px">${readout.label} ${escape(readout.minimum)}</div>` : '';
   const size = tall ? (readout ? 44 : 56) : (readout ? 48 : 64);

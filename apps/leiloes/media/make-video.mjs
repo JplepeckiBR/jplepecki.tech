@@ -1,5 +1,5 @@
 // Records the live auction tool and builds the demo video. See README.md.
-//   node apps/leiloes/media/make-video.mjs [--voice cadu|faber|jeff] [--listing ID] [--appraised YEAR]
+//   node apps/leiloes/media/make-video.mjs [--voice cadu|faber|jeff] [--listing ID] [--appraised YEAR] [--cover X,Y,W,H] [--early DAYS]
 // Writes a 16:9 and a 9:16 video.
 import { execFile } from 'node:child_process';
 import { link, mkdir, rm, stat, writeFile, readFile } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import * as art from './art.mjs';
 import { streetName, strayNumber } from './address.mjs';
-import { farEnough, levelWith, roundsOf, longestThatFits } from './rules.mjs';
+import { levelWith, roundsOf, longestThatFits } from './rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = process.env.VIDEO_SITE ?? 'https://jplepecki.tech/tools/leiloes/';
@@ -28,6 +28,13 @@ const forced = process.argv.includes('--listing') ? process.argv[process.argv.in
 const appraised = process.argv.includes('--appraised') ? Number(process.argv[process.argv.indexOf('--appraised') + 1]) : null;
 if (appraised !== null && !(appraised > 2000 && appraised < 2100)) throw new Error('--appraised needs a year');
 if (appraised && !forced) throw new Error('--appraised is about one listing: give --listing too');
+// Seen by a person in the example's first photo: the part that shows a house or flat number, in fractions of the picture.
+// From the notice: in the first DAYS days, only an offer at the full appraisal closes a direct sale.
+const EARLY = process.argv.includes('--early') ? Number(process.argv[process.argv.indexOf('--early') + 1]) : null;
+if (EARLY !== null && !(Number.isInteger(EARLY) && EARLY > 0 && forced)) throw new Error('--early needs whole days, read in the notice of the --listing');
+const cover = process.argv.includes('--cover') ? process.argv[process.argv.indexOf('--cover') + 1].split(',').map(Number) : null;
+if (cover && !(cover.length === 4 && cover.every((n) => n >= 0 && n <= 1))) throw new Error('--cover needs X,Y,W,H between 0 and 1');
+if (cover && !forced) throw new Error('--cover is about one photo: give --listing too');
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const started = Date.now();
@@ -47,10 +54,7 @@ const data = JSON.parse(body);
 const byId = new Map(data.listings.map((l) => [l.id, l]));
 
 const PHONE_VIEW = { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-const BARRA = 'Barra da Tijuca';
-/** The example listing is preferably in this price range; otherwise the dearest that meets the other rules. */
-const PREFERRED = [4e6, 15e6];
-const LATER = [36, 48]; // months the slider moves to; when the default period is already too long, 36 and then the longest that fits
+const LATER = [36, 48]; // months the slider moves to when the listing fits; when it does not, see probe()
 const DRAG = 0.8; // seconds the finger takes between two of them
 const SETTLE = 0.35; // added to the pause for it: the drag starts while the sentence before is ending
 
@@ -120,6 +124,18 @@ function forbidden() {
   return null;
 }
 
+/** The example's first photo with the covered part blurred, as the recorded page receives it. */
+async function coveredPhoto(url) {
+  const [from, to] = [path.join(BUILD, 'photo'), path.join(BUILD, 'photo-covered.jpg')];
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`the example's photo: HTTP ${answer.status}`);
+  await writeFile(from, Buffer.from(await answer.arrayBuffer()));
+  const [x, y, w, h] = cover;
+  await ffmpeg(['-i', from, '-filter_complex', `[0]split[a][b];[b]crop=iw*${w}:ih*${h}:iw*${x}:ih*${y},gblur=sigma=14[c];[a][c]overlay=W*${x}:H*${y}`, '-frames:v', '1', '-q:v', '2', to]);
+  return readFile(to);
+}
+const covered = cover && { url: byId.get(forced)?.photos?.[0], body: await coveredPhoto(byId.get(forced)?.photos?.[0]) };
+
 /** Every step names what it needs, so a change in the page says which step it broke. */
 async function need(step, locator, state = 'visible') {
   try {
@@ -140,6 +156,7 @@ async function open(browser, query, keep) {
   // Page timers (the slider's delay) advance with video time, not with the time a screenshot takes.
   await page.clock.install();
   await page.route('**/data/leiloes/leiloes.json', (route) => route.fulfill({ contentType: 'application/json', body }));
+  if (covered) await page.route(covered.url, (route) => route.fulfill({ contentType: 'image/jpeg', body: covered.body }));
   // The first visit's "how to read a row" note would push everything down.
   await context.addInitScript(() => localStorage.setItem('leiloes.v2.dica', 'true'));
   await page.goto(SITE + query, { waitUntil: 'load' });
@@ -151,21 +168,8 @@ async function open(browser, query, keep) {
   return page;
 }
 
-const countOf = async (page) => Number((await page.locator('[data-count] strong').innerText()).replace(/\D/g, ''));
-const ROWS = '[data-list] > li[data-id]';
-const rowOf = (page, id) => page.locator(`[data-list] > li[data-id="${id}"]`);
 const screenOf = (page, id) => page.locator(`.lx-detail[data-id="${id}"]`);
 const plain = (text) => text.replace(/\s+/g, ' ');
-
-/** The list loads 30 at a time as it is scrolled. */
-async function loadAll(page) {
-  for (let before = -1, now = 0; now !== before && now < 600;) {
-    before = now;
-    await page.locator(ROWS).last().scrollIntoViewIfNeeded();
-    await sleep(250);
-    now = await page.locator(ROWS).count();
-  }
-}
 
 const summaryOf = (screen, section) => screen.locator(`[data-section="${section}"] > summary`);
 const sliderOf = (screen) => screen.locator('.lx-hero__slider input');
@@ -200,58 +204,51 @@ async function photoOf(card) {
 
 // ---- read the numbers off the page, and pick the example listing by rule ----
 
-/** As the page labels its first photo: from the listing's own page (2) beats Caixa's street picture (1) beats illustrative (0). */
-const photoRank = (l) => (l.photos_illustrative?.includes(l.photos[0]) ? 0
-  : /venda-imoveis\.caixa\.gov\.br/.test(l.photos[0]) ? 1 : 2);
+/** What the narration has words for. Its warnings are told; one it cannot explain rules the listing out. */
+const ALERTS = {
+  penhora_parcial: 'Atenção: a penhora, bloqueio da Justiça, só atinge parte. Confirme o que está à venda.',
+  fracao: 'Atenção: está à venda só uma parte do imóvel.',
+  direitos: 'Atenção: vendem-se direitos, não a propriedade.',
+  acao_judicial: 'Atenção: há uma ação judicial sobre o imóvel.',
+  recurso_pendente: 'Atenção: há recurso pendente, e a venda pode ser desfeita.',
+  outro_leilao: 'Atenção: o imóvel também foi a leilão em outro processo.',
+};
+/** How the page's own tag for each of them starts. */
+const ALARM_TAG = { penhora_parcial: /^A penhora/, fracao: /parte|fração/i, direitos: /direitos/i, acao_judicial: /ação/i, recurso_pendente: /recurso/i, outro_leilao: /outro/i };
+const TOLD_BY_THE_PAGE = ['preco_divergente', 'data_divergente', 'area_divergente', 'avaliacao_atualizada', 'sujeito_aprovacao'];
 const usable = (l) => ['apartamento', 'casa'].includes(l.kind) && ['judicial', 'extrajudicial'].includes(l.modality)
   && (l.area_private || l.area_total) && l.neighbourhood && l.appraisal && l.price
-  && (!l.sale || l.sale === 'leilao') && !l.flags?.length && l.matricula && l.cartorio && l.photos?.length;
+  && (!l.sale || ['leilao', 'venda_direta'].includes(l.sale)) && (l.flags ?? []).every((f) => ALERTS[f] || TOLD_BY_THE_PAGE.includes(f))
+  && l.matricula && l.cartorio && l.photos?.length && roundsOf(l);
+const HOJE = '[data-hoje]';
+const cardOf = (page, id) => page.locator(`${HOJE} .lx-list > li[data-id="${id}"]`);
 
 async function probe() {
   const browser = await chromium.launch();
-  const page = await open(browser, '?tela=explorar');
+  const page = await open(browser, '');
   const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date(data.updated));
-  const name = await (await need('Alto padrão', page.locator('[data-preset-name]'))).innerText();
-  if (!/^alto padrão/i.test(name)) throw new Error(`Explorar opens on "${name}", not on Alto padrão`);
-  const high = await countOf(page);
-  await loadAll(page);
-  const cities = [...new Set(await page.$$eval(ROWS, (rows) => rows.map((row) => row.dataset.id)).then((ids) => ids.map((id) => byId.get(id)?.city)))].sort();
-  const where = { 'Rio de Janeiro': ', no Rio', 'Niterói,Rio de Janeiro': ', no Rio e em Niterói' }[cities.join()];
-  if (where === undefined) throw new Error(`Alto padrão lists homes in ${cities.join(', ')}: its count is not one of Rio and Niterói`);
-  await page.evaluate(() => scrollTo(0, 0));
-  // A listing forced with --listing brings its own neighbourhood.
-  const wanted = forced && byId.get(forced);
-  if (wanted && !roundsOf(wanted)) throw new Error(`--listing ${forced}: its bidding rounds are incomplete`);
-  if (forced && !(wanted && usable(wanted))) throw new Error(`--listing ${forced}: not a flat or house at auction with area, appraisal, matrícula, cartório and photo, free of warnings`);
-  await page.locator('[data-open="filters"]').click();
-  const chips = await page.$$eval('[data-hood]', (all) => all.map((e) => e.dataset.hood));
-  // "Recreio" is the chip for "Recreio dos Bandeirantes".
-  const inChip = (l, chip) => l.neighbourhood === chip || l.neighbourhood?.startsWith(`${chip} `);
-  const hood = wanted ? chips.find((chip) => inChip(wanted, chip)) : BARRA;
-  if (!hood) throw new Error(`--listing ${forced}: no neighbourhood chip for ${wanted.neighbourhood}`);
-  await (await need(`${hood} chip`, page.locator(`[data-hood="${hood}"]`))).click();
-  await (await need('see the results', page.locator('[data-see]'))).click();
-  const inHood = await countOf(page);
-  const query = new URL(page.url()).search;
-  await loadAll(page);
-  const strays = (await page.$$eval(ROWS, (rows) => rows.map((row) => row.dataset.id))).map((id) => byId.get(id)).filter((l) => !['Rio de Janeiro', 'Niterói'].includes(l?.city));
-  if (strays.length) throw new Error(`the ${hood} list has a home in ${strays[0]?.city}`);
-  // Good and medium confidence only: the page marks the rest as uncertain.
-  const listed = await page.$$eval(ROWS, (rows) => rows.map((row) => {
-    const mark = row.querySelector('.lx-verdict');
-    return { id: row.dataset.id, sure: !!mark && mark.dataset.state !== 'none' && !mark.hasAttribute('data-weak') };
-  }));
-  const fits = listed.filter((c) => c.sure).map((c) => byId.get(c.id))
-    .filter((l) => l && usable(l) && inChip(l, hood) && (forced ? l.id === forced : l.occupancy !== 'ocupado'))
-    .filter(roundsOf);
-  const inRange = (l) => l.price >= PREFERRED[0] && l.price <= PREFERRED[1];
-  const lasts = (l) => farEnough(l, data.updated);
-  fits.sort((a, b) => lasts(b) - lasts(a) || inRange(b) - inRange(a) || photoRank(b) - photoRank(a) || b.price - a.price);
+  const headline = plain(await (await need('the headline of Hoje', page.locator(`${HOJE} h1`))).innerText());
+  const none = /nenhum imóvel do seu perfil cabe/i.test(headline);
+  const fitting = none ? 0 : Number(headline.match(/há (\d+) imóve/i)?.[1]);
+  if (!Number.isInteger(fitting)) throw new Error(`cannot read how many fit in "${headline}"`);
+  // "Seu perfil: R$ 4,0 mi a R$ 15,0 mi, 15 bairros de alto padrão. mudar"
+  const line = plain(await (await need('the profile', page.locator('[data-profile-line]'))).innerText());
+  const [, from, to, hoods] = line.match(/R\$ ([\d,]+) mi a R\$ ([\d,]+) mi, (\d+) bairros de alto padrão/) ?? [];
+  if (!hoods) throw new Error(`cannot read the profile in "${line}"`);
+  const profile = { from: Number(from.replace(',', '.')), to: Number(to.replace(',', '.')), hoods: Number(hoods) };
+  const followed = Number(await page.locator(`${HOJE} .lx-stat strong`).first().innerText());
+  const unpriced = Number(await page.locator('[data-unpriced]').getAttribute('data-unpriced', { timeout: 1000 }).catch(() => 0));
+  const cards = await page.$$eval(`${HOJE} .lx-list > li[data-id]`, (rows) => rows.map((row) => row.dataset.id));
   let l;
-  for (const candidate of fits) if (await photoOf(rowOf(page, candidate.id))) { l = candidate; break; }
-  if (!l) throw new Error(`no listing in ${hood} meets the rule today (estimate, appraisal, matrícula, cartório, photo, not occupied, no warnings)`);
+  for (const id of forced ? [forced] : cards) {
+    const candidate = byId.get(id);
+    if (!cards.includes(id) || !candidate || !usable(candidate) || !(forced || /^(Barra da Tijuca|Leblon)$/.test(candidate.neighbourhood))) continue;
+    if (await photoOf(cardOf(page, id))) { l = candidate; break; }
+  }
+  if (!l) throw new Error(`${forced ?? 'no listing in Barra or Leblon'}: not on a card of Hoje (${cards.join(', ')}) with area, appraisal, matrícula, cartório, a photo and only warnings the script can explain`);
+  const hood = l.neighbourhood;
 
-  await rowOf(page, l.id).locator('a').click();
+  await cardOf(page, l.id).locator('a').click();
   const screen = await need('the property screen', screenOf(page, l.id));
   for (const section of ['return', 'auction']) await (await need(`section ${section}`, summaryOf(screen, section))).click();
   await (await need('how the maximum bid is worked out', screen.locator('.lx-math > summary'))).click();
@@ -266,7 +263,9 @@ async function probe() {
   const area = `${br(Math.round(l.area_private || l.area_total))} m²`;
   if (!plain(await screen.locator('.lx-detail__title').innerText()).includes(area)) throw new Error(`the page does not show the area ${area}`);
   const sale = plain(await (await need('sale type', screen.locator('.lx-detail__line'))).innerText());
-  const judged = /extrajudicial/i.test(sale) ? 'extrajudicial' : /\bjudicial\b/i.test(sale) ? 'judicial' : null;
+  const direct = l.sale === 'venda_direta';
+  if (direct !== /^venda direta/i.test(sale)) throw new Error(`the page shows the sale as "${sale}", the data says ${l.sale}`);
+  const judged = direct ? l.modality : /extrajudicial/i.test(sale) ? 'extrajudicial' : /\bjudicial\b/i.test(sale) ? 'judicial' : null;
   if (judged !== l.modality) throw new Error(`the page shows the sale as ${judged}, the data says ${l.modality}`);
   const stated = plain(await (await need('occupancy', occupancyOf(screen, l))).innerText());
   const expected = { livre: /^desocupado/i, ocupado: /^ocupado/i }[l.occupancy] ?? /ocupação não informada/i;
@@ -288,6 +287,7 @@ async function probe() {
   const maximum = [(await maximumOf(screen)).exact];
   let later = LATER;
   let fitsUntil = null;
+  let never = false; // no period on the slider makes the price fit
   if (levelWith(maximum[0], l.price)) later = [12, LATER[0]]; // one step each way from the minimum, the worse one last
   else if (maximum[0] < l.price) {
     const range = await slider.evaluate((e) => ({ min: Number(e.min), max: Number(e.max), step: Number(e.step) || 1 }));
@@ -298,16 +298,19 @@ async function probe() {
     }
     fitsUntil = longestThatFits(all, l.price);
     if (fitsUntil) later = [LATER[0], fitsUntil];
+    else if (all.every(([, value]) => value < l.price)) [never, later] = [true, [12, LATER[0]]]; // the best case, then a worse one
   }
   for (const m of later) {
     await setMonths(page, slider, m);
     maximum.push((await maximumOf(screen)).exact);
   }
+  const confidence = plain(await (await need('confidence', screen.locator('.lx-hero__conf'))).innerText()).match(/^Confiança (alta|média|baixa)/)?.[1];
+  if (!confidence) throw new Error('cannot read how sure the estimate is');
   await browser.close();
   if (!maximum.every((m) => m > 0)) throw new Error(`${l.id}: no bid reaches the target at some period, and the script has no sentence for that`);
   return {
-    high, where, resale, renovation, hood, inHood, query, example: l.id, price: l.price, months: [months, ...later], fitsUntil, maximum, baseRate, totalRate: total, alerts,
-    inRange: inRange(l), lasts: lasts(l), fitting: fits.length, updated: data.updated, morning: Number(hour) < 12,
+    profile, followed, fitting, unpriced, resale, renovation, confidence, hood, example: l.id, price: l.price, months: [months, ...later], fitsUntil, never, maximum, baseRate, totalRate: total, alerts, direct,
+    updated: data.updated, morning: Number(hour) < 12,
   };
 }
 
@@ -331,8 +334,10 @@ function words(n) {
     return (head === 1 ? 'mil' : `${words(head)} mil`) + (rest ? `${rest < 100 || rest % 100 === 0 ? ' e' : ''} ${words(rest)}` : '');
   }
   const head = Math.floor(n / 1e6);
-  return `${words(head)} ${head === 1 ? 'milhão' : 'milhões'}${n % 1e6 ? ` ${words(n % 1e6)}` : ''}`;
+  return `${words(head)} ${head === 1 ? 'milhão' : 'milhões'}${n % 1e6 ? `${joined(n % 1e6)} ${words(n % 1e6)}` : ''}`;
 }
+/** "quatro milhões e quinhentos mil", but "dois milhões quinhentos e dez mil". */
+const joined = (rest) => { const last = rest % 1000 || rest / 1000; return (rest < 1000 || rest % 1000 === 0) && (last < 100 || last % 100 === 0) ? ' e' : ''; };
 const br = (n) => n.toLocaleString('pt-BR');
 
 /** Money as the page shortens it (to the thousand, or to ten thousand over a million), with "cerca de" when that changed it. */
@@ -358,19 +363,19 @@ function script(f) {
   const appraisal = reais(l.appraisal);
   // The card says "estimado" and "≈" beside these, and the sentence before them says they are an estimate.
   const max = f.maximum.map(bare);
-  const resale = reais(f.resale);
+  const nearest = f.resale >= 1e6 ? Math.round(f.resale / 1e5) * 1e5 : f.resale; // an estimate this loose needs no more figures
+  const resale = nearest === f.resale ? reais(f.resale) : { text: `cerca de ${bare(nearest).text}`, say: `cerca de ${bare(nearest).say}` };
   const area = Math.round(l.area_private || l.area_total);
   const house = l.kind === 'casa';
-  const thing = `${house ? 'uma casa' : 'um apartamento'} de ${br(area)} m²`;
-  const spokenThing = `${house ? 'uma casa' : 'um apartamento'} de ${words(area)} metros quadrados`;
-  const sale = l.modality === 'judicial' ? 'É um leilão judicial: por ordem de um juiz.'
+  const sale = f.direct ? `Venda direta${l.modality === 'judicial' ? ' pela Justiça' : ''}: por proposta, não por leilão.`
+    : l.modality === 'judicial' ? 'É um leilão judicial: por ordem de um juiz.'
     : 'É um leilão extrajudicial: sem juiz, a pedido do credor.';
-  const court = l.modality === 'judicial' ? 'o valor fixado no processo' : 'o valor dado pelo vendedor';
+  const court = l.modality === 'judicial' ? 'Avaliação no processo' : 'Avaliação do vendedor';
   const occupancy = l.occupancy === 'livre' ? 'O anúncio diz que está desocupado.'
     : l.occupancy === 'ocupado' ? 'O anúncio diz que está ocupado.'
       // More months to sell, for getting someone out, is what lowers the maximum bid.
-      : `O anúncio não diz se está ocupado.${f.maximum[1] < f.maximum[0] ? ' Se houver alguém morando, o lance máximo cai.' : ' É preciso confirmar.'}`;
-  const hood = `${/^(Barra|Gávea|Lagoa)/.test(f.hood) ? 'Na' : /^(Flamengo|Leblon|Recreio|Joá|Leme|Itanhangá)/.test(f.hood) ? 'No' : 'Em'} ${f.hood}`;
+      : `O anúncio não diz se está ocupado.${f.maximum[1] < f.maximum[0] ? ' Se houver alguém morando, o lance máximo cai.' : ''}`;
+  const place = `${/^(Barra|Gávea|Lagoa)/.test(f.hood) ? 'na' : /^(Flamengo|Leblon|Recreio|Joá|Leme|Itanhangá)/.test(f.hood) ? 'no' : 'em'} ${f.hood}`;
   const trend = (a, b) => (b < a ? 'cai para' : b > a ? 'sobe para' : 'fica em');
   // Said once, at the first period whose maximum does not reach the minimum.
   const first = f.maximum.findIndex((m) => m < l.price && !levelWith(m, l.price));
@@ -386,47 +391,57 @@ function script(f) {
     return i === 0 ? { text: `${text} data, o mínimo ${past ? 'era' : 'é'} ${value.text}`, say: `${say} data, o mínimo ${past ? 'era' : 'é'} ${value.say}` }
       : { text: `n${text.slice(1)}, ${value.text}`, say: `n${say.slice(1)}, ${value.say}` };
   });
-  const under = (i, spoken) => (i === first ? `, abaixo do lance mínimo${spoken ? sayOfNow : ofNow}` : '');
+  const under = (i, spoken) => (i === first ? `, abaixo do ${f.direct ? 'preço' : `lance mínimo${spoken ? sayOfNow : ofNow}`}` : '');
   // Already short at the first period: say so before anything else about it, so it cannot pass for a good deal.
   const short = first === 0;
   const level = levelWith(f.maximum[0], l.price);
   const cue = (id, text, say = text) => ({ id, text, say });
   // The listing's alerts raise the target.
   const alert = f.totalRate === f.baseRate ? { text: '', say: '' }
-    : { text: `; com ${f.alerts === 1 ? 'um alerta' : `${f.alerts} alertas`}, ${f.totalRate}`, say: `; com ${f.alerts === 1 ? 'um alerta' : `${words(f.alerts)} alertas`}, ${rate(f.totalRate)}` };
-  const minimumLabel = staged ? `lance mínimo na ${now.n}ª data` : 'lance mínimo';
+    : { text: `; pelos riscos, ${f.totalRate}`, say: `; pelos riscos, ${rate(f.totalRate)}` };
+  const floor = f.direct ? 'preço' : 'mínimo';
+  const minimumLabel = f.direct ? 'preço mínimo' : staged ? `lance mínimo na ${now.n}ª data` : 'lance mínimo';
+  const alarm = (l.flags ?? []).map((flag) => ALERTS[flag]).find(Boolean);
+  const n = (count, one, many) => (count === 1 ? one : many);
+  const { from, to, hoods } = f.profile;
+  const range = (write) => `de R$ ${write(from)} a ${write(to)} milhões`;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) throw new Error('the script says the profile in whole millions');
+  const left = f.unpriced ? ` ${n(f.unpriced, 'Um ficou', `${br(f.unpriced)} ficaram`)} sem estimativa.` : '';
+  const sayLeft = f.unpriced ? ` ${n(f.unpriced, 'Um ficou', `${words(f.unpriced)} ficaram`)} sem estimativa.` : '';
   Object.assign(f, { staged, minimumLabel });
   return [
     { id: 'problem', drawn: true, cues: [
       cue('p1', 'Antes de um lance, é preciso juntar anúncios, ler documentos e fazer contas.'),
-      cue('p2', 'É o trabalho que um intermediário faria.'),
     ] },
-    { id: 'alto', kicker: 'Alto padrão', cues: [
-      cue('a1', `Esta ferramenta faz boa parte dele ${f.morning ? 'toda manhã' : 'todo dia'}.`),
-      cue('a2', `Alto padrão${f.where}: ${br(f.high)} apartamentos e casas.`, `Alto padrão${f.where}: ${words(f.high)} apartamentos e casas.`),
+    { id: 'hoje', kicker: 'Hoje', cues: [
+      cue('h1', `Esta ferramenta faz boa parte disso ${f.morning ? 'toda manhã' : 'todo dia'}.`),
+      cue('h2', `Este perfil: ${range(br)}, em ${hoods} bairros.`, `Este perfil: de ${words(from)} a ${words(to)} milhões de reais, em ${words(hoods)} bairros.`),
+      cue('h3', `${n(f.followed, 'Um imóvel aberto', `${br(f.followed)} imóveis abertos`)}. ${f.fitting ? `${br(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo, o teto da conta.'}${left}`,
+        `${n(f.followed, 'Um imóvel aberto', `${words(f.followed)} imóveis abertos`)}. ${f.fitting ? `${words(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo, o teto da conta.'}${sayLeft}`),
     ] },
-    { id: 'barra', kicker: f.hood, cues: [
-      cue('b1', `${hood}, são ${br(f.inHood)}.`, `${hood}, são ${words(f.inHood)}.`),
-      staged ? cue('b2', `${house ? 'Esta casa' : 'Este apartamento'} tem ${br(area)} m². ${told.map((r) => r.text).join('; ')}.`,
-        `${house ? 'Esta casa' : 'Este apartamento'} tem ${words(area)} metros quadrados. ${told.map((r) => r.say).join('; ')}.`)
-        : cue('b2', `Este é ${thing}. Lance mínimo, o menor aceito: ${min.text}.`, `Este é ${spokenThing}. Lance mínimo, o menor aceito: ${min.say}.`),
+    { id: 'example', kicker: f.hood, cues: [
+      cue('b1', `${f.fitting ? 'Entre os melhores' : 'Entre os mais próximos'}, ${house ? 'esta casa' : 'este apartamento'} ${place}.`),
+      staged ? cue('b2', `São ${br(area)} m². ${told.map((r) => r.text).join('; ')}.`, `São ${words(area)} metros quadrados. ${told.map((r) => r.say).join('; ')}.`)
+        : cue('b2', `${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.text}.`, `${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.say}.`),
     ] },
     { id: 'listing', kicker: 'O anúncio por dentro', cues: [
       cue('c1', sale),
       appraised ? cue('c2', `Avaliação de ${appraised}: ${appraisal.text}. Ela será atualizada, e o mínimo pode subir.`,
         `Avaliação de ${words(appraised)}: ${appraisal.say}. Ela será atualizada, e o mínimo pode subir.`)
-        : cue('c2', `Avaliação, ${court}: ${appraisal.text}.`, `Avaliação, ${court}: ${appraisal.say}.`),
+        : EARLY ? cue('c2', `Nos primeiros ${EARLY} dias, só fecha pela avaliação: ${appraisal.text}.`, `Nos primeiros ${words(EARLY)} dias, só fecha pela avaliação: ${appraisal.say}.`)
+        : cue('c2', `${court}: ${appraisal.text}.`, `${court}: ${appraisal.say}.`),
       cue('c3', occupancy),
+      ...(alarm ? [cue('c4', alarm)] : []),
     ] },
-    { id: 'months', kicker: 'Lance máximo', cues: [
-      cue('s1', `O lance máximo é o teto para render ${f.baseRate} ao mês${alert.text}.`,
-        `O lance máximo é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
-      cue('s2', `É uma estimativa: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.text}.`,
-        `É uma estimativa: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.say}.`),
+    { id: 'months', kicker: f.direct ? 'O máximo a pagar' : 'Lance máximo', cues: [
+      cue('s1', `${f.direct ? 'O máximo' : 'O lance máximo'} é o teto para render ${f.baseRate} ao mês${alert.text}.`,
+        `${f.direct ? 'O máximo' : 'O lance máximo'} é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
+      cue('s2', `${f.confidence === 'baixa' ? 'Confiança baixa' : 'É uma estimativa'}: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.text}.`,
+        `${f.confidence === 'baixa' ? 'Confiança baixa' : 'É uma estimativa'}: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.say}.`),
       level ? cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}, praticamente o mínimo. Não há folga para disputar.`,
         `Vendendo em ${words(f.months[0])} meses: ${max[0].say}, praticamente o mínimo. Não há folga para disputar.`)
-        : short ? cue('s3', `Parece barato, mas em ${f.months[0]} meses o teto é de ${max[0].text}, abaixo do mínimo.`,
-        `Parece barato, mas em ${words(f.months[0])} meses o teto é de ${max[0].say}, abaixo do mínimo.`)
+        : short ? cue('s3', `Vendendo em ${f.months[0]} meses, o teto é de ${max[0].text}, abaixo do ${floor}.`,
+        `Vendendo em ${words(f.months[0])} meses, o teto é de ${max[0].say}, abaixo do ${floor}.`)
         : cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}.`, `Vendendo em ${words(f.months[0])} meses: ${max[0].say}.`),
       level ? { ...cue('s4', `Se vender em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}.`,
         `Se vender em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}.`), arrives: f.months[1] }
@@ -436,11 +451,13 @@ function script(f) {
         `Se levar ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}${first === 2 ? ', abaixo do mínimo' : ''}.`), arrives: f.months[2] }
         : f.fitsUntil ? { ...cue('s5', `A conta só fecha vendendo em até ${f.fitsUntil} meses: ${max[2].text}.`,
         `A conta só fecha vendendo em até ${words(f.fitsUntil)} meses: ${max[2].say}.`), arrives: f.fitsUntil }
+        : f.never ? { ...cue('s5', `Em ${f.months[2]} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].text}. Nenhum prazo fecha a conta.`,
+        `Em ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}. Nenhum prazo fecha a conta.`), arrives: f.months[2] }
         : { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
     ] },
     { id: 'registry', kicker: 'Matrícula', cues: [
-      cue('m1', 'A matrícula é o registro do imóvel no cartório. O número fica aqui, coberto neste vídeo.'),
-      cue('m2', 'O botão Pedir matrícula leva ao site oficial dos cartórios.'),
+      cue('m1', 'A matrícula é o registro do imóvel no cartório.'),
+      cue('m2', 'O botão leva ao site oficial dos cartórios.'),
     ] },
     { id: 'close', drawn: true, cues: [
       cue('e1', 'Estimativas não são garantia.'),
@@ -575,38 +592,33 @@ async function point(c, second, locator) {
 const toElement = async (c, locator, gap, seconds) => c.scroll(await offsetOf(await need('scroll', locator, 'attached'), gap), seconds);
 
 const SCENES = {
-  // The day's page, then the high-end list.
-  async alto(cam, at) {
+  // The day's page: the profile, how many are open and whether any fits.
+  async hoje(cam, at) {
     const c = await cam('');
-    const { page } = c;
-    await c.until(at[1] - 0.6);
-    await c.tap(await need('Explorar', page.locator('[data-nav="explorar"]')));
-    await need('the list', page.locator(ROWS).first());
-    await point(c, at[1] + 0.4, page.locator('[data-open="presets"]'));
-    await point(c, at[1] + 2.2, null);
-    await c.scroll(260, 1.2);
+    const box = c.page.locator(HOJE);
+    await point(c, at[1] + 0.1, box.locator('[data-profile-line]'));
+    await point(c, at[2] + 0.1, box.locator('.lx-stat').first());
+    await point(c, at[2] + 1.6, box.locator('h1'));
     await c.until(at.end);
   },
 
-  async barra(cam, at, f) {
-    const c = await cam('?tela=explorar');
-    const { page } = c;
-    await c.until(0.1);
-    await c.tap(await need('filters', page.locator('[data-open="filters"]')));
-    await c.tap(await need(`${f.hood} chip`, page.locator(`[data-hood="${f.hood}"]`)));
-    await c.tap(await need('see the results', page.locator('[data-see]')));
-    const row = rowOf(page, f.example);
-    await need('example listing', row, 'attached');
-    await toElement(c, row, 200, 0.8);
-    await c.until(at[1] + 0.2);
-    await c.tap(row.locator('a'));
-    const screen = await need('the property screen', screenOf(page, f.example));
-    await point(c, at[1] + 2.6, f.staged ? screen.locator('.lx-hero__rounds') : screen.locator('.lx-hero__cell').first());
+  async example(cam, at, f) {
+    const c = await cam('');
+    const card = await need('the example on Hoje', cardOf(c.page, f.example));
+    await toElement(c, c.page.locator(`${HOJE} .lx-head`), 40, 0.9);
+    await point(c, at[0] + 1.2, card);
+    await point(c, at[1] - 0.9, null);
+    await c.tap(card.locator('a'));
+    const screen = await need('the property screen', screenOf(c.page, f.example));
+    await c.until(at[1] + 0.5);
+    const cell = screen.locator('.lx-hero__cell').first();
+    await toElement(c, cell, 430, 0.7);
+    await point(c, at[1] + 1.3, f.staged ? screen.locator('.lx-hero__rounds') : cell);
     await c.until(at.end);
   },
 
   async listing(cam, at, f) {
-    const c = await cam(`${f.query}#${f.example}`);
+    const c = await cam(`#${f.example}`);
     const screen = screenOf(c.page, f.example);
     await point(c, at[0] + 0.2, screen.locator('.lx-detail__line'));
     await point(c, at[1] - 0.4, null);
@@ -618,22 +630,27 @@ const SCENES = {
     if (byId.get(f.example).occupancy) await c.scroll(0, 0.7);
     else {
       const summary = summaryOf(screen, 'return');
-      await toElement(c, summary, 330, 0.5);
+      await toElement(c, summary, 480, 0.5);
       await c.tap(summary);
       await toElement(c, occupancy, 420, 0.9);
     }
     await point(c, c.t + 0.1, occupancy);
+    if (at.length > 3) { // the warning, among the tags under the title
+      await point(c, at[3] - 0.8, null);
+      await c.scroll(0, 0.6);
+      await point(c, at[3] + 0.2, screen.locator('.lx-tags li').filter({ hasText: ALARM_TAG[(byId.get(f.example).flags ?? []).find((flag) => ALERTS[flag])] }).first());
+    }
     await c.until(Math.max(at.end, c.t + 1.2));
   },
 
   async months(cam, at, f) {
-    const c = await cam(`${f.query}#${f.example}`, async (page) => jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90)));
+    const c = await cam(`#${f.example}`, async (page) => jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90)));
     const { page } = c;
     const screen = screenOf(page, f.example);
     // From here on every frame records what the page says, and the caption is drawn from that.
     c.watch = async () => {
       const { exact, text } = await maximumOf(screen);
-      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel, level: levelWith(exact, f.price), short: exact < f.price };
+      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel, what: f.direct ? 'máximo estimado' : 'lance máximo estimado', level: levelWith(exact, f.price), short: exact < f.price };
     };
     await point(c, at[0] + 0.5, screen.locator('.lx-hero p').filter({ hasText: /^Para render/ }));
     const cues = f.cues.months;
@@ -679,7 +696,7 @@ const SCENES = {
   },
 
   async registry(cam, at, f) {
-    const c = await cam(`${f.query}#${f.example}`, async (page) => {
+    const c = await cam(`#${f.example}`, async (page) => {
       const slider = sliderOf(screenOf(page, f.example));
       await setMonths(page, slider, f.months.at(-1)); // as the scene before left it
       await jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90));
@@ -688,7 +705,7 @@ const SCENES = {
     await c.until(0.3);
     await c.tap(await need('Pedir matrícula', screen.locator('[data-registry]')));
     const number = screen.locator('[data-section="auction"]').getByText(mask(byId.get(f.example).matricula), { exact: true }).first();
-    await point(c, at[0] + 2.6, number.locator('..'));
+    await point(c, at[0] + 1.4, number.locator('..'));
     await point(c, at[1] - 0.2, null);
     const order = await need('the link to the registry offices', screen.locator('[data-order="ready"]').getByRole('link', { name: /pedir matrícula/i }));
     // The tap is real, but the page stays: the link is told not to open.
@@ -823,9 +840,10 @@ async function sheets(browser, scene, format) {
     const to = changes[i + 1] ?? scene.frames;
     const cue = scene.cues[Math.max(0, starts.findLastIndex((s) => s <= from))];
     const readout = values[from];
-    const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout, moving: readout && readout.months !== (cue.arrives ?? values[0].months) });
+    const moving = readout && readout.months !== (cue.arrives ?? values[0].months);
+    const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout, moving });
     const sheet = await still(browser, format, html, file(String(i)));
-    out.captions.push({ from, to, file: sheet.file, box: sheet.box, months: readout?.months, maximum: readout?.maximum, text: cue.text });
+    out.captions.push({ from, to, file: sheet.file, box: sheet.box, months: readout?.months, maximum: readout?.maximum, text: moving ? '' : cue.text }); // a hidden sentence is not on screen
   }
   return out;
 }

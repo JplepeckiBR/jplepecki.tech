@@ -44,7 +44,9 @@ def number_words(n: int) -> str:
         return out
     head, rest = divmod(n, 1_000_000)
     out = f"{number_words(head)} {'milhão' if head == 1 else 'milhões'}"
-    return out + (f' {number_words(rest)}' if rest else '')
+    last = rest // 1000 if rest % 1000 == 0 else rest
+    joined = ' e' if (rest < 1000 or rest % 1000 == 0) and (last < 100 or last % 100 == 0) else ''
+    return out + (f'{joined} {number_words(rest)}' if rest else '')
 
 
 def words(text: str) -> list[str]:
