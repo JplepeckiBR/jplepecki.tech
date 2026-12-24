@@ -296,3 +296,14 @@ def test_cartorio_beside_the_matricula(text, expected):
 ])
 def test_kind_of_shop_floors_and_mixed_buildings(texts, expected):
     assert text.kind(*texts) == expected
+
+
+def test_a_title_giving_the_plot_does_not_hide_the_built_area():
+    x = Listing(source="s", url="https://x.example/1", title="Imóvel Comercial - Área 5.715m²", kind="comercial")
+    fields.fill(x, x.title, "Prédio Comercial - Área de terreno: 5.715 m² - Área Construída: 7.343 m²")
+    assert (x.area_land, x.area_total) == (5715, 7343)
+
+
+def test_the_owned_area_survives_an_exclusive_yard_mentioned_just_before():
+    t = "vaga na respectiva área de uso exclusivo, com área edificada de propriedade exclusiva de 41,38 m²"
+    assert fields.areas(t) == {"private": [41.38]}

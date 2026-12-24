@@ -590,8 +590,9 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         or first("address", address))
     for key, limit in (("complement", 80), ("condo", 80), ("neighbourhood", 60), ("city", 60),
                        ("seller", 100), ("auctioneer", 100), ("cartorio", 100)):
-        pick = of_sale if key in ("auctioneer", "neighbourhood") else first
-        put(key, pick(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
+        get = lambda x, k=key, n=limit: scrub(getattr(x, k), n)
+        pick = of_sale(key, get) if key in ("auctioneer", "neighbourhood") else None
+        put(key, pick or first(key, get))  # a place, unlike a sale, is the same in every court case
     put("cep", first("cep", lambda x: d if len(d := re.sub(r"\D", "", x.cep)) == 8 else ""))
     def terms(name: str, value=None):
         if not lead:

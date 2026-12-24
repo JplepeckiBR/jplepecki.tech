@@ -53,7 +53,8 @@ def _label(before: str, after: str) -> str:
     if re.match(r"\s*\(\s*privativa\s*\+\s*comum", after, re.I):
         return "total"
     head = before[-60:]
-    if _NOT_THE_PROPERTY.search(before[-70:]):
+    # "... de uso exclusivo, com área edificada de propriedade exclusiva de": the last words name the property's own.
+    if _NOT_THE_PROPERTY.search(before[-70:]) and not re.search(r"de\s+propriedade\s+exclusiva(?:\s+de)?\s*$", head, re.I):
         return ""
     if re.search(r"n[º°]\s*\d+\s+que\b[^.;]{0,60}$", head):
         return ""  # "o nº 20 que ... tem 61 m²" is one of several plots
@@ -130,7 +131,8 @@ def _fill_areas(x: Listing, texts: list[str]) -> None:
                 setattr(x, attr, plain[0])
     # One figure for both is the ground, unless the ad says that much is built.
     if x.area_total and x.area_total == x.area_land and not any(_says_built(t, x.area_total) for t in texts):
-        x.area_total = None
+        # A bare figure in the title may have been taken before the line that says how much is built.
+        x.area_total = next((v for t in texts for v in areas(t).get("total", []) if v != x.area_land), None)
 
 
 # ---- rooms -----------------------------------------------------------------
