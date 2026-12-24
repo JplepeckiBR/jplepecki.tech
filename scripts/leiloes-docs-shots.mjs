@@ -151,7 +151,7 @@ await shoot('detalhe', page, `${card} .lx-card__body`, [
   ['costs', '.lx-costs', 0.62],
   ['profit', '.lx-estimate > .lx-rows >> nth=1', 0.62],
   ['max', '.lx-max', 0.9],
-  ['why', '.lx-estimate h4 >> nth=1', 0.8],
+  ['why', '.lx-estimate > h4 >> nth=1', 0.8],
 ]);
 await page.context().close();
 
