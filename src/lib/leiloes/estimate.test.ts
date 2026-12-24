@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, estimate, itbiRate, RED_FLAGS } from './estimate.ts';
+import { DEFAULTS, estimate, itbiRate, noEstimate, RED_FLAGS } from './estimate.ts';
 import type { Listing } from './types';
 
 const base: Listing = {
@@ -11,11 +11,10 @@ const base: Listing = {
   neighbourhood: 'Botafogo',
   area_private: 80,
   price: 500_000,
-  appraisal: 900_000,
   sale: 'leilao',
   occupancy: 'livre',
   debts: { iptu: 'vendedor', condo: 'vendedor' },
-  market: { ppm2: 12_000, n: 100, level: 'bairro', source: 'teste', ref: '2026-11', basis: 'asking' },
+  market: { ppm2: 12_000, n: 100, level: 'bairro', source: 'teste', ref: '2026-11', basis: 'asking', err: 12, err80: 26 },
 };
 const run = (over: Partial<Listing> = {}, s = DEFAULTS) => estimate({ ...base, ...over }, s)!;
 const cost = (e: ReturnType<typeof run>, key: string) => e.costs.find((c) => c.key === key)!.amount;
@@ -131,13 +130,16 @@ test('partial share scales the value and raises a flag', () => {
   assert.ok(e.redFlags.includes(RED_FLAGS.share));
 });
 
-test('confidence drops with weak data', () => {
-  const m = base.market!;
-  assert.equal(run({ market: { ...m, n: undefined } }).confidence, 'media');
-  assert.equal(run({ market: { ...m, level: 'cidade' } }).confidence, 'media');
-  assert.equal(run({ market: { ...m, n: 7 } }).confidence, 'baixa');
-  assert.equal(run({ kind: 'terreno', area_land: 80 }).confidence, 'media');
-  assert.equal(run({ area_private: undefined, area_total: 80 }).confidence, 'baixa');
+const priced = (extra: object) => ({ market: { ...base.market!, ...extra } });
+
+test('confidence is the measured error', () => {
+  const at = (err: number) => run(priced({ err, err80: 2 * err })).confidence;
+  assert.deepEqual([13, 14, 22, 23, 35].map(at), ['alta', 'media', 'media', 'baixa', 'baixa']);
+  assert.equal(estimate({ ...base, ...priced({ err: 36, err80: 60 }) }, DEFAULTS), null);
+  assert.equal(noEstimate({ ...base, ...priced({ err: 36, err80: 60 }) }, DEFAULTS), 'weak');
+  // Files published before the errors existed still work, and never read as high.
+  for (const level of ['predio', 'rua', 'faixa', 'bairro', 'cidade'] as const)
+    assert.ok(run(priced({ level, err: undefined, err80: undefined })).marketValue > 0);
   const wild = run({ price: 100_000 });
   assert.equal(wild.confidence, 'baixa');
   assert.match(wild.confidenceReasons[0], /200%/);
@@ -148,30 +150,38 @@ test('rights, possession or a share are never more than low confidence', () => {
     assert.equal(run(over).confidence, 'baixa');
 });
 
-test('a value far above the appraisal is capped and lowers confidence', () => {
-  // The median says 864 000.
-  const at = (times: number) => run({ appraisal: 864_000 / times });
-  assert.equal(at(1.15).confidence, 'alta');
-  assert.equal(at(1.15).marketValue, 864_000);
-  assert.equal(at(1.25).confidence, 'alta');
-  assert.ok(Math.abs(at(1.25).marketValue - (1.2 * 864_000) / 1.25) < 1e-6);
-  assert.match(at(1.25).confidenceReasons.at(-1)!, /no máximo 1,2 vez/);
-  assert.equal(at(1.4).confidence, 'media');
-  assert.equal(at(1.7).confidence, 'baixa');
-  assert.equal(run({ appraisal: 2_000_000 }).confidence, 'media');
-  assert.equal(run({ appraisal: undefined }).confidence, 'media');
-  const cityOnly = { ...base.market!, level: 'cidade' as const };
-  assert.equal(run({ appraisal: undefined, market: cityOnly }).confidence, 'baixa');
+test('the appraisal and the sales meet in between, by weight', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1, `${a} != ${b}`);
+  // The reference says 864 000.
+  near(run({ appraisal: 1_000_000 }).marketValue, Math.sqrt(864_000 * 1_000_000));
+  near(run({ appraisal: 1_000_000, ...priced({ level: 'predio' }) }).marketValue, 864_000 ** 0.7 * 1_000_000 ** 0.3);
+  assert.equal(run().valuation.appraisalWeight, 0);
+  const { valuation: v, marketValue } = run({ appraisal: 1_000_000 });
+  assert.ok(v.low < marketValue && marketValue < v.high);
 });
 
-test('unusual size, land from a city figure and crowded addresses are low confidence', () => {
-  const with_ = (extra: object) => ({ market: { ...base.market!, ...extra } });
-  assert.equal(run(with_({ area: 70 })).confidence, 'alta');
-  assert.equal(run(with_({ area: 200 })).confidence, 'baixa');
-  assert.equal(run(with_({ area: 30 })).confidence, 'baixa');
-  assert.equal(run(with_({ units: 19 })).confidence, 'baixa');
-  assert.equal(run(with_({ units: 5 })).confidence, 'media');
-  assert.equal(run({ kind: 'terreno', area_land: 80, ...with_({ level: 'cidade' }) }).confidence, 'baixa');
+test('an appraisal that agrees narrows the error, one far away widens it, a contradiction gives no number', () => {
+  const at = (times: number, err = 23) => estimate({ ...base, appraisal: 864_000 / times, ...priced({ err, err80: 43 }) }, DEFAULTS);
+  assert.equal(at(1)!.valuation.err, 20);
+  assert.equal(at(1)!.confidence, 'media');
+  assert.equal(at(1.5, 12)!.confidence, 'baixa');
+  assert.equal(at(1.5, 12)!.valuation.err, 26);
+  assert.equal(at(1.9, 12)!.valuation.err, 30);
+  assert.equal(at(2.5), null);
+  assert.equal(noEstimate({ ...base, appraisal: 100_000 }, DEFAULTS), 'conflict');
+  // With the building's own sales, agreement was not tested, so it is not claimed.
+  assert.equal(run({ appraisal: 864_000, ...priced({ level: 'predio' }) }).valuation.err, 12);
+});
+
+test('what the measured error does not see only lowers the label', () => {
+  assert.equal(run(priced({ area: 21 })).confidence, 'alta');
+  assert.equal(run(priced({ area: 19 })).confidence, 'baixa');
+  assert.equal(run(priced({ units: 19 })).confidence, 'baixa');
+  assert.equal(run(priced({ units: 19, level: 'predio' })).confidence, 'media');
+  assert.equal(run(priced({ units: 5 })).confidence, 'media');
+  assert.equal(run({ area_private: undefined, area_total: 80 }).confidence, 'alta');
+  assert.equal(run({ area_private: undefined, area_total: 80, city: 'Niterói' }).confidence, 'media');
+  assert.equal(run({ flags: ['area_divergente'] }).confidence, 'baixa');
 });
 
 test('ITBI rate by city; unchecked cities are marked as assumed', () => {
@@ -184,30 +194,5 @@ test('ITBI rate by city; unchecked cities are marked as assumed', () => {
 
 test('Caixa caps the condominium debt the buyer pays at 10% of the appraisal', () => {
   const debts = { iptu: 'vendedor' as const, condo: 'parcial' as const, condo_amount: 200_000 };
-  assert.equal(cost(run({ seller: 'Caixa', debts }), 'debts'), 90_000);
-});
-
-test('a street or size-band figure is at least as good as a neighbourhood one', () => {
-  const market = { ppm2: 12_000, n: 9, source: 'teste', ref: '2026-11', basis: 'transaction' as const };
-  const at = (level: 'rua' | 'faixa' | 'bairro', extra = {}) =>
-    estimate({ ...base, appraisal: 1_000_000, price: 800_000, market: { ...market, level, ...extra } }, DEFAULTS)!;
-  assert.equal(at('bairro').confidence, 'baixa'); // 9 comparables
-  for (const level of ['rua', 'faixa'] as const) assert.equal(at(level).confidence, 'alta');
-  assert.match(at('rua').confidenceReasons[0], /na rua/);
-  const wide = at('rua', { p25: 8_000, p75: 15_000 });
-  assert.equal(wide.confidence, 'media');
-  assert.match(wide.confidenceReasons[0], /Preços muito diferentes/);
-  assert.equal(at('rua', { p25: 10_000, p75: 15_000 }).confidence, 'alta');
-});
-
-test('a narrow figure far above the neighbourhood needs an appraisal, and a dominated group is never alta', () => {
-  const market = { ppm2: 30_000, ppm2_hood: 18_000, n: 20, level: 'rua' as const, source: 'teste', ref: '2026-11', basis: 'transaction' as const };
-  const bare = estimate({ ...base, appraisal: undefined, price: 1_500_000, market }, DEFAULTS)!;
-  assert.equal(bare.confidence, 'baixa');
-  assert.ok(bare.confidenceReasons.some((r) => r.includes('vezes a mediana do bairro')));
-  const near = estimate({ ...base, appraisal: undefined, price: 1_500_000, market: { ...market, ppm2_hood: 25_000 } }, DEFAULTS)!;
-  assert.equal(near.confidence, 'media');
-  const sound = { ...base, appraisal: 2_400_000, price: 1_500_000, market };
-  assert.equal(estimate(sound, DEFAULTS)!.confidence, 'alta');
-  assert.equal(estimate({ ...sound, market: { ...market, dominated: true } }, DEFAULTS)!.confidence, 'media');
+  assert.equal(cost(run({ seller: 'Caixa', appraisal: 900_000, debts }), 'debts'), 90_000);
 });

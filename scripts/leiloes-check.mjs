@@ -24,7 +24,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const PAGE = `http://127.0.0.1:${server.address().port}/tools/leiloes/`;
 
 const source = (id) => [{ name: 'Fonte A', url: `https://example.invalid/${id}`, price_1: 1500000, date_1: '2099-01-10 11:00' }];
-const market = (n) => ({ ppm2: 30000, n, level: 'bairro', source: 'Fonte de preço', ref: '2026-11', basis: 'asking' });
+const market = (n) => ({ ppm2: 30000, n, level: 'bairro', source: 'Fonte de preço', ref: '2026-11', basis: 'asking', err: n < 10 ? 30 : 12, err80: n < 10 ? 50 : 26 });
 const flat = (id, extra) => ({
   id, kind: 'apartamento', city: 'Rio de Janeiro', neighbourhood: 'Leblon', price: 1500000, appraisal: 3000000, sale: 'leilao', modality: 'extrajudicial',
   rounds: [{ n: 1, date: '2099-01-10 11:00', min: 1500000 }], sources: source(id), ...extra,

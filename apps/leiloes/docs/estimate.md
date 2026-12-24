@@ -8,8 +8,7 @@ navegador, e todos os números em "Premissas" podem ser mudados.
 
 1. **Valor de mercado** = preço por m² de referência (da rua, do bairro ou da cidade; ver [market.md](market.md)) × área × parte à venda.
    Se o preço por m² vem de anúncios, tiramos antes o desconto de negociação. Se vem de vendas registradas
-   (ITBI), não. De onde vem o preço: [market.md](market.md).
-   **A conta nunca usa mais que 1,2 vez a avaliação** ([por quê](#o-teto-pela-avaliação)).
+   (ITBI), não. Se há avaliação, o valor fica entre as duas ([como](#a-avaliação-entra-na-conta)).
 2. **Custos**: lance, comissão do leiloeiro, ITBI, registro, dívidas que ficam com o comprador, reforma, IPTU e
    condomínio enquanto o imóvel está com você, e corretagem na venda.
 3. **Retorno no período** = lucro ÷ dinheiro investido. Lucro é o valor de mercado menos todos os custos. O
@@ -37,7 +36,8 @@ O lance máximo parte do valor de mercado: **se a confiança nesse valor é baix
 **Retorno contra o risco** = retorno ao mês − `h`. É o que sobra acima do exigido para aquele imóvel, já contados os
 alertas. A ordem “Retorno vs. risco” usa este número.
 
-Sem área, preço ou preço de referência, **não há estimativa**. Nada é chutado.
+Sem área, preço ou preço de referência, **não há estimativa**. Também não há quando a referência erra demais nos testes
+(mais de 35% na metade dos casos) ou quando vendas e avaliação diferem mais de 2,2 vezes. Nada é chutado.
 
 ## Premissas
 
@@ -81,45 +81,40 @@ Cada um soma 0,2 ponto à meta mensal:
 - fontes divergem sobre a área
 - fontes divergem sobre o preço
 
-## O teto pela avaliação
+## A avaliação entra na conta
 
-A mediana do bairro não vê o prédio. A avaliação (do banco ou do juiz) olhou aquele imóvel. Nos cerca de 4.260
-imóveis com avaliação e preço de referência (dezembro/2026), a relação "valor pela mediana ÷ avaliação" tinha
-metade dos casos até 1,01, três quartos até 1,22 e 90% até 1,43. Ou seja: em média as duas concordam, e quando a
-mediana fica muito acima, o mais provável é que aquele imóvel valha menos que o típico do bairro.
-
-Por isso o valor usado é o **menor** entre o valor pela mediana e **1,2 × a avaliação**, e a tela diz quando isso
-acontece. É uma escolha cautelosa: se a avaliação for antiga ou baixa demais, a estimativa vai subestimar.
+O preço por m² vem de vendas parecidas. A avaliação (do banco ou do juiz) olhou aquele imóvel. O valor de mercado é a média
+geométrica das duas: `vendas^(1 − p) × avaliação^p`, com `p` = 0,5, ou 0,3 quando há vendas do próprio prédio. Sem
+avaliação, valem só as vendas. O teste que levou a esses pesos está em [market-value.md](market-value.md).
 
 ## Confiança
 
-- **Baixa**, se qualquer um destes:
-  - posse, direitos ou só uma fração do imóvel;
-  - valor pela mediana acima de 1,6 vez a avaliação, ou abaixo de um terço dela;
-  - 10 ou mais imóveis à venda no mesmo número da mesma rua (conjunto em liquidação: a mediana não o representa);
-  - área menor que a metade ou maior que o dobro da típica da amostra;
-  - terreno avaliado pela mediana da cidade inteira;
-  - sem avaliação **e** sem preço do bairro;
-  - menos de 10 comparáveis (não vale para preço de prédio, rua ou faixa de tamanho, publicados a partir de 8);
-    sem avaliação e com preço de prédio, rua ou faixa acima de 1,5 vez a mediana do bairro; área privativa não informada em apartamento ou loja; fontes divergem sobre a área;
-    retorno acima de 200%.
-- **Média**, se qualquer um destes: valor pela mediana entre 1,3 e 1,6 vez a avaliação, ou abaixo de 0,7; sem
-  avaliação; de 5 a 9 imóveis no mesmo endereço; de 10 a 29 comparáveis (só no preço do bairro ou da cidade); um prédio com
-  mais da metade das vendas do grupo; vendas
-  com `(p75 − p25) / mediana` acima de 0,5; preço da cidade inteira; fonte sem
-  contagem; casa sem área privativa; terreno ou comercial (os preços variam muito).
-- **Alta**: nada disso. Na prática: área privativa conhecida, avaliação compatível e preço de prédio, rua ou faixa
-  (8 ou mais vendas) ou de bairro ou cidade com 30 ou mais, sem preços muito espalhados nem um prédio dominante.
+É o **erro medido**, não uma opinião: cada preço de referência traz o quanto estimativas iguais erraram em vendas reais.
 
-A tela mostra os motivos. Confiança alta quer dizer que os dados de entrada são bons, **não** que o negócio é bom.
-Os limites (1,2, 1,3, 1,6, metade e dobro da área, 10 unidades) são escolhas nossas, ajustadas nos dados de
-dezembro/2026; não são uma norma de avaliação.
+| Rótulo | Erro mediano |
+|---|---|
+| Alta | até 13% |
+| Média | 14% a 22% |
+| Baixa | 23% a 35% |
+| Sem estimativa | acima de 35% |
+
+- Avaliação a até 42% das vendas: o erro cai (×0,86), menos quando o preço já é do prédio, em que isso não foi testado.
+- Avaliação mais longe: o erro sobe para pelo menos 26%, ou 30%.
+- A faixa provável mostrada na tela usa o erro que 4 em cada 5 estimativas não passam.
+
+Alguns casos o teste não enxerga, e só podem baixar o rótulo:
+
+- **para baixa**: posse, direitos ou fração; fontes que divergem sobre a área; retorno acima de 200%; área 4 vezes maior
+  ou menor que a típica do bairro; 10 ou mais imóveis à venda no mesmo endereço, sem preço do prédio;
+- **no máximo média**: de 5 a 9 imóveis no mesmo endereço (ou mais, com preço do prédio); área privativa não informada fora da capital.
+
+A tela mostra os motivos. Confiança alta quer dizer que o valor de mercado costuma acertar, **não** que o negócio é bom.
 
 ## Exemplo
 
 Números inventados para o imóvel, preço de referência real. Apartamento de 70 m² na Tijuca, **ocupado**, em
 leilão com lance mínimo de R$ 220.000. O edital diz que o IPTU atrasado não passa para o comprador e não fala do
-condomínio. Preço de referência: R$ 6.000/m² (vendas registradas no ITBI, 2.062 comparáveis).
+condomínio, e o anúncio não traz avaliação. Preço de referência: R$ 6.000/m² (vendas registradas no ITBI, 2.062 comparáveis).
 
 | Linha | Conta | Valor |
 |---|---|---|
@@ -178,6 +173,5 @@ parte grande do valor do imóvel; quem vai reformar menos deve mudar a premissa.
 - Juros de financiamento, advogado para desocupação, taxas extras de condomínio.
 - Aluguel recebido no período.
 - Estado real do imóvel: não há visita.
-- O preço de referência não distingue vista, andar ou conservação (nem rua, quando é o do bairro). Prédios populares costumam valer menos que a
-  mediana mesmo depois do teto.
+- O preço de referência não distingue vista, andar ou conservação.
 - Leilão pode ser anulado ou suspenso.
