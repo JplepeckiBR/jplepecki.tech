@@ -29,6 +29,30 @@ Item 18 of the brief. Started 24 Dec 2026.
 A site that refuses a photo, or answers with a bot check, is left alone for that run and its links stay. A slow server or
 a web page in the photo's place proves nothing, so the link stays too. Verdicts are kept for about 30 days (dead links: 3), as hashes; no picture is stored.
 
+## Coverage after each refresh
+
+Add a row after each run that changes the stages. The numbers are in the run's log (`photos:` and `geocode:`) and in
+`cobertura.json` (`photos`).
+
+| Refresh | Open listings | 1. Ad's own photo | Ad's, marked illustrative | 2. Edital, laudo | 3. Another ad, building | 5. Aerial view | 6. Street | Map pin | Usable position |
+|---|---|---|---|---|---|---|---|---|---|
+| 24 Dec 2026, 11:59 UTC (run 51564535773) | 5,646 | 5,368 | 250 | left out | 0 | 16 | no token | 12 | 3,302 (58%) |
+
+- Positions in that run: 2,327 at the exact number, 695 at a neighbour's door, 280 on the street, 1,931 only the
+  neighbourhood (never drawn), 413 none.
+- 535 of the 5,618 first photos were opened and are good pictures; no opened link was dead or a banner. The other 5,083
+  are published unchecked: 4,951 are Caixa's and 132 are other sites'. 6 sites refused the check in this run, and each is
+  left alone after its first refusal.
+- Coordinates took 24 minutes, with an empty cache, and photo checks 5.
+- **Target, every listing with an address has a picture: 11 listings are short of it.** They have an address or a road
+  but no position good enough to draw: no number, a lot number only, or a number the registers do not have. They show the
+  map pin. One more has no address at all.
+- **All 16 aerial views were then checked by an independent reviewer** against the city's doors, map data and the ads: 13
+  right, 2 wrong (Barra World, whose ad gives number 520 for a mall at 580; Estrada Benvindo de Novaes 2205, marked on the
+  road) and 1 that could not be settled (Rua Santo Antônio 269, Campos: right street, number unproven; kept). One of the 13,
+  Rua Presidente Nereu Ramos 265, rests on city records that disagree. That one and the 2 wrong ones joined the doubtful
+  list, so from the next refresh they show the map pin: 13 aerial views and 15 pins on the same listings.
+
 ## Coordinates
 
 `geocode.py`, in this order: the IBGE's address register of the 2022 census (CNEFE, downloaded once and kept as an
@@ -51,7 +75,7 @@ These rules answer it, at a price: 58% of the open listings have a usable positi
 The final review (24 Dec 2026, against the city's doors, neighbourhood borders and Nominatim) found no position among the
 3,297 that its sources contradict, and left 7 listings
 (4 addresses) in doubt. Those are in `data/posicoes-em-duvida.json` and get no pin or aerial view until someone settles the
-doubt and removes the line. "rua" positions are the least proven.
+doubt and removes the line. The check of the aerial views added 3 more addresses. "rua" positions are the least proven.
 
 **First version, checked against the city's own map of doors** (random addresses in Rio, 24 Dec 2026):
 
