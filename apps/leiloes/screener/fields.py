@@ -286,8 +286,7 @@ _NOT_BUYER = (r"sub-?rog|livres?\s+(?:e\s+desembara[çc]ad[oa]s?\s+)?d[eo]s?\s+(
 _ALL_CLEARED = re.compile(
     r"isen[çc][ãa]o\s+d[oe]\s+arrematante\s+em\s+rela[çc][ãa]o\s+(?:[àa]s?\s+)?d[ée]bitos\s+anteriores|"
     r"d[ée]bitos\b[^.]{0,200}?\bsub-?rogar[ãa]o\s+no\s+(?:pre[çc]o|valor|produto)|"
-    r"livre\s+(?:e\s+)?desembara[çc]ad[oa]\s+de\s+(?:todos\s+e\s+)?quaisquer\s+d[ée]bitos|"
-    r"d[ée]bitos\s+d[oe]s?\s+im[óo]ve(?:l|is)\s+ser[ãa]o\s+abatidos\s+do\s+valor", re.I)
+    r"livre\s+(?:e\s+)?desembara[çc]ad[oa]\s+de\s+(?:todos\s+e\s+)?quaisquer\s+d[ée]bitos", re.I)
 # The wording of the federal Comprei platform.
 _COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[^.]{0,120}?desembara[çc]ado\s+e\s+livre\s+de\s+"
                               r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)

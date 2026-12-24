@@ -109,6 +109,12 @@ def parse_detail(html: str, card: dict) -> Listing:
     images = [urljoin(BASE, i["src"]) for i in soup.select("img[src]") if f"/{batch}/" in i["src"]]
     x.photos = photos([card["photo"], *images])
     finish(x, description, card["title"], drop_neighbours(raw))
+    # The sale conditions after the lot's own text are the same on every page: a clearance there says nothing
+    # about this lot. A burden on the buyer is kept, which is the safer reading.
+    about_lot = fields.debts(description)
+    for name in ("debt_iptu", "debt_condo"):
+        if getattr(x, name) == "vendedor" and about_lot.get(name) != "vendedor":
+            setattr(x, name, about_lot.get(name, ""))
     if x.area_land and x.area_total == x.area_land and not re.search(r"A\.\s?[CU]\.", card["title"]):
         x.area_total = None  # the same "A.T." figure read twice
     return x

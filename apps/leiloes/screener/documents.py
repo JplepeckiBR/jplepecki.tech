@@ -332,6 +332,8 @@ _BUYER = re.compile(
     r" d[oe] (?:arrematante|comprador|adquirente)")
 _CLEARED = re.compile(r"\b(?:livres?|desembaracad[oa]s?) (?:e desembaracad[oa]s? )?d[eo]s? (?:todos os )?(?:debitos|dividas)\b"
                       r"[^;]{0,120}?\b(?:art\.?|artigo)\s*(?:130|908)\b")
+# "o preço tem o condão de satisfazer o crédito tributário e os demais débitos relativos ao bem (IPTU e Condomínio)"
+_FROM_PRICE = re.compile(r"\bpreco tem o condao de satisfazer\b[^.;]{0,120}\bdebitos relativos ao bem\b")
 _LATER = re.compile(r"transferencia|apos a|a partir d|posteriores|futur|itbi|imissao")
 
 
@@ -348,7 +350,7 @@ def debts(folded: str) -> dict:
         elif _BUYER.search(s) and not _LATER.search(s) and not re.search(r"\bnao\b|isent|livre", s):
             value = "parcial" if _REMAINDER.search(s) else "comprador"
             general = False
-        elif _CLEARED.search(s):
+        elif _CLEARED.search(s) or _FROM_PRICE.search(s):
             value, general = "vendedor", False
         else:
             continue

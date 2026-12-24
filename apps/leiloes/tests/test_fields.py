@@ -263,7 +263,7 @@ def test_matricula_keeps_its_letter(text, expected):
     ("Eventuais arrolamentos; débitos; hipotecas; e indisponibilidades se sub-rogarão no preço alcançado.",
      ("vendedor",) * 2),
     ("A arrematação se dará livre e desembaraçada de todos e quaisquer débitos.", ("vendedor",) * 2),
-    ("Os Débitos dos Imóveis serão abatidos do valor pago.", ("vendedor",) * 2),
+    ("Os Débitos dos Imóveis serão abatidos do valor pago.", (None, None)),  # printed on every page of its site
     ("Débitos anteriores A compra de bens no Comprei é causa originária de aquisição de propriedade, portanto, o "
      "comprador recebe o bem desembaraçado e livre de ônus em registro público, conforme art. 130 do CTN.",
      ("vendedor",) * 2),
