@@ -1,5 +1,5 @@
 // State, loading and the controls of the auction tool.
-import { DEFAULTS, estimate } from '../../../lib/leiloes/estimate';
+import { DEFAULTS, HOLD_RANGE, estimate } from '../../../lib/leiloes/estimate';
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import {
@@ -160,6 +160,7 @@ function buildCard(item: Item): HTMLLIElement {
     settings,
     estimate: ctx.estimate(item, current.horizon),
     horizon: current.horizon,
+    preset: presetOf(current),
     warnUnknown: unknownAllowed(current),
     saved: saved.has(id),
     open: opened.has(id),
@@ -172,6 +173,7 @@ function buildCard(item: Item): HTMLLIElement {
     },
     onShare: () => void share(item),
     onSettings: () => openDialog('settings'),
+    onCopy: (text) => void copy(text),
   });
 }
 
@@ -190,6 +192,15 @@ async function share(item: Item) {
     }
   } catch (error) {
     if ((error as Error).name !== 'AbortError') prompt(t(lang, 'linkManual'), url);
+  }
+}
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t(lang, 'copied'));
+  } catch {
+    prompt(t(lang, 'copy'), text);
   }
 }
 
@@ -225,7 +236,7 @@ function pills(f: Filters): { label: string; without: Partial<Filters> }[] {
   if (f.to) add(t(lang, 'pill_to', { v: fmt.day(f.to, lang) }), { to: '' });
   if (f.saved) add(t(lang, 'pill_saved'), { saved: false });
   if (f.discountMin !== null) add(t(lang, 'pill_discount', { v: f.discountMin }), { discountMin: null });
-  if (f.returnMin !== null) add(t(lang, 'pill_return', { v: f.returnMin }), { returnMin: null, horizon: null });
+  if (f.returnMin !== null) add(f.returnMin === 0 ? t(lang, 'pill_breakEven') : t(lang, 'pill_return', { v: f.returnMin }), { returnMin: null, horizon: null });
   if (f.horizon !== null) add(t(lang, 'pill_horizon', { v: f.horizon }), { horizon: null });
   if (f.luxury) add(t(lang, 'pill_luxury'), { luxury: false });
   if (f.fewDebts) add(t(lang, 'pill_fewDebts'), { fewDebts: false });
@@ -388,6 +399,14 @@ function renderControls() {
   badge.textContent = count ? String(count) : '';
   badge.setAttribute('aria-label', t(lang, 'filtersActive', { n: count }));
   $<HTMLSelectElement>('[data-sort]').value = current.sort;
+  root.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => {
+    const list = current[b.dataset.toggle as 'hows' | 'whos'] as string[];
+    b.setAttribute('aria-pressed', String(list.includes(b.dataset.value!)));
+  });
+  showHold(current.horizon ?? settings.holdMonths);
+  const note = $('[data-hold-note]');
+  note.hidden = current.horizon === null;
+  note.textContent = current.horizon === null ? '' : t(lang, 'horizonFixed', { n: current.horizon });
   $('[data-see]').textContent = t(lang, 'see', { n: fmt.number(result.matches.length, lang) });
   root.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'past') === past)));
   if (document.activeElement !== search) search.value = current.q;
@@ -610,8 +629,56 @@ $('[data-clear]').addEventListener('click', () => {
 
 // ---- assumptions ----
 
+const holdSlider = $<HTMLInputElement>('[data-hold]');
+const monthsText = (n: number) => t(lang, 'months', { n });
+
+function showHold(n: number) {
+  const value = Math.min(HOLD_RANGE[1], Math.max(HOLD_RANGE[0], Math.round(n)));
+  if (document.activeElement !== holdSlider) holdSlider.value = String(value);
+  $('[data-hold-out]').textContent = monthsText(Number(holdSlider.value));
+}
+
+/** Months until sale, from either slider. A search that fixed its own period gives way to the person's. */
+let holdTimer = 0;
+function setHold(n: number) {
+  clearTimeout(holdTimer);
+  holdTimer = window.setTimeout(() => {
+    const fixed = current.horizon !== null;
+    applySettings({ ...settings, holdMonths: n }, !fixed);
+    if (fixed) change({ horizon: null });
+  }, 150);
+}
+holdSlider.addEventListener('input', () => {
+  $('[data-hold-out]').textContent = monthsText(Number(holdSlider.value));
+  setHold(Number(holdSlider.value));
+});
+root.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
+  const field = b.dataset.toggle as 'hows' | 'whos';
+  const list = current[field] as string[];
+  const value = b.dataset.value!;
+  change({ [field]: list.includes(value) ? list.filter((v) => v !== value) : [...list, value] } as Partial<Filters>);
+}));
+
+/** The four that move the maximum bid most come first. */
+const SETTING_ORDER: (keyof Settings)[] = [
+  'holdMonths', 'hurdleMonth', 'flagPremiumMonth', 'renovationPerM2', 'condoPerM2Month', 'annualIptu',
+  'evictionMonths', 'askingDiscount', 'sellingCost', 'commission', 'itbi', 'registry', 'unknownDebts',
+];
+
+function holdField(): HTMLElement {
+  const input = h('input', { type: 'range', name: 'holdMonths', min: HOLD_RANGE[0], max: HOLD_RANGE[1], step: 1 });
+  input.value = String(current.horizon ?? settings.holdMonths);
+  const out = h('output', {}, monthsText(Number(input.value)));
+  input.addEventListener('input', () => {
+    out.textContent = monthsText(Number(input.value));
+    setHold(Number(input.value));
+  });
+  return h('label', { class: 'lx-field' }, h('span', {}, `${t(lang, 'set_holdMonths')}: `, out), input);
+}
+
 function renderSettings() {
-  $('[data-settings]').replaceChildren(...(Object.keys(DEFAULTS) as (keyof Settings)[]).map((key) => {
+  $('[data-settings]').replaceChildren(...SETTING_ORDER.map((key) => {
+    if (key === 'holdMonths') return holdField();
     const value = settings[key];
     const input = h('input', {
       name: key, inputmode: 'decimal', autocomplete: 'off',
@@ -630,11 +697,11 @@ function renderSettings() {
   }));
 }
 
-function applySettings(next: Settings) {
+function applySettings(next: Settings, draw = true) {
   settings = next;
   cache.clear();
   write(STORE.settings, Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== DEFAULTS[k as keyof Settings])));
-  render();
+  if (draw) render();
 }
 
 dialog('settings').querySelector('form')!.addEventListener('submit', (event) => event.preventDefault());

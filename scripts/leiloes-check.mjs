@@ -104,7 +104,7 @@ for (const width of [320, 390, 768, 1440]) {
     await first.locator('.lx-actions button').first().click();
     await openSections(first);
     await healthy(page, 'open card');
-    for (const name of ['filters', 'settings', 'glossary']) {
+    for (const name of ['filters', 'settings', 'glossary', 'legend']) {
       await page.locator(`[data-open="${name}"]`).click();
       await healthy(page, name);
       await page.keyboard.press('Escape');
@@ -117,7 +117,8 @@ for (const width of [320, 390, 768, 1440]) {
 
 await step('the default view is a preset, and everything else is one tap away', async () => {
   const page = await visit();
-  assert.equal(await page.locator('[data-preset="top"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('[data-preset="alto"]').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-preset="top"]').click();
   assert.equal(await page.locator('[data-sort]').inputValue(), 'ajustado');
   await page.locator('[data-preset="alto"]').click();
   assert.equal(await page.locator('[data-preset="alto"]').getAttribute('aria-pressed'), 'true');
@@ -175,10 +176,14 @@ await step('the flip search leaves out the occupied and keeps those that do not 
   assert.equal(await count(page), 2);
   assert.equal(await page.locator('.lx-card[data-id="taken0000000"]').count(), 0);
   assert.match(await page.locator('[data-unknown]').innerText(), /Ocupação não informada: confirme antes/);
-  const silent = await page.locator('.lx-card[data-id="silent000000"]').innerText();
-  assert.match(silent, /Ocupação não informada: confirme antes/);
-  assert.match(silent, /Dívidas não informadas: confirme antes/);
-  assert.doesNotMatch(await page.locator('.lx-card[data-id="free00000000"]').innerText(), /Ocupação não informada/);
+  const silent = page.locator('.lx-card[data-id="silent000000"]');
+  assert.deepEqual(await silent.locator('.lx-reason--check').allInnerTexts(), ['Ocupação: confirmar', 'Dívidas: confirmar']);
+  assert.match(await page.locator('.lx-card[data-id="free00000000"] .lx-reasons').innerText(), /Desocupado/);
+  await page.goto(`${PAGE}?p=alto`);
+  await cards(page).first().waitFor();
+  assert.equal(await page.locator('.lx-reason').count(), 0, 'reasons only on the two short lists');
+  await page.goto(`${PAGE}?p=flip`);
+  await cards(page).first().waitFor();
   await healthy(page, 'flip');
   await page.context().close();
 });
@@ -321,6 +326,123 @@ await step('no data file: a kind message and a retry', async () => {
   const page = await visit({ status: 404, ready: '[data-empty] button' });
   assert.match(await page.locator('[data-empty]').innerText(), /ainda não foram publicados/);
   await healthy(page, 'missing file');
+  await page.context().close();
+});
+
+const amount = (text) => Number(text.replace(/[^\d,]/g, '').replace(',', '.'));
+const one = (extra = {}) => flat('aaaaaaaaaaaa', { area_private: 140, market: market(60), occupancy: 'livre', ...extra });
+const byId = (page, id = 'aaaaaaaaaaaa') => page.locator(`.lx-card[data-id="${id}"]`);
+const openSection = async (card, name) => {
+  await card.locator('.lx-actions button').first().click();
+  await card.locator(`[data-section="${name}"] > summary`).click();
+};
+
+await step('the closed card draws how it is sold and never writes it', async () => {
+  const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial', seller: undefined }), flat('cccccccccccc', { sale: 'venda_online', seller: 'Caixa', rounds: undefined })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const names = await page.locator('.lx-card__how').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+  assert.deepEqual([...names].sort(), ['Leilão extrajudicial', 'Leilão judicial · Justiça', 'Venda Online (Caixa)']);
+  for (const text of await page.locator('.lx-card__head').allInnerTexts()) assert.doesNotMatch(text, /judicial\b(?!:)|Venda online|Leilão (extra)?judicial/i);
+  const box = await byId(page).locator('.lx-card__how').boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44);
+  await byId(page).locator('.lx-card__how').tap();
+  assert.match(await page.locator('#lx-tip').innerText(), /Leilão extrajudicial[\s\S]*sem juiz/);
+  assert.equal(await page.locator('.lx-card.is-open').count(), 0, 'the icon does not open the card');
+  await page.context().close();
+});
+
+await step('every card says whose appraisal it is, or that there is none', async () => {
+  const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial' }), flat('cccccccccccc', { appraisal: undefined }), flat('dddddddddddd', { appraisal: 1000000 })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const line = (id) => byId(page, id).locator('.lx-appraisal').innerText();
+  assert.match(await line('aaaaaaaaaaaa'), /Avaliação do vendedor: R\$\s?3\.000\.000\s+50% abaixo da avaliação/);
+  assert.match(await line('bbbbbbbbbbbb'), /Avaliação judicial: R\$/);
+  assert.equal(await line('cccccccccccc'), 'Avaliação não informada');
+  assert.match(await line('dddddddddddd'), /50% acima da avaliação/);
+  assert.equal(await page.locator('.lx-appraisal').count(), await cards(page).count());
+  await page.context().close();
+});
+
+await step('the maximum bid says room or no deal with words, and a weak one is never green', async () => {
+  const listings = [one(), one({ price: 2900000, rounds: undefined }), one({ market: market(3) })]
+    .map((l, i) => ({ ...l, id: ['room00000000', 'over00000000', 'weak00000000'][i] }));
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const max = (id) => byId(page, id).locator('.lx-maxbid');
+  assert.match(await max('room00000000').getAttribute('class'), /--room/);
+  assert.match(await max('room00000000').innerText(), /▲ folga de R\$/);
+  assert.match(await max('over00000000').getAttribute('class'), /--over/);
+  assert.match(await max('over00000000').innerText(), /▼ acima do máximo/);
+  assert.match(await max('weak00000000').getAttribute('class'), /--low/);
+  assert.match(await max('weak00000000').innerText(), /confiança baixa/);
+  await healthy(page, 'states');
+  await page.context().close();
+});
+
+await step('the icon row filters, adds up with other filters, and stays in step with the dialog and the address', async () => {
+  const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial' }), flat('cccccccccccc', { sale: 'venda_online', seller: 'Caixa', rounds: undefined, neighbourhood: 'Ipanema' })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const toggle = (value) => page.locator(`[data-toggle][data-value="${value}"]`);
+  await toggle('judicial').click();
+  assert.equal(await count(page), 1);
+  await toggle('online').click();
+  assert.equal(await count(page), 2);
+  await toggle('caixa').click();
+  assert.equal(await count(page), 1);
+  assert.match(decodeURIComponent(page.url()), /como=judicial\|online&quem=caixa/);
+  assert.equal(await toggle('caixa').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-open="filters"]').click();
+  assert.equal(await page.locator('[name="hows"][value="online"]').isChecked(), true);
+  await page.locator('[name="hows"][value="online"]').uncheck();
+  await page.waitForFunction(() => document.querySelector('[data-toggle][data-value="online"]').getAttribute('aria-pressed') === 'false');
+  await page.context().close();
+});
+
+await step('months until sale move the maximum bid, and take over from a search that fixes them', async () => {
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one()] });
+  const bid = () => byId(page).locator('.lx-maxbid strong').innerText();
+  const before = amount(await bid());
+  await page.locator('[data-hold]').fill('48');
+  await page.waitForFunction(() => document.querySelector('.lx-return').textContent.includes('48 meses'));
+  assert.ok(amount(await bid()) < before);
+  assert.equal(await page.locator('[data-hold-out]').innerText(), '48 meses');
+  await page.locator('[data-preset="retorno2"]').click();
+  assert.equal(await page.locator('[data-hold]').inputValue(), '24');
+  assert.match(await page.locator('[data-hold-note]').innerText(), /fixa 24 meses/);
+  await page.locator('[data-hold]').fill('12');
+  await page.waitForFunction(() => !/[?&](h=|p=retorno2)/.test(location.search));
+  assert.equal(await page.locator('[data-hold-note]').isVisible(), false);
+  assert.match(await byId(page).locator('.lx-return').innerText(), /12 meses/);
+  await page.context().close();
+});
+
+await step('the maximum bid can be redone by hand, line by line', async () => {
+  const listings = [one({ occupancy: undefined, price: 1234567, rounds: undefined })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const card = byId(page);
+  const shown = amount(await card.locator('.lx-maxbid strong').innerText());
+  await openSection(card, 'return');
+  const cell = async (row) => amount(await card.locator(`.lx-bd [data-row="${row}"] td`).innerText());
+  const v = {};
+  for (const row of ['market', 'selling', 'saleNet', 'hurdle', 'months', 'factor', 'present', 'debts', 'renovation', 'holding', 'left', 'divisor']) v[row] = await cell(row);
+  assert.equal(v.saleNet, v.market - v.selling);
+  assert.equal(v.factor, Number(((1 + v.hurdle / 100) ** v.months).toFixed(4)));
+  assert.equal(v.present, Math.round(v.saleNet / v.factor));
+  assert.equal(v.left, v.present - v.debts - v.renovation - v.holding);
+  const result = amount(await card.locator('.lx-max__result strong').innerText());
+  assert.equal(result, Math.round(v.left / v.divisor));
+  assert.equal(result, shown);
+  await healthy(page, 'breakdown');
+  await page.context().close();
+});
+
+await step('the matrícula number and cartório can be copied', async () => {
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one({ matricula: '1234', cartorio: '5º RGI' })] });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const card = byId(page);
+  await openSection(card, 'docs');
+  await card.getByRole('button', { name: 'Copiar Cartório' }).click();
+  await page.locator('[data-toast]', { hasText: 'Copiado' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '5º RGI');
   await page.context().close();
 });
 
