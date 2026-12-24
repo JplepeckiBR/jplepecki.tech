@@ -367,7 +367,7 @@ function script(f) {
   const resale = nearest === f.resale ? reais(f.resale) : { text: `cerca de ${bare(nearest).text}`, say: `cerca de ${bare(nearest).say}` };
   const area = Math.round(l.area_private || l.area_total);
   const house = l.kind === 'casa';
-  const sale = f.direct ? `Venda direta${l.modality === 'judicial' ? ' autorizada pela Justiça' : ''}: não é leilão, é por proposta.`
+  const sale = f.direct ? `Venda direta${l.modality === 'judicial' ? ' pela Justiça' : ''}: por proposta, não por leilão.`
     : l.modality === 'judicial' ? 'É um leilão judicial: por ordem de um juiz.'
     : 'É um leilão extrajudicial: sem juiz, a pedido do credor.';
   const court = l.modality === 'judicial' ? 'Avaliação no processo' : 'Avaliação do vendedor';
@@ -398,7 +398,7 @@ function script(f) {
   const cue = (id, text, say = text) => ({ id, text, say });
   // The listing's alerts raise the target.
   const alert = f.totalRate === f.baseRate ? { text: '', say: '' }
-    : { text: `; pelos riscos deste imóvel, ${f.totalRate}`, say: `; pelos riscos deste imóvel, ${rate(f.totalRate)}` };
+    : { text: `; pelos riscos, ${f.totalRate}`, say: `; pelos riscos, ${rate(f.totalRate)}` };
   const floor = f.direct ? 'preço' : 'mínimo';
   const minimumLabel = f.direct ? 'preço mínimo' : staged ? `lance mínimo na ${now.n}ª data` : 'lance mínimo';
   const alarm = (l.flags ?? []).map((flag) => ALERTS[flag]).find(Boolean);
@@ -415,12 +415,12 @@ function script(f) {
     ] },
     { id: 'hoje', kicker: 'Hoje', cues: [
       cue('h1', `Esta ferramenta faz boa parte disso ${f.morning ? 'toda manhã' : 'todo dia'}.`),
-      cue('h2', `Este perfil: ${range(br)}, em ${hoods} bairros de alto padrão.`, `Este perfil: de ${words(from)} a ${words(to)} milhões de reais, em ${words(hoods)} bairros de alto padrão.`),
+      cue('h2', `Este perfil: ${range(br)}, em ${hoods} bairros.`, `Este perfil: de ${words(from)} a ${words(to)} milhões de reais, em ${words(hoods)} bairros.`),
       cue('h3', `${n(f.followed, 'Um imóvel aberto', `${br(f.followed)} imóveis abertos`)}. ${f.fitting ? `${br(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo, o teto da conta.'}${left}`,
         `${n(f.followed, 'Um imóvel aberto', `${words(f.followed)} imóveis abertos`)}. ${f.fitting ? `${words(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo, o teto da conta.'}${sayLeft}`),
     ] },
     { id: 'example', kicker: f.hood, cues: [
-      cue('b1', `${f.fitting ? 'Entre os melhores' : 'Entre os mais próximos'} está ${house ? 'esta casa' : 'este apartamento'} ${place}.`),
+      cue('b1', `${f.fitting ? 'Entre os melhores' : 'Entre os mais próximos'}, ${house ? 'esta casa' : 'este apartamento'} ${place}.`),
       staged ? cue('b2', `São ${br(area)} m². ${told.map((r) => r.text).join('; ')}.`, `São ${words(area)} metros quadrados. ${told.map((r) => r.say).join('; ')}.`)
         : cue('b2', `${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.text}.`, `${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.say}.`),
     ] },

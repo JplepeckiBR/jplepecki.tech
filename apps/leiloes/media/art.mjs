@@ -53,7 +53,7 @@ const round = (x, y, w, h, r) =>
 
 /** The caption beside (16:9) or above (9:16) the phone, with live figures while the slider moves. */
 /** The end card shows what the voice says. */
-export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, que traz as regras da venda.';
+export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, com as regras da venda.';
 
 /** `moving`: the slider is between two periods, so the sentence about one of them makes way for the figures. */
 export function caption(format, { kicker, text, readout, moving }) {
