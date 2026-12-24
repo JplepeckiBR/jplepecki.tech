@@ -41,6 +41,7 @@ const toggles = [
     <noscript><p class="lx-sheet">{pt.noscript}</p></noscript>
 
     <section class="lx-sheet lx-controls" data-controls>
+      <div class="lx-lead" role="group" data-i18n-label="presets" aria-label={pt.presets} data-lead></div>
       <div class="lx-scroller">
         <div class="lx-strip" role="group" data-i18n-label="presets" aria-label={pt.presets} data-presets></div>
       </div>
@@ -85,13 +86,13 @@ const toggles = [
     <section class="lx-sheet lx-summary" data-summary hidden>
       <div class="lx-summary__row">
         <p class="lx-count" role="status" data-count></p>
+        <div class="lx-view" role="group" data-i18n-label="view" aria-label={pt.view}>
+          <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
+          <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
+        </div>
       </div>
-      <button type="button" class="lx-btn lx-all" data-all hidden></button>
+      <button type="button" class="lx-link lx-all" data-all hidden></button>
       <div data-about></div>
-      <div class="lx-view" role="group" data-i18n-label="view" aria-label={pt.view}>
-        <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
-        <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
-      </div>
     </section>
 
     <div data-pinned></div>

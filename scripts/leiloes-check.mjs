@@ -474,6 +474,20 @@ await step('ordering the matrícula: a button when the listing says which, other
   await page.context().close();
 });
 
+await step('on a phone the two short lists are in sight and the first card is near the top', async () => {
+  const listings = Array.from({ length: 8 }, (_, i) => one()).map((l, i) => ({ ...l, id: `home0000000${i}` }));
+  const page = await visit({ listings });
+  for (const id of ['top', 'flip']) {
+    const box = await page.locator(`[data-preset="${id}"]`).boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.height >= 44, id);
+  }
+  const top = await cards(page).first().evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  assert.ok(top <= 1.25 * 844, `first card at ${top}`);
+  assert.equal(await page.locator('.lx-pill').count(), 0, 'a ready-made search does not repeat itself in pills');
+  assert.equal(await page.locator('.skip-link').evaluate((el) => el.getBoundingClientRect().bottom < 0), true, 'the skip link waits for the keyboard');
+  await page.context().close();
+});
+
 await browser.close();
 server.close();
 if (problems.length) {

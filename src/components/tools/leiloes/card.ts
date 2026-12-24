@@ -319,7 +319,6 @@ function breakdown(item: Item, c: CardContext, est: Estimate): HTMLElement {
     h('tr', { 'data-row': key, class: [assumed ? 'is-assumed' : '', total ? 'is-total' : ''].join(' ').trim() },
       h('th', { scope: 'row' }, ...label, assumed ? tag() : ''),
       h('td', {}, value));
-  const part = (text: string, assumed: boolean) => (assumed ? `${text} (${t(lang, 'assumed')})` : text);
   const rate = { base: pct(p.baseHurdleMonthPct), n: p.flagCount, premium: pct(p.premiumMonthPct) };
   const market = Math.round(est.marketValue);
 
@@ -338,14 +337,13 @@ function breakdown(item: Item, c: CardContext, est: Estimate): HTMLElement {
       row('renovation', [t(lang, 'bd_renovation')], `− ${money(p.renovation)}`, p.assumed.renovation && p.renovation > 0),
       row('holding', [t(lang, 'bd_holding', { x: p.months })], `− ${money(p.holding)}`, p.assumed.holding),
       row('left', [t(lang, 'bd_left')], money(p.presentValue - p.fixedCosts), false, true),
-      row('divisor', [t(lang, 'bd_divisor', {
-        c: part(pct(p.commissionPct), p.assumed.commission),
-        i: part(pct(p.itbiPct), p.assumed.itbi),
-        r: part(pct(p.registryPct), p.assumed.registry),
-      })], fmt.number(p.divisor, lang, 4)),
+      row('commission', [t(lang, 'bd_commission')], pct(p.commissionPct), p.assumed.commission),
+      row('itbi', [t(lang, 'bd_itbi')], pct(p.itbiPct), p.assumed.itbi),
+      row('registry', [t(lang, 'bd_registry')], pct(p.registryPct), p.assumed.registry),
+      row('divisor', [t(lang, 'bd_divisor')], fmt.number(p.divisor, lang, 4), false, true),
     )),
     h('p', { class: 'lx-max__result', 'data-row': 'result' },
-      h('span', {}, t(lang, 'maxBid')),
+      h('span', {}, t(lang, 'bd_result')),
       h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone'))),
     est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price <= est.maxBid ? 'maxBidAbove' : 'maxBidBelow')),
   );

@@ -9,13 +9,14 @@ import {
 import { GLOSSARY, byId } from '../../../lib/leiloes/glossary';
 import { t, type Key } from '../../../lib/leiloes/i18n';
 import {
-  CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery,
+  CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery, type PresetId,
 } from '../../../lib/leiloes/presets';
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { card, placeName } from './card';
 import { h, initTooltip, read, translate, write } from './dom';
 
 const PAGE = 30;
+const LEAD: PresetId[] = ['top', 'flip'];
 const DATA = '/data/leiloes/';
 const STORE = {
   search: 'leiloes.v2.busca', lang: 'leiloes.v2.idioma', settings: 'leiloes.v2.premissas',
@@ -264,15 +265,16 @@ function renderSummary() {
   const preset = presetOf(current);
   const own = mine.find((m) => { const f = fromQuery(`?${m.query}`); return f && signature(f) === signature(current); });
   const parts: Node[] = [
-    h('p', { class: 'lx-about' }, preset ? t(lang, `about_${preset}`) : own ? own.name : t(lang, 'about_custom'),
+    aboutBlock(h('p', { class: `lx-about${aboutOpen ? ' is-open' : ''}`, id: 'lx-about' }, preset ? t(lang, `about_${preset}`) : own ? own.name : t(lang, 'about_custom'),
       current.horizon !== null && ` ${t(lang, 'horizonNote', { n: current.horizon })}`,
-      (current.sort === 'retorno' || current.sort === 'ajustado') && ` ${t(lang, 'retorno_note')}`),
+      (current.sort === 'retorno' || current.sort === 'ajustado') && ` ${t(lang, 'retorno_note')}`)),
   ];
 
   // A search that lets the silent ones through has to say so.
   if (unknownAllowed(current)) parts.push(h('p', { class: 'lx-warn', 'data-unknown': true }, t(lang, 'flipUnknown')));
 
-  const active = pills(current);
+  // A ready-made search is already named and explained: its pills would only say it again.
+  const active = preset ? [] : pills(current);
   if (active.length) {
     parts.push(h('div', { class: 'lx-pills' }, ...active.map((p) =>
       h('button', { type: 'button', class: 'lx-pill', 'aria-label': t(lang, 'removeFilter', { what: p.label }), click: () => change(p.without) }, `${p.label} ×`))));
@@ -314,7 +316,31 @@ function renderSummary() {
   }
   if (actions.length) parts.push(h('div', { class: 'lx-summary__actions' }, ...actions));
   about.replaceChildren(...parts);
+  clampAbout();
 }
+
+/** The explanation takes two lines until asked for more. */
+let aboutOpen = false;
+function aboutBlock(text: HTMLElement): HTMLElement {
+  const more = h('button', { type: 'button', class: 'lx-link lx-more-about', 'aria-controls': text.id, 'aria-expanded': String(aboutOpen) },
+    t(lang, aboutOpen ? 'about_less' : 'about_more'));
+  more.addEventListener('click', () => {
+    aboutOpen = !aboutOpen;
+    text.classList.toggle('is-open', aboutOpen);
+    more.setAttribute('aria-expanded', String(aboutOpen));
+    more.textContent = t(lang, aboutOpen ? 'about_less' : 'about_more');
+  });
+  return h('div', { class: 'lx-about-row' }, text, more);
+}
+
+/** No "mais" when two lines already hold it all. */
+function clampAbout() {
+  const text = root.querySelector<HTMLElement>('.lx-about');
+  const more = root.querySelector<HTMLElement>('.lx-more-about');
+  if (text && more) more.hidden = !aboutOpen && text.scrollHeight <= text.clientHeight + 1;
+}
+window.addEventListener('resize', clampAbout);
+void document.fonts.ready.then(clampAbout);
 
 function renderEmpty() {
   const box = $('[data-empty]');
@@ -370,8 +396,11 @@ function renderControls() {
   const chip = (label: string, pressed: boolean, click: () => void, attrs: Record<string, string> = {}) =>
     h('button', { type: 'button', class: 'lx-chip', 'aria-pressed': String(pressed), click, ...attrs }, label);
 
+  const presetChip = (id: PresetId) => chip(t(lang, `preset_${id}`), preset === id, () => choose(PRESETS[id]), { 'data-preset': id });
+  // The two short lists never scroll out of sight: they have a row of their own.
+  keepScroll($('[data-lead]'), LEAD.map(presetChip));
   keepScroll($('[data-presets]'), [
-    ...PRESET_IDS.map((id) => chip(t(lang, `preset_${id}`), preset === id, () => choose(PRESETS[id]), { 'data-preset': id })),
+    ...PRESET_IDS.filter((id) => !LEAD.includes(id)).map(presetChip),
     ...mine.map((m) => {
       const f = fromQuery(`?${m.query}`) ?? filters();
       return h('span', { class: 'lx-own' },
