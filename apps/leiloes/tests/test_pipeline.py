@@ -221,3 +221,24 @@ def test_a_refused_robots_txt_is_said_so(tmp_path):
     client.http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
     with pytest.raises(Blocked, match="HTTP 403"):
         client.get("https://example.com/a")
+
+
+def test_the_extras_share_what_is_left_of_the_run(monkeypatch):
+    monkeypatch.setenv("LEILOES_RUN_SECONDS", "100")
+    now = cli.time.monotonic()
+    assert cli.time_left(now, 30) == 30
+    assert 9 < cli.time_left(now - 90, 30) <= 10
+    assert cli.time_left(now - 200, 30) < 0
+
+
+def test_a_failing_extra_still_publishes(monkeypatch, tmp_path):
+    from screener import geocode, photos
+
+    def broken(*args):
+        raise RuntimeError("no network")
+    monkeypatch.setattr(geocode, "attach", broken)
+    monkeypatch.setattr(photos, "attach", broken)
+    monkeypatch.setattr(cli.registry, "discover", lambda: ({A: ok(lot(A, 1))}, {}))
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["--saida", str(tmp_path), "--sem-documentos"]) == 0
+    assert len(load(tmp_path)["listings"]) == 1

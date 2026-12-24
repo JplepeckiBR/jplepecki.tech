@@ -1,4 +1,7 @@
+import io
 import json
+import zipfile
+from pathlib import Path
 
 import httpx
 import pytest
@@ -135,7 +138,7 @@ def test_nominatim_counts_only_the_same_street_and_place():
 
 
 def test_attach_asks_once_and_keeps_the_answer(tmp_path, monkeypatch, register):
-    monkeypatch.setattr(geocode, "download", lambda client, folder: None)
+    monkeypatch.setattr(geocode, "download", lambda *a: None)
     monkeypatch.setattr(geocode, "Register", lambda path: register)
     monkeypatch.setattr(geocode.time, "sleep", lambda s: None)
     client = Json(lambda url: (200, [HIT]))
@@ -150,7 +153,7 @@ def test_attach_asks_once_and_keeps_the_answer(tmp_path, monkeypatch, register):
 
 
 def test_a_refusal_ends_the_questions_but_not_the_run(tmp_path, monkeypatch, register):
-    monkeypatch.setattr(geocode, "download", lambda client, folder: None)
+    monkeypatch.setattr(geocode, "download", lambda *a: None)
     monkeypatch.setattr(geocode, "Register", lambda path: register)
     client = Json(lambda url: (429, []))
     records = [at("Rua Nova, 40", "", "Niterói"), at("Rua Nova, 50", "", "Niterói")]
@@ -162,3 +165,63 @@ def test_a_refusal_ends_the_questions_but_not_the_run(tmp_path, monkeypatch, reg
 def test_every_town_has_a_code():
     from screener.geo import CITIES
     assert set(geocode.MUNICIPIOS.values()) == CITIES
+
+
+class Stream:
+    """httpx.stream for a zipped register."""
+
+    def __init__(self, data):
+        self.data = data
+
+    def __call__(self, *args, **kw):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def raise_for_status(self):
+        pass
+
+    def iter_bytes(self, size):
+        yield from (self.data[i:i + 50] for i in range(0, len(self.data), 50))
+
+
+class Open:
+    def _check(self, url):
+        pass
+
+
+def zipped():
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("33_RJ.csv", "\n".join(";".join(r) for r in [HEAD, *ROWS]))
+    return out.getvalue()
+
+
+def test_a_stopped_download_or_index_leaves_nothing_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr(geocode.httpx, "stream", Stream(zipped()))
+    calls = []
+    for limit in (3, -(-len(zipped()) // 50)):  # out of time while downloading, then while indexing
+        calls.clear()
+        with pytest.raises(geocode.OutOfTime):
+            geocode.download(Open(), tmp_path, lambda: calls.append(1) or len(calls) > limit)
+        assert not list(tmp_path.iterdir())
+    (tmp_path / "cnefe-rj-v0.sqlite").write_bytes(b"old")
+    path = geocode.download(Open(), tmp_path)
+    assert list(tmp_path.iterdir()) == [path] and geocode.Register(path).find(at("Rua Um, 5", "Cosmos"))
+
+
+def test_the_download_counts_against_the_time_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(geocode.httpx, "stream", Stream(zipped()))
+    client = Open()
+    with pytest.raises(geocode.OutOfTime):
+        geocode.attach([at("Rua Um, 5", "Cosmos")], client, tmp_path, seconds=0)
+    assert not list((tmp_path / "cnefe").iterdir())
+
+
+def test_the_workflow_keeps_this_version_of_the_index():
+    workflow = Path(__file__).parents[3] / ".github/workflows/leiloes-refresh.yml"
+    assert workflow.read_text(encoding="utf-8").count(f"key: leiloes-cnefe-v{geocode.VERSION}\n") == 2

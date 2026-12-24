@@ -227,10 +227,13 @@ def stage(record: dict) -> str:
     return "aerea" if record.get("geo", {}).get("precision") in PRECISE else "nenhuma"
 
 
+def limit() -> float:
+    return float(os.getenv("LEILOES_PHOTO_SECONDS") or SECONDS)
+
+
 def attach(records: list[dict], past: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
     """Fill photos, photo_sources and photo. Returns the counts for cobertura.json."""
-    limit = seconds if seconds is not None else float(os.getenv("LEILOES_PHOTO_SECONDS") or SECONDS)
-    checker = Checker(client, Path(folder) / "verdicts.json", time.monotonic() + limit)
+    checker = Checker(client, Path(folder) / "verdicts.json", time.monotonic() + (limit() if seconds is None else seconds))
     for record in (*records, *past):  # a kept record brings what an earlier run lent it; that is worked out again
         lent = record.get("photo_sources", {})
         _set(record, [u for u in record.get("photos", []) if lent.get(u) in (None, "edital") and link(u)])

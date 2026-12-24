@@ -1,6 +1,7 @@
 """Run every scraper, merge what they find and write the page's data files."""
 import argparse
 import importlib
+import os
 import re
 import time
 import traceback
@@ -11,6 +12,7 @@ from . import dedupe, export, registry, text
 from .http import Blocked, Client
 
 CACHE = Path("data/cache")
+RUN_SECONDS = 14_400  # env LEILOES_RUN_SECONDS
 
 
 def report_error(where: str, e: Exception) -> None:
@@ -36,6 +38,11 @@ def optional(name: str, call) -> None:
     except Exception as e:
         report_error(name, e)
     print(f"{name}: {time.monotonic() - started:.0f} s", flush=True)
+
+
+def time_left(began: float, wanted: float) -> float:
+    """What a stage may use: its own limit, or what is left of the run's. Zero or less means no request at all."""
+    return min(wanted, began + float(os.getenv("LEILOES_RUN_SECONDS") or RUN_SECONDS) - time.monotonic())
 
 
 def select(sources: dict, wanted: str) -> dict:
@@ -108,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sem-fotos", action="store_true", help="não localiza endereços nem confere as fotos")
     p.add_argument("--atualizar", action="store_true", help="ignora o cache de páginas")
     args = p.parse_args(argv)
+    began = time.monotonic()
     previous = args.anterior or args.saida
 
     def client() -> Client:
@@ -143,8 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     optional("market", lambda m: m.attach(opened))
     pictures = {}
     if not args.sem_fotos:
-        optional("geocode", lambda m: m.attach(opened, client(), CACHE / "geo"))
-        optional("photos", lambda m: pictures.update(m.attach(opened, past, client(), CACHE / "photos")))
+        # Extras: they stop in time for the data to be published, whatever the documents took.
+        optional("geocode", lambda m: m.attach(opened, client(), CACHE / "geo", time_left(began, m.limit())))
+        optional("photos", lambda m: pictures.update(
+            m.attach(opened, past, client(), CACHE / "photos", time_left(began, m.limit()))))
     report = export.write(args.saida, previous, opened, past, status, merged, listed_on, pictures)
     print(table(report))
     print(f"Arquivos em {args.saida}")

@@ -34,7 +34,7 @@ CNEFE = ("https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estat
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 RIO_MAP = "https://pgeo3.rio.rj.gov.br/arcgis/rest/services/CadLog/{}/FeatureServer/0/query"
 RIO = "Rio de Janeiro"
-VERSION = 1  # bump when the index changes
+VERSION = 1  # bump when the index changes, here and in the cache key of leiloes-refresh.yml
 INDEX = f"cnefe-rj-v{VERSION}.sqlite"
 PRECISE = ("numero", "proximo", "rua")  # good enough for an aerial view
 NEAR = 30  # doors are numbered roughly by the metre
@@ -144,27 +144,45 @@ def build(rows, path: Path) -> int:
     return len(out)
 
 
-def download(client, folder: Path) -> Path:
-    """The index, made from the IBGE's file when it is not here yet (a few minutes, once)."""
+class OutOfTime(Exception):
+    """The run's time is up; the next one goes on from here."""
+
+
+def download(client, folder: Path, expired=lambda: False) -> Path:
+    """The index, made from the IBGE's file when it is not here yet (a few minutes, once). A run that stops half-way
+    leaves nothing behind: the index appears only when it is complete."""
     path = Path(folder) / INDEX
     if path.exists():
         return path
     client._check(CNEFE)  # robots.txt
     path.parent.mkdir(parents=True, exist_ok=True)
+    for old in path.parent.iterdir():  # another version, or what a killed run left
+        old.unlink()
     raw = path.with_suffix(".zip")
     try:
         with httpx.stream("GET", CNEFE, headers={"User-Agent": USER_AGENT}, timeout=60, follow_redirects=True) as r:
             r.raise_for_status()
             with raw.open("wb") as f:
                 for block in r.iter_bytes(1 << 20):
+                    if expired():
+                        raise OutOfTime("CNEFE download")
                     f.write(block)
         started = time.monotonic()
         with zipfile.ZipFile(raw) as z, z.open(z.namelist()[0]) as f:
-            count = build(csv.reader(io.TextIOWrapper(f, encoding="utf-8", errors="replace"), delimiter=";"), path)
+            rows = csv.reader(io.TextIOWrapper(f, encoding="utf-8", errors="replace"), delimiter=";")
+            count = build(_until(rows, expired), path)
         print(f"geocode: {count} portas do CNEFE indexadas em {time.monotonic() - started:.0f} s", flush=True)
     finally:
         raw.unlink(missing_ok=True)
+        path.with_suffix(".tmp").unlink(missing_ok=True)
     return path
+
+
+def _until(rows, expired):
+    for n, row in enumerate(rows):
+        if n % 100_000 == 0 and expired():
+            raise OutOfTime("CNEFE index")
+        yield row
 
 
 # ---------------------------------------------------------------- the lookup
@@ -461,16 +479,20 @@ def _address_key(record: dict) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:20]
 
 
+def limit() -> float:
+    return float(os.getenv("LEILOES_GEO_SECONDS") or SECONDS)
+
+
 def attach(records: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
     """Give each record its "geo". Returns how many got each precision."""
     folder = Path(folder)
-    deadline = time.monotonic() + (seconds if seconds is not None else float(os.getenv("LEILOES_GEO_SECONDS") or SECONDS))
+    deadline = time.monotonic() + (limit() if seconds is None else seconds)
 
     def expired() -> bool:
         return time.monotonic() > deadline
 
     kept, now = _load(folder / "respostas.json"), time.time()
-    register = Register(download(client, folder / "cnefe"))
+    register = Register(download(client, folder / "cnefe", expired))
     ask: dict[str, list[dict]] = {}
     for record in records:
         record.pop("geo", None)  # always worked out again, so a better rule reaches old records

@@ -40,14 +40,13 @@ jobs:
           key: leiloes-documents-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: leiloes-documents-
 
-      # The IBGE's addresses as an index (200 MB). It changes only with VERSION in geocode.py.
+      # The IBGE's addresses as an index (200 MB). The key carries VERSION of geocode.py.
       - name: Restore the address index
         id: addresses
         uses: actions/cache/restore@v4
         with:
           path: apps/leiloes/data/cache/geo/cnefe
-          key: leiloes-cnefe-${{ hashFiles('apps/leiloes/screener/geocode.py', 'apps/leiloes/screener/streets.py') }}
-          restore-keys: leiloes-cnefe-
+          key: leiloes-cnefe-v1
 
       # Answers of the geocoders and verdicts on photo links: hashes and coordinates, no addresses and no pictures.
       - name: Restore the photo cache
@@ -80,6 +79,7 @@ jobs:
           LEILOES_DOC_SECONDS: 9000
           LEILOES_GEO_SECONDS: 900
           LEILOES_PHOTO_SECONDS: 1800
+          LEILOES_RUN_SECONDS: 14400 # both stop by then, counted from the start: the data must still be published
         run: uv run --no-dev screener --saida "$RUNNER_TEMP/out" --anterior "$RUNNER_TEMP/data"
 
       - name: Drop old cache entries
@@ -98,7 +98,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: apps/leiloes/data/cache/geo/cnefe
-          key: ${{ steps.addresses.outputs.cache-primary-key }}
+          key: leiloes-cnefe-v1
 
       - name: Save the photo cache
         if: always()
