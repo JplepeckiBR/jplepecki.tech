@@ -70,6 +70,7 @@ def test_the_camera_must_face_the_door():
     assert best(facing, same_street=lambda camera: False) == [] == best()
     # The other register puts the door behind the camera, or does not have it.
     assert best(facing, second=(where(30), DOOR[1])) == best(facing, second=None) == [("1", "rua_proxima")]
+    assert best(facing, second=(where(-60), DOOR[1])) == [("1", "rua_proxima")]  # both ahead, but another building
     assert best(image(9, where(5), DOOR[1], 90), facing, second=None)[0][0] == "1"  # facing the known door still comes first
     # From 45 m, or half turned: the same street, no more.
     assert best(image(5, where(45), DOOR[1], 0), image(6, where(15), DOOR[1], 70)) == [("5", "rua_proxima"), ("6", "rua_proxima")]

@@ -31,7 +31,7 @@ NEARBY = 50  # the same, for any picture of the street
 ON_LINE = 12  # metres from a point of the street to a camera that stands on it
 TRIES = 3  # pictures opened for one door and label
 WORKERS = 4  # the API allows far more
-RULES = 1  # raise it when the choice changes, so that every place is asked about again
+RULES = 2  # raise it when the choice changes, so that every place is asked about again
 LABELS = ("rua", "rua_proxima")
 YEAR = 31_557_600
 
@@ -95,7 +95,7 @@ def rank(images: list[dict], door: tuple[float, float], exact: bool, same_street
         score = away + 0.8 * off + 1.5 * max(0.0, (time.time() - (i.get("captured_at") or 0) / 1000) / YEAR)
         cone = 45 if i.get("camera_type") == "fisheye" else 28
         if exact and sure and 4 <= away <= STREET_REACH and off <= cone:
-            if second and metres(camera, second) >= 4 and turn(camera, angle, second) <= cone:
+            if second and 4 <= metres(camera, second) <= STREET_REACH and turn(camera, angle, second) <= cone:
                 front.append((score, i))
             else:
                 near.append((score - 100, i))
