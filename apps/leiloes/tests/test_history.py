@@ -1,0 +1,54 @@
+import json
+
+from screener import history
+
+BEFORE, NOW = "2027-01-10 05:40", "2027-01-11 05:40"
+
+
+def lot(price=100, *dates, id="a"):
+    return {"id": id, "price": price, "rounds": [{"n": i + 1, "date": d} for i, d in enumerate(dates)]}
+
+
+def kind(old, new):
+    return (history.change(old, new, BEFORE, NOW) or {}).get("kind")
+
+
+def test_each_kind_of_change():
+    dates = "2027-01-10 14:00", "2027-01-20 14:00"
+    assert history.change(lot(100, *dates), lot(60, *dates), BEFORE, NOW) == {"kind": "preco", "from": 100, "to": 60}
+    assert kind(lot(100, *dates), lot(100, *dates)) == "segunda"
+    assert kind(lot(100, *dates), lot(100, dates[1])) == "segunda", "some sites drop the date that passed"
+    assert kind(lot(100, dates[0]), lot(100, "2027-02-01 14:00")) == "rodada"
+    assert kind(lot(100), lot(100, "2027-02-01 14:00")) == "rodada"
+
+
+def test_what_is_not_a_change():
+    dates = "2027-01-15 14:00", "2027-01-20 14:00"
+    assert kind(lot(100, *dates), lot(100, *dates)) is None
+    assert kind(lot(100, *dates), lot(99.5, *dates)) is None
+    assert kind(lot(100, *dates), lot(150, *dates)) is None, "dearer is not news"
+    assert kind(lot(100, "2027-01-15 14:00"), lot(100, "2027-01-15 15:00")) is None, "only the hour"
+    assert kind(lot(100, "2027-01-11"), lot(100, "2027-01-11")) is None, "a date without a time lasts the day"
+    assert kind(lot(100, *dates), {"id": "a"}) is None
+
+
+def test_the_log_keeps_eight_days_of_open_listings(tmp_path):
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir(), new.mkdir()
+    write = lambda folder, name, data: (folder / name).write_text(json.dumps(data), encoding="utf-8")  # noqa: E731
+    write(new, "leiloes.json", {"updated": "2027-01-11T08:40:00+00:00", "listings": [lot(50), lot(9, id="b")]})
+    write(old, "leiloes.json", {"updated": "2027-01-10T08:40:00+00:00", "listings": [lot(100)]})
+    history.main(old, new)  # the first run with this step
+    assert json.loads((new / history.NAME).read_text()) == {"since": "2027-01-11", "changes": []}
+
+    write(old, "leiloes.json", {"updated": "2027-01-10T08:40:00+00:00", "listings": [lot(100), lot(9, id="gone")]})
+    log = [{"id": "b", "date": "2027-01-04", "kind": "rodada"}, {"id": "b", "date": "2027-01-03", "kind": "rodada"},
+           {"id": "gone", "date": "2027-01-10", "kind": "rodada"}]
+    write(old, history.NAME, {"since": "2027-01-01", "changes": log})
+    history.main(old, new)
+    assert json.loads((new / history.NAME).read_text()) == {"since": "2027-01-01", "changes": [
+        log[0], {"id": "a", "date": "2027-01-11", "kind": "preco", "from": 100, "to": 50}]}
+
+
+def test_the_day_is_the_one_in_rio():
+    assert history.local("2027-01-11T01:00:00Z") == "2027-01-10 22:00"

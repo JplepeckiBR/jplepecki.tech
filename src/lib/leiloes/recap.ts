@@ -31,6 +31,8 @@ export interface Recap {
   changes: { item: Item; change: Change }[];
   /** Followed listings with a date in the next 7 days, soonest first. */
   next: Item[];
+  /** The first of them to go to auction, however far. */
+  soonest?: Item;
   /** Whole state: the minimum fits under the maximum bid, medium or high confidence. */
   best: Item[];
   followed: number;
@@ -60,13 +62,15 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     });
 
   const until = daysAfter(now.slice(0, 10), 7);
+  const dated = [...alto].filter((i) => i.next).sort((a, b) => (a.next! < b.next! ? -1 : 1));
   return {
     period,
     today: dataDay,
     fresh: dataDay > START ? sortItems(allNew.filter((i) => alto.has(i)), by, ctx) : null,
     freshAll: allNew.length,
     changes,
-    next: [...alto].filter((i) => i.next && i.next.slice(0, 10) <= until).sort((a, b) => (a.next! < b.next! ? -1 : 1)),
+    next: dated.filter((i) => i.next!.slice(0, 10) <= until),
+    soonest: dated[0],
     best: applyFilters([...open], PRESETS.top, ctx).matches,
     followed: alto.size,
   };
@@ -74,7 +78,7 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
 
 /** "Recreio · 176 m²" */
 export const headline = (item: Item, lang: Lang): string =>
-  [shortPlace(item.listing.neighbourhood) || item.listing.city || t(lang, 'neighbourhoodUnknown'), item.area && `${number(item.area, lang)} m²`].filter(Boolean).join(' · ');
+  [shortPlace(item.listing.neighbourhood) || item.listing.city || t(lang, 'neighbourhoodUnknown'), item.area && `${number(item.area, lang)}\u00a0m²`].filter(Boolean).join(' · ');
 
 /** Neighbourhood names as people say them. */
 export const shortPlace = (name: string | undefined): string | undefined =>

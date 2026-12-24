@@ -15,10 +15,10 @@ import {
 } from '../../../lib/leiloes/registry';
 import taxes from '../../../lib/leiloes/taxes.json';
 import type { Listing } from '../../../lib/leiloes/types';
-import busca from '../../../assets/leiloes-docs/busca.webp';
-import cartao from '../../../assets/leiloes-docs/cartao.webp';
+import hoje from '../../../assets/leiloes-docs/hoje.webp';
+import explorar from '../../../assets/leiloes-docs/explorar.webp';
 import detalhe from '../../../assets/leiloes-docs/detalhe.webp';
-import filtros from '../../../assets/leiloes-docs/filtros.webp';
+import ajustes from '../../../assets/leiloes-docs/ajustes.webp';
 import shots from '../../../assets/leiloes-docs/shots.json';
 import '../../../components/tools/leiloes/leiloes.css';
 
@@ -35,48 +35,40 @@ const terms = (...ids: string[]) => ids.map((id) => {
 
 // ---- annotated screenshots: the script says where each marker goes, this says what it means ----
 const legends: Record<keyof typeof shots, Record<string, string>> = {
-  busca: {
-    presets: 'Buscas prontas. Um toque aplica um conjunto de filtros, que você pode mudar depois.',
-    how: 'Como é vendido e quem vende. Toque em um ou mais desenhos; eles se somam aos outros filtros.',
-    hold: 'Meses até a venda, de 6 a 60. Muda o retorno e o lance máximo de todos os imóveis.',
-    search: 'Procure por bairro, cidade, CEP ou rua.',
-    hoods: 'Bairros. Toque em um ou mais. Arraste para o lado para ver todos.',
-    filters: 'Abre todos os filtros.',
-    sort: 'Muda a ordem: data, retorno, desconto ou preço.',
+  hoje: {
+    count: 'Quantos imóveis têm lance mínimo dentro do seu lance máximo, com confiança média ou alta.',
+    numbers: 'Três números do dia. Toque para ver a lista.',
+    row: 'Um imóvel por linha: lugar, área, forma de venda e data.',
+    verdict: 'O veredito: bolinha verde, cabe e sobra folga; quadrado amarelo, até 10% acima; triângulo vermelho, caro. Bolinha vazada: o valor de mercado é incerto.',
+    tabs: 'As quatro telas. Resumo mostra o dia e a semana. Ajustes tem os números da conta.',
   },
-  cartao: {
-    place: 'Bairro e rua.',
-    icon: 'Como é vendido e quem vende. Toque no desenho para ler; a legenda explica todos.',
-    facts: 'Área e quartos.',
-    bids: 'O mínimo para entrar e o lance máximo que ainda atinge a meta. ▲ sobra folga; ▼ o mínimo passa do máximo.',
-    appraisal: 'Avaliação do vendedor (ou do juiz, no leilão judicial). Não é o valor de mercado, e desconto não é lucro.',
-    date: 'Próximo leilão ou prazo.',
-    occupancy: 'Só aparece quando a fonte diz se há alguém morando.',
-    return: 'Retorno estimado no período.',
-    open: 'Abre o registro completo do imóvel.',
+  explorar: {
+    search: 'Procure por bairro, cidade, CEP ou rua.',
+    preset: 'Buscas prontas e as que você salvou.',
+    sort: 'A ordem. “Melhores primeiro” põe no topo quem mais passa do retorno exigido.',
+    filters: 'Todos os filtros: bairros, tipos de venda, preço, meses até a venda, salvos e encerrados.',
   },
   detalhe: {
-    sections: 'O registro tem seis partes: imóvel, leilão, custos, riscos, documentos e fontes.',
-    market: 'Quanto o imóvel valeria no mercado, e de onde vem o preço por m².',
-    costs: '“Premissa” é um número nosso, não do anúncio. Você pode mudar.',
-    profit: 'O que sobra, e o retorno no período.',
-    max: 'A conta do lance máximo, linha a linha, para refazer na calculadora.',
-    why: 'Por que a confiança é alta, média ou baixa.',
+    photo: 'A foto e de onde ela veio. Arraste para ver as outras.',
+    min: 'O lance mínimo. É um fato do anúncio.',
+    max: 'O máximo que ainda atinge a sua meta de retorno. É uma estimativa.',
+    confidence: 'Quanto a estimativa costuma errar.',
+    months: 'Meses até vender. Arraste e a conta muda na hora.',
+    tiles: 'A avaliação do vendedor ou do juiz (não é o valor de mercado) e o retorno no lance mínimo.',
+    sections: 'Toque para abrir: custos e dívidas, edital e datas, dados do imóvel e o que é este tipo de venda.',
+    actions: 'Abre o edital, ou leva ao número da matrícula e ao cartório.',
   },
-  filtros: {
-    kind: 'Tipo de imóvel.',
-    numbers: 'Preço mínimo e máximo. Abaixo, área e quartos.',
-    sale: 'Tipo de venda.',
-    occupancy: 'Ocupação. “Não informada” é quando ninguém disse.',
-    min: 'Desconto e retorno mínimos, em %.',
-    apply: 'Mostra o resultado.',
+  ajustes: {
+    reno: 'Quanto gastar com reforma por m². É o que mais muda a conta em imóvel barato.',
+    other: 'Ou escreva o seu valor.',
+    default: 'O padrão de cada número fica escrito embaixo dele.',
   },
 };
 const figures = [
-  { id: 'busca', img: busca, title: 'A busca', alt: 'Topo da ferramenta, com buscas prontas, campo de busca, bairros, desenhos dos tipos de venda, controle dos meses, filtros e ordem.' },
-  { id: 'cartao', img: cartao, title: 'O cartão de um imóvel', alt: 'Cartão de um apartamento inventado, com foto desenhada, mínimo, lance máximo, avaliação, retorno e data.' },
-  { id: 'detalhe', img: detalhe, title: 'O imóvel aberto', alt: 'Registro aberto na parte de custos e retorno, com a lista de custos e o lance máximo.' },
-  { id: 'filtros', img: filtros, title: 'Os filtros', alt: 'Janela de filtros com tipo, preço, área, quartos, venda, ocupação, datas e mais.' },
+  { id: 'hoje', img: hoje, title: 'Hoje', alt: 'Tela Hoje: quantos imóveis cabem no lance máximo, três números, os melhores imóveis e as quatro telas embaixo.' },
+  { id: 'explorar', img: explorar, title: 'Explorar', alt: 'Tela Explorar: campo de busca, busca pronta, ordem, filtros e a lista de imóveis.' },
+  { id: 'detalhe', img: detalhe, title: 'O imóvel', alt: 'Tela de um apartamento inventado, com foto desenhada, lance mínimo, lance máximo, meses até a venda e partes para abrir.' },
+  { id: 'ajustes', img: ajustes, title: 'Ajustes', alt: 'Tela Ajustes: valores de reforma por metro quadrado e os outros números da conta.' },
 ] as const;
 const figure = (id: keyof typeof shots) => shots[id].markers.map((m, i) => {
   const text = legends[id][m.key];
@@ -143,7 +135,7 @@ const itbi = [...new Set(cities.map(([, c]) => c.rate))].sort((a, b) => b - a)
 const path = [
   { title: '1. Os sites', lines: ['Leiloeiros, Caixa, bancos e', 'sindicato dos leiloeiros'] },
   { title: '2. Leitura, todo dia', lines: ['Páginas de cada imóvel e, quando', 'dá, o edital em PDF'] },
-  { title: '3. Juntar os repetidos', lines: ['Um imóvel vira um cartão só,', 'com todas as fontes'] },
+  { title: '3. Juntar os repetidos', lines: ['Um imóvel aparece uma vez só,', 'com todas as fontes'] },
   { title: '4. Preço de mercado', lines: ['Preço por m² do prédio, rua', 'ou bairro, do mesmo tipo'] },
   { title: '5. A página', lines: ['A conta do retorno é feita no', 'seu aparelho'] },
 ];
@@ -156,7 +148,7 @@ const fields = [
     ['Mobiliado, luxo', 'Só quando o texto diz. Ninguém conferiu.'],
   ] },
   { title: 'O leilão e os preços', ids: ['avaliacao', 'lance_minimo', 'desconto', 'pracas', 'comissao', 'edital', 'fgts'], more: [
-    ['Preço no cartão', 'O menor mínimo entre as datas que ainda não passaram. Na venda direta, o preço anunciado.'],
+    ['Preço na lista', 'O menor mínimo entre as datas que ainda não passaram. Na venda direta, o preço anunciado.'],
     ['Vendedor e leiloeiro', 'Quem vende e quem conduz. Só nomes de empresas e leiloeiros.'],
     ['Financiamento', 'Aparece só quando a fonte diz se aceita ou não.'],
     ['Número do processo', 'No leilão judicial, serve para consultar o processo no tribunal.'],
@@ -223,15 +215,15 @@ const toc = [
       <section class="lx-sheet" id="usar">
         <h2>Como usar, em 3 passos</h2>
         <ol class="cf-steps">
-          <li><strong>Escolha a busca.</strong> Use uma busca pronta, um bairro ou os filtros.</li>
-          <li><strong>Abra o imóvel.</strong> Toque em “Detalhes” e leia custos, riscos e a confiança.</li>
+          <li><strong>Escolha um imóvel.</strong> Comece pelos melhores em “Hoje”, ou procure em “Explorar”.</li>
+          <li><strong>Abra o imóvel.</strong> Compare o lance mínimo com o máximo, leia os custos, as dívidas e a confiança.</li>
           <li><strong>Confira na fonte.</strong> Siga o link do anúncio, leia o edital e a matrícula. Só então pense em lance.</li>
         </ol>
       </section>
 
       <section class="lx-sheet" id="buscas">
         <h2>Buscas prontas</h2>
-        <p>Cada uma é só um conjunto de filtros. A página abre em “{pt[`preset_${DEFAULT_PRESET}`]}”.</p>
+        <p>Cada uma é só um conjunto de filtros. “Explorar” abre em “{pt[`preset_${DEFAULT_PRESET}`]}”, ou na última que você usou.</p>
         <dl class="cf-dl">
           {PRESET_IDS.map((id) => <div><dt>{pt[`preset_${id}`]}</dt><dd>{pt[`about_${id}`]}{id === 'flip' && ` ${pt.flipUnknown}`}</dd></div>)}
         </dl>
@@ -251,15 +243,15 @@ const toc = [
             </g>
           ))}
         </svg>
-        <p>Se um site não responde, os imóveis dele continuam na lista por até 14 dias. O topo da página diz quando os dados foram atualizados.</p>
+        <p>Se um site não responde, os imóveis dele continuam na lista por até 14 dias. A tela “Hoje” diz quando os dados foram atualizados.</p>
       </section>
 
       <section class="lx-sheet" id="tela">
         <h2>A tela</h2>
         <p>Imagens da própria ferramenta, com um imóvel <strong>inventado</strong>. Os números nas bolinhas têm a explicação ao lado.</p>
         {figures.map((f) => {
-          // The two long pictures start closed, so the page stays short on a phone.
-          const long = f.id === 'detalhe' || f.id === 'filtros';
+          // The later pictures start closed, so the page stays short on a phone.
+          const long = f.id === 'detalhe' || f.id === 'ajustes';
           const Box = long ? 'details' : 'section';
           return (
             <Box class={long ? 'lx-section' : 'cf-part'}>
@@ -293,7 +285,7 @@ const toc = [
       <section class="lx-sheet" id="tipos">
         <h2>Tipos de venda</h2>
         <p><strong>Judicial</strong> e <strong>extrajudicial</strong> dizem por que o imóvel é vendido. <strong>Licitação aberta</strong>, <strong>venda online</strong> e <strong>venda direta</strong> dizem como se compra de quem já é dono.</p>
-        <p>No cartão de cada imóvel, o desenho no canto diz essas duas coisas: toque nele para ler. O edital de cada imóvel vale mais que este resumo.</p>
+        <p>Na tela de cada imóvel, o desenho acima do nome diz essas duas coisas. O edital de cada imóvel vale mais que este resumo.</p>
         <Legend />
       </section>
 
@@ -308,7 +300,7 @@ const toc = [
         <p>Preço de {CHECKED.slice(0, 4)}, pode mudar em janeiro: <a href={PRICES_URL} target="_blank" rel="noopener">confira os valores ↗</a>. Antes de dar um lance, confira a situação atual com a certidão.</p>
         <h3>Passo a passo</h3>
         <ol>
-          <li>No imóvel, abra “Documentos” e copie o número da matrícula e o cartório.</li>
+          <li>No imóvel, toque em “Pedir matrícula” e copie o número da matrícula e o cartório.</li>
           <li>Abra a <a href={VIEW_URL} target="_blank" rel="noopener">Visualização de Matrícula ↗</a> ou a <a href={CERTIFICATE_URL} target="_blank" rel="noopener">Certidão Digital ↗</a>.</li>
           <li>Entre na sua conta (e-mail e senha, certificado digital ou Gov.br). Para ativar um cadastro novo, o manual pede certificado digital, Gov.br ou IdRC.</li>
           <li>Escolha o estado, aceite as condições, escolha a cidade e o cartório. O site não preenche nada sozinho.</li>
@@ -352,7 +344,7 @@ const toc = [
           <div class="cf-ad"><b>Site do leiloeiro</b><span>R. Prof. Exemplo, nº 50, apto 302</span><span>82 m² · avaliação R$ 700.000</span></div>
           <div class="cf-ad"><b>Sindicato</b><span>Rua Professor Exemplo 50 / 302</span><span>82,3 m² · avaliação R$ 700.000</span></div>
           <p class="cf-down" aria-hidden="true">↓</p>
-          <div class="cf-ad cf-ad--one"><b>Um cartão, duas fontes</b><span>Rua Exemplo, 50, apto 302 · 82 m²</span></div>
+          <div class="cf-ad cf-ad--one"><b>Um imóvel, duas fontes</b><span>Rua Exemplo, 50, apto 302 · 82 m²</span></div>
         </div>
         <p>São o mesmo imóvel quando têm:</p>
         <ul>
@@ -360,7 +352,7 @@ const toc = [
           <li>o mesmo processo, rua e apartamento, com área, avaliação ou preço iguais;</li>
           <li>a mesma rua, número e apartamento, com área, avaliação, preço ou horário do leilão iguais.</li>
         </ul>
-        <p>Apartamento, bloco, lote ou cidade diferentes nunca são juntados. Se as fontes discordam de preço ou área, o cartão recebe um alerta. Na dúvida ficam dois cartões: por isso, um repetido ainda pode aparecer.</p>
+        <p>Apartamento, bloco, lote ou cidade diferentes nunca são juntados. Se as fontes discordam de preço ou área, o imóvel recebe um alerta. Na dúvida ficam os dois: por isso, um repetido ainda pode aparecer.</p>
       </section>
 
       <section class="lx-sheet" id="estimativa">
@@ -429,7 +421,7 @@ const toc = [
         <p>Na cidade do Rio, das vendas registradas no ITBI: o preço do bairro para aquele tamanho, ajustado pela rua e pelo prédio conforme as vendas de cada um. A conta não vê vista, andar nem estado do imóvel. Em outros casos, de preços <b>pedidos</b> em anúncios, publicados como mediana ou média. Sobre preço pedido, a conta tira {pct(DEFAULTS.askingDiscount)} de desconto de negociação.</p>
 
         <h3>As premissas padrão</h3>
-        <p>Mudam em “Premissas”, na página dos imóveis, e ficam salvas no aparelho.</p>
+        <p>Mudam em “Ajustes”, na página dos imóveis, e ficam salvas no aparelho.</p>
         <table class="lx-costs">
           <tbody>{settings.map((s) => <tr><th scope="row">{s.label}</th><td>{s.value}</td></tr>)}</tbody>
         </table>
@@ -445,7 +437,7 @@ const toc = [
           <li>Preço pedido não é preço de venda. Médias publicadas podem estar velhas.</li>
           <li>Imposto sobre o ganho na venda, laudêmio e foro (comuns na orla), juros de financiamento, advogado e aluguel não entram na conta.</li>
           <li>A prefeitura pode cobrar o ITBI sobre um valor maior que o lance.</li>
-          <li>A lista da Caixa tem data própria, mostrada no topo da página. Confira no site da Caixa se o imóvel ainda está à venda.</li>
+          <li>A lista da Caixa tem data própria, mostrada em “Ajustes”, nas fontes consultadas. Confira no site da Caixa se o imóvel ainda está à venda.</li>
           <li>Alguns leiloeiros e sites ficam de fora porque não permitem leitura automática.</li>
           <li>A leitura automática de editais pode errar. Leilão pode ser suspenso ou anulado.</li>
         </ul>

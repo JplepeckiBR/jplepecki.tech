@@ -84,11 +84,19 @@ jobs:
               sys.exit("::error::The listing count collapsed; the previous data stays published.")
           PY
 
+      # What the page's recap shows as changed. An extra: the data is published even if this fails.
+      - name: Note what changed since the last run
+        working-directory: apps/leiloes
+        continue-on-error: true
+        run: python3 -m screener.history "$RUNNER_TEMP/data" "$RUNNER_TEMP/out"
+
       - name: Commit the data
         run: |
           cp "$RUNNER_TEMP"/out/{leiloes,leiloes-passados,cobertura}.json "$RUNNER_TEMP/data/"
+          if [ -f "$RUNNER_TEMP/out/mudancas.json" ]; then cp "$RUNNER_TEMP/out/mudancas.json" "$RUNNER_TEMP/data/"; fi
           cd "$RUNNER_TEMP/data"
           git add leiloes.json leiloes-passados.json cobertura.json
+          if [ -f mudancas.json ]; then git add mudancas.json; fi
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "data: $(date -u +%F)"

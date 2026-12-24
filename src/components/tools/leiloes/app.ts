@@ -205,7 +205,8 @@ async function route() {
   render();
   fillForm();
   if (place() !== before) {
-    scrollTo(0, scrolls.get(place()) ?? 0);
+    // The site scrolls smoothly; a change of screen must not.
+    scrollTo({ top: scrolls.get(place()) ?? 0, behavior: 'instant' });
     root.querySelector<HTMLElement>(openId ? '.lx-detail h1' : `[data-screen="${screen}"] h1`)?.focus({ preventScroll: true });
   }
 }
@@ -272,7 +273,7 @@ function renderToday() {
     : applyFilters(openItems.filter((i) => !i.past), PRESETS.alto, ctx).matches.filter((i) => (ctx.estimate(i, null)?.confidence ?? 'baixa') !== 'baixa').slice(0, 3);
   const tile = (value: number, label: string, click: () => void) =>
     h('button', { type: 'button', class: 'lx-stat', click }, h('strong', {}, fmt.number(value, lang)), h('span', {}, label));
-  const next = r.next[0];
+  const next = r.soonest;
   box.replaceChildren(
     h('h1', { tabindex: '-1' }, ...(n
       ? [`${hello} ${t(lang, 'today_before')} `, h('span', { class: 'lx-good' }, n === 1 ? t(lang, 'today_n_one') : t(lang, 'today_n', { n })), ` ${t(lang, n === 1 ? 'today_after_one' : 'today_after')}`]
@@ -281,12 +282,12 @@ function renderToday() {
       tile(r.followed, t(lang, 'tile_alto'), () => choose(PRESETS.alto)),
       r.freshAll && r.fresh ? tile(r.freshAll, t(lang, 'tile_new'), () => go('resumo')) : tile(openItems.filter((i) => !i.past).length, t(lang, 'tile_open'), () => choose(PRESETS.tudo)),
       tile(r.next.length, t(lang, 'tile_next'), () => { period = 'dia'; go('resumo'); })),
-    ...(read(STORE.hint, false) ? [] : [hint()]),
     ...(top.length ? [
       h('div', { class: 'lx-head' }, h('h2', {}, t(lang, n ? 'bestToday' : 'nearToday')),
         h('button', { type: 'button', class: 'lx-link', 'data-preset': n ? 'top' : 'alto', click: () => choose(n ? PRESETS.top : PRESETS.alto) }, t(lang, 'seeAllShort'))),
       h('ul', { class: 'lx-list lx-list--cards' }, ...rows(top)),
     ] : []),
+    ...(read(STORE.hint, false) ? [] : [hint()]),
     ...(next ? [h('a', { class: 'lx-next', href: `#${next.listing.id}`, click: (event) => { event.preventDefault(); openListing(next.listing.id); } },
       h('span', {}, t(lang, 'nextAuction')),
       h('strong', {}, [headline(next, lang), fmt.dayShort(next.next, lang, true), next.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')))] : []),
@@ -321,7 +322,7 @@ function renderRecap() {
     h('p', { class: 'lx-meta' }, t(lang, 'recap_scope')),
     part('best', r.best, t(lang, 'recap_noneBest')),
     part('new', r.fresh ?? [], t(lang, r.fresh ? 'recap_noneNew' : 'recap_noHistory')),
-    part('changes', r.changes.map((c) => c.item), t(lang, history_ ? 'recap_noneChanges' : 'recap_noHistory'), (item) => change.get(item)),
+    part('changes', r.changes.map((c) => c.item), t(lang, history_ && history_.since < dataDay() ? 'recap_noneChanges' : 'recap_noHistory'), (item) => change.get(item)),
     part('next', r.next, t(lang, 'recap_noneNext'), (item) => nextNote(item, lang)),
     h('button', { type: 'button', class: 'lx-btn lx-btn--solid', 'data-copy-recap': true, click: () => void copy(recapText(r, ctx, lang, `${location.origin}${location.pathname}`)) }, t(lang, 'recap_copy')),
   );
@@ -586,6 +587,7 @@ function choose(preset: Filters) {
   hideSuggestions();
   if (screen === 'explorar' && !openId) return change(preset);
   current = filters(preset);
+  past = false;
   shown = PAGE;
   write(STORE.search, toQuery(current));
   scrolls.set('explorar', 0);
@@ -674,7 +676,7 @@ document.addEventListener('click', (event) => {
 
 // ---- filter form ----
 
-const LIST_FIELDS = ['kinds', 'hows', 'whos', 'occupancy'] as const;
+const LIST_FIELDS = ['kinds', 'occupancy'] as const;
 const NUMBER_FIELDS = ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'bedrooms', 'discountMin', 'returnMin', 'marginMin'] as const;
 const BOOL_FIELDS = ['saved', 'room', 'luxury', 'fewDebts', 'quick', 'includeLow'] as const;
 const SCALE: Partial<Record<string, number>> = { priceMin: 1000, priceMax: 1000 };
