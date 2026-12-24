@@ -44,7 +44,7 @@ def attach(records, web, folder, past=(), seconds=60):
 
 
 @pytest.mark.parametrize("data, verdict", [
-    (picture(), "ok"), (picture(150, 100), "bad"), (picture(1200, 200), "bad"), (picture(flat=True), "bad"),
+    (picture(), "ok"), (picture(150, 150), "ok"), (picture(150, 100), "bad"), (picture(1200, 200), "bad"), (picture(flat=True), "bad"),
     (b"<html>login</html>", "bad"), (b"", "bad"), (picture()[:300], "bad")])
 def test_what_counts_as_a_picture(data, verdict):
     assert photos.judge(data) == verdict
@@ -80,6 +80,13 @@ def test_the_same_file_under_many_addresses_is_a_placeholder(tmp_path):
     records = [record(n, u) for n, u in enumerate(links, 1)]
     attach(records, web, tmp_path)
     assert ["photos" in r for r in records] == [False, False, False, True]
+
+
+def test_rooms_of_one_building_may_share_a_photo(tmp_path):
+    links = [f"https://a.example/{n}.jpg" for n in range(4)]
+    records = [record(n, u, address=f"Rua da Quitanda, 199, Sala {n}") for n, u in enumerate(links, 1)]
+    attach(records, Web({u: picture() for u in links}), tmp_path)
+    assert all(r["photos"] for r in records)
 
 
 def test_a_finished_ad_of_the_same_unit_lends_its_photos(tmp_path):

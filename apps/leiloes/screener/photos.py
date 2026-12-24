@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from PIL import Image, ImageStat
 
+from . import streets
 from .dedupe import Item, _same_address_unit, _same_street, hard_conflict, item, link
 from .geocode import PRECISE, _load, _save
 from .http import Blocked, Missing
@@ -25,9 +26,9 @@ from .models import Listing
 
 SECONDS = 1500  # env LEILOES_PHOTO_SECONDS
 RECHECK_DAYS = {"ok": 30, "dead": 3, "bad": 30}
-MIN_WIDTH, MIN_HEIGHT = 200, 120
+MIN_WIDTH, MIN_HEIGHT = 120, 120  # some sites publish only a thumbnail, which still shows the property
 MAX_SHAPE = 4.0  # wider or taller than this is a banner
-REPEATS = 3  # one file under this many different addresses is a placeholder
+REPEATS = 3  # one file under this many different buildings is a placeholder
 UNREAD = {"armazupleilaovipprd-uploads-publico.leilaovip.com.br"}  # refused us once; its links are kept unchecked
 CAIXA = "venda-imoveis.caixa.gov.br"
 
@@ -141,12 +142,13 @@ def check_ads(records: list[dict], checker: Checker) -> None:
 
 
 def _placeholders(records: list[dict], checker: Checker) -> set[str]:
-    """Files that turn up under several addresses: a "no photo" image or a logo."""
+    """Files that turn up under several buildings: a "no photo" image or a logo. Rooms of one building share theirs."""
     seen = defaultdict(set)
     for r in records:
         for url in r.get("photos", []):
             if digest := checker.known.get(key(url), ["", 0, ""])[2]:
-                seen[digest].add((r.get("city"), r.get("address") or r["id"]))
+                street, number = streets.of_address(r.get("address", "")), streets.number_of(r.get("address", ""))
+                seen[digest].add((r.get("city"), street, number) if street and number else r["id"])
     return {digest for digest, places in seen.items() if len(places) >= REPEATS}
 
 
