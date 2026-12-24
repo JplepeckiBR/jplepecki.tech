@@ -2,8 +2,6 @@
 
 [Português](#português) · [English](#english)
 
-<!-- RASCUNHO / DRAFT: falta a medição final de erros (seção 2). -->
-
 ## Português
 
 Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro de 2026.
@@ -16,7 +14,7 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 - **Nenhum dos 9 imóveis que passavam na conta resistiu à leitura completa do edital.** 3 estavam errados e 6 eram duvidosos (seção 2).
 - **É mais fraca justo nos imóveis caros.** Dos 177 imóveis a partir de R$ 1 milhão, só 13 têm estimativa de confiança média ou alta, e 108 não têm estimativa nenhuma.
 - **Quase nada passa na conta.** Com as premissas padrão, 6 de 1.893 estimativas de confiança média ou alta têm lance mínimo dentro do lance máximo. Todas as 6 dependem de o imóvel estar vazio.
-- **Os anúncios de leiloeiros têm erros.** 12% das datas e rodadas conferidas estavam erradas, e 4% dos lances mínimos. Confira os dois na página do leiloeiro.
+- **Os anúncios de leiloeiros têm erros, e as correções não baixaram a taxa geral.** Em 80 imóveis novos, 3,4% dos valores estavam errados, contra 3,2% antes. Lance mínimo: 7%. Datas e rodadas: 9%. Confira os dois na página do leiloeiro.
 - **A ocupação é desconhecida em 93% dos imóveis** e pesa muito no resultado.
 
 ### 1. Falhas e erros
@@ -76,6 +74,23 @@ Os juízes foram modelos de IA, com citação da página para cada valor certo d
 - **Por fonte e campo** há no máximo 6 imóveis: serve para achar defeito, não para dar taxa. A tabela completa está em [accuracy.md](accuracy.md).
 - **Caixa:** nenhum erro ao copiar a lista. Isso não testa se a lista da Caixa está certa: as páginas dela pedem CAPTCHA e não são lidas.
 - **230 valores não puderam ser conferidos** e não contam como certos.
+
+**Depois das correções:** 80 imóveis de leiloeiros sorteados entre os que ninguém tinha conferido, com os dados de 24/12/2026, 11:59 UTC.
+
+| | Antes (151 imóveis) | Depois (80 imóveis) |
+|---|---|---|
+| Valores errados | 57 de 1.782 (3,2%) | 34 de 1.013 (3,4%) |
+| Está na página e falta aqui | 80 de 1.862 (4,3%) | 49 de 1.062 (4,6%) |
+| Lance mínimo errado | 5 de 119 (4%) | 5 de 73 (7%) |
+| Datas e rodadas erradas | 13 de 105 (12%) | 6 de 66 (9%) |
+| Fotos erradas | 12 de 122 (10%) | 7 de 55 (13%) |
+
+- **A diferença está dentro do acaso.** As correções resolveram os casos achados, mas imóveis novos trazem problemas novos. Não dá para dizer que os dados melhoraram no geral.
+- **Lance mínimo:** em 4 dos 5 erros mostramos um valor maior que a menor proposta aceita (por exemplo, R$ 329 mil em vez de R$ 280 mil). No quinto, o valor era antigo e baixo demais: R$ 122,5 mil, quando o site já pedia R$ 128 mil.
+- **Faltam avisos:** 2 imóveis invadidos apareciam sem alerta. Ao todo faltaram 10 avisos jurídicos, e metade só estava no edital.
+- **Dívidas:** a informação faltava em 15 casos, 11 deles só no edital.
+- **Conferência dupla:** um segundo leitor de IA, sem ver o primeiro veredito, concordou com 152 de 152 valores certos e 26 de 32 errados. O que faltava não foi conferido duas vezes.
+- **Vistas aéreas:** das 16 publicadas, 13 estavam certas, 2 erradas e 1 ficou em dúvida.
 
 **Sites novos**, medidos à parte: 34 imóveis de 6 sites, coletados em 24/12/2026, 03:31 UTC. Errados: 22 de 438 valores (5%). Faltando: 19 de 457 (4%).
 - **Datas:** 16 de 32 erradas. Em 9 delas, a ferramenta mostrava "28/12/2026" como data da venda, mas o site diz que é só uma referência, que vai mudando.
@@ -205,7 +220,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 - **None of the 9 listings that passed the sum survived a full reading of the notice.** 3 were wrong and 6 doubtful (section 2).
 - **It is weakest exactly where prices are high.** Of the 177 listings at R$1 million or more, only 13 have a medium- or high-confidence estimate, and 108 have no estimate at all.
 - **Almost nothing passes the sum.** With the default assumptions, 6 of 1,893 medium- or high-confidence estimates have a minimum bid within the maximum bid. All 6 depend on the property being vacant.
-- **Auctioneer listings contain errors.** 12% of the dates and rounds checked were wrong, and 4% of the minimum bids. Check both on the auctioneer's page.
+- **Auctioneer listings contain errors, and the fixes did not lower the overall rate.** In 80 new listings, 3.4% of values were wrong, against 3.2% before. Minimum bid: 7%. Dates and rounds: 9%. Check both on the auctioneer's page.
 - **Occupancy is unknown for 93% of listings**, and it changes the result a lot.
 
 ### 1. Flaws and bugs
@@ -265,6 +280,23 @@ The judges were AI models, with a quote from the page for every correct auctione
 - **Per source and field** there are at most 6 listings: enough to find defects, not to quote a rate. Full table in [accuracy.md](accuracy.md).
 - **Caixa:** no errors copying its list. That does not test whether the list itself is right: its pages ask for a CAPTCHA and are not read.
 - **230 values could not be checked** and are not counted as correct.
+
+**After the fixes:** 80 auctioneer listings drawn at random from those nobody had checked, on the data of 24 Dec 2026, 11:59 UTC.
+
+| | Before (151 listings) | After (80 listings) |
+|---|---|---|
+| Wrong values | 57 of 1,782 (3.2%) | 34 of 1,013 (3.4%) |
+| On the page but missing here | 80 of 1,862 (4.3%) | 49 of 1,062 (4.6%) |
+| Wrong minimum bid | 5 of 119 (4%) | 5 of 73 (7%) |
+| Wrong dates or rounds | 13 of 105 (12%) | 6 of 66 (9%) |
+| Wrong photos | 12 of 122 (10%) | 7 of 55 (13%) |
+
+- **The difference is within chance.** The fixes solved the cases we found, but new listings bring new problems. We cannot say the data got better overall.
+- **Minimum bid:** in 4 of the 5 errors we show more than the lowest offer accepted (for example R$329,000 instead of R$280,000). In the fifth, the value was old and too low: R$122,500 when the site already asked R$128,000.
+- **Missing warnings:** 2 invaded properties had no alert. In all, 10 legal warnings were missing, half of them stated only in the notice.
+- **Debts:** the information was missing in 15 cases, 11 of them stated only in the notice.
+- **Double check:** a second AI reader who did not see the first verdict agreed with 152 of 152 right values and 26 of 32 wrong ones. Missing values were not checked twice.
+- **Aerial views:** of the 16 published, 13 were right, 2 wrong and 1 could not be settled.
 
 **New sites**, measured separately: 34 listings from 6 sites, collected on 24 Dec 2026 at 03:31 UTC. Wrong: 22 of 438 values (5%). Missing: 19 of 457 (4%).
 - **Dates:** 16 of 32 wrong. In 9 of them the tool showed "28/12/2026" as the sale date, but the site says it is only a reference, and it keeps moving.

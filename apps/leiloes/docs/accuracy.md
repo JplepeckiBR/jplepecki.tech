@@ -364,3 +364,59 @@ the sale date. Without that judgement: rounds 7/32, all fields 13/438.
   ignores AI-only rules by the owner's documented decision.
 
 Scripts, verdict sources and page cache: `new/`. The cache holds raw pages that contain personal data; delete it when done.
+
+## Third check: after the fixes
+
+80 open auctioneer listings, drawn at random (seed 20261224, at most 6 per source) from those no earlier check or fix had touched. Data of 24 Dec 2026, 11:59 UTC. Same method and rules as the first check; case number and legal warnings are new fields.
+
+Wrong: 34 of 1,013 values (3.4%) on the 18 fields of the first check. Missed though the page states it: 49 of 1,062 (4.6%); counting notices too, 67 of 1,080 (6.2%). 80 values could not be verified. Four of the wrong prices are suggested or buy-now values where the site accepts a lower offer; without those four listings, 2.6% were wrong.
+
+A second AI reader rechecked every wrong value and 15% of the right ones without seeing the first verdict: 152 of 152 right and 26 of 32 wrong agreed. The coordinating reader changed 13 verdicts afterwards. Missed values were not rechecked. No person reviewed the results.
+
+### Per field
+| field | correct | wrong | wrong rate | missed (page) | missed (notice only) | unverifiable | absent |
+|---|---|---|---|---|---|---|---|
+| price | 68 | 5 | 7% of 73 | 0 | 0 | 5 | 2 |
+| price_round | 77 | 0 | 0% of 77 | 0 | 0 | 1 | 2 |
+| rounds | 60 | 6 | 9% of 66 | 5 | 0 | 8 | 1 |
+| appraisal | 45 | 0 | 0% of 45 | 2 | 0 | 12 | 21 |
+| kind | 75 | 3 | 4% of 78 | 0 | 0 | 2 | 0 |
+| city | 78 | 1 | 1% of 79 | 0 | 1 | 0 | 0 |
+| neighbourhood | 72 | 1 | 1% of 73 | 4 | 1 | 1 | 1 |
+| address | 73 | 4 | 5% of 77 | 0 | 0 | 1 | 2 |
+| area_private | 23 | 1 | 4% of 24 | 5 | 0 | 1 | 50 |
+| area_total | 46 | 2 | 4% of 48 | 0 | 0 | 1 | 31 |
+| bedrooms | 11 | 1 | 8% of 12 | 2 | 0 | 2 | 64 |
+| occupancy | 42 | 0 | 0% of 42 | 1 | 2 | 0 | 35 |
+| debts | 43 | 1 | 2% of 44 | 4 | 11 | 13 | 8 |
+| modality | 59 | 0 | 0% of 59 | 9 | 0 | 2 | 10 |
+| seller | 35 | 0 | 0% of 35 | 6 | 1 | 3 | 35 |
+| matricula | 69 | 1 | 1% of 70 | 3 | 0 | 2 | 5 |
+| cartorio | 55 | 1 | 2% of 56 | 8 | 2 | 2 | 12 |
+| photos | 48 | 7 | 13% of 55 | 0 | 0 | 24 | 1 |
+| case_number | 31 | 1 | 3% of 32 | 1 | 0 | 5 | 42 |
+| flags | 6 | 0 | 0% of 6 | 5 | 5 | 29 | 35 |
+
+### Per source
+| source | listings | wrong | missed | unverifiable | wrong+missed share |
+|---|---|---|---|---|---|
+| Sindicato dos Leiloeiros RJ | 1 | 4 | 1 | 0 | 35.7% of 14 |
+| MV Leilões | 1 | 1 | 4 | 0 | 31.2% of 16 |
+| Destak Leilões | 1 | 0 | 3 | 5 | 30.0% of 10 |
+| D1Lance | 2 | 4 | 1 | 2 | 20.0% of 25 |
+| Rio Leilões | 5 | 2 | 10 | 6 | 16.9% of 71 |
+| Leilão Brasil | 5 | 1 | 9 | 4 | 14.7% of 68 |
+| Fabiano Ayupp | 4 | 1 | 7 | 1 | 13.1% of 61 |
+| LeilãoVip | 6 | 1 | 8 | 15 | 11.0% of 82 |
+| Portal Zuk | 6 | 2 | 7 | 14 | 10.7% of 84 |
+| Sold | 5 | 4 | 3 | 6 | 10.4% of 67 |
+| Rafael Coutinho | 6 | 5 | 1 | 24 | 9.1% of 66 |
+| Biasi Leilões | 1 | 0 | 1 | 0 | 7.7% of 13 |
+| Nakakogue Leilões | 6 | 0 | 7 | 6 | 7.5% of 93 |
+| Seu Imóvel BB | 2 | 1 | 1 | 4 | 7.4% of 27 |
+| Mega Leilões | 6 | 2 | 4 | 10 | 7.1% of 85 |
+| Franco Leilões | 6 | 2 | 5 | 0 | 6.7% of 105 |
+| Leiloeiro Público | 6 | 1 | 5 | 0 | 6.6% of 91 |
+| Paulo Botelho | 6 | 4 | 0 | 1 | 4.3% of 92 |
+| Silas e Anderson Leiloeiros | 3 | 0 | 1 | 12 | 3.2% of 31 |
+| Portella Leilões | 2 | 0 | 0 | 4 | 0.0% of 28 |
