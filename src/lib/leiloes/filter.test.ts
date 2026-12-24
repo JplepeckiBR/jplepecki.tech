@@ -57,3 +57,59 @@ test('the URL round-trips and ignores junk', () => {
   assert.deepEqual(junk, filters({ kinds: ['casa'] }));
   assert.equal(activeCount(f), 5);
 });
+
+test('how it is sold and who sells: OR within, AND between', () => {
+  const list = [
+    listing('court', { sale: 'leilao', modality: 'judicial' }),
+    listing('bank', { sale: 'leilao', modality: 'extrajudicial', seller: 'Banco Bradesco' }),
+    listing('caixa', { sale: 'venda_online', modality: 'extrajudicial', seller: 'Caixa' }),
+    listing('silent', { sale: 'leilao' }),
+  ].map((l) => toItem(l, now));
+  const run = (f: Parameters<typeof filters>[0]) => applyFilters(list, filters(f), ctx).matches.map((i) => i.listing.id).sort();
+  assert.deepEqual(run({ hows: ['judicial', 'online'] }), ['caixa', 'court']);
+  assert.deepEqual(run({ whos: ['banco', 'caixa'] }), ['bank', 'caixa']);
+  assert.deepEqual(run({ hows: ['online', 'judicial'], whos: ['caixa'] }), ['caixa']);
+});
+
+test('old links with the sale and the modality still work', () => {
+  const hows = (query: string) => fromParams(new URLSearchParams(query)).hows;
+  assert.deepEqual(hows('v=leilao'), ['judicial', 'extrajudicial', 'desconhecido']);
+  assert.deepEqual(hows('v=venda_online|venda_direta|licitacao_aberta'), ['online', 'direta', 'licitacao']);
+  assert.deepEqual(hows('m=judicial'), ['judicial']);
+  assert.deepEqual(hows('v=leilao&m=judicial'), ['judicial']);
+  assert.deepEqual(hows('v=venda_online&m=judicial'), ['online']);
+  assert.deepEqual(hows('v=zzz&m=zzz'), []);
+  assert.deepEqual(hows('como=online&v=leilao'), ['online']);
+});
+
+test('room and margin need a solid estimate', () => {
+  const values: Record<string, [number, number, Estimate['confidence']]> = { a: [100, 1000, 'alta'], b: [100, 2000, 'baixa'], c: [-1, 1000, 'media'] };
+  const list = ['a', 'b', 'c', 'd'].map((id) => toItem(listing(id, { price: 600 }), now));
+  const solid: Context = {
+    estimate: (i) => {
+      const v = values[i.listing.id];
+      return v ? ({ room: v[0], marketValue: v[1], confidence: v[2] } as Estimate) : null;
+    },
+    isSaved: () => false,
+  };
+  const run = (f: Parameters<typeof filters>[0]) => {
+    const r = applyFilters(list, filters(f), solid);
+    return [r.matches.map((i) => i.listing.id).sort(), r.missing] as const;
+  };
+  assert.deepEqual(run({ room: true }), [['a'], { baixa: 1, retorno: 1 }]);
+  assert.deepEqual(run({ marginMin: 40 }), [['a', 'c'], { baixa: 1, retorno: 1 }]);
+  assert.deepEqual(run({ marginMin: 50 })[0], []);
+  assert.deepEqual(run({ room: true, includeLow: true })[0], ['a', 'b']);
+  const f = filters({ hows: ['online'], whos: ['caixa'], room: true, marginMin: 30, sort: 'ajustado' });
+  assert.deepEqual(fromParams(toParams(f)), f);
+  assert.equal(activeCount(f), 4);
+});
+
+test('sorting by return against risk puts weak estimates last', () => {
+  const values: Record<string, [number, Estimate['confidence']]> = { a: [0.1, 'alta'], b: [3, 'baixa'], c: [0.5, 'media'] };
+  const sorting: Context = {
+    estimate: (i) => ({ excessMonthPct: values[i.listing.id][0], returnPct: 0, confidence: values[i.listing.id][1] }) as Estimate,
+    isSaved: () => false,
+  };
+  assert.deepEqual(applyFilters([...items], filters({ sort: 'ajustado' }), sorting).matches.map((i) => i.listing.id), ['c', 'a', 'b']);
+});

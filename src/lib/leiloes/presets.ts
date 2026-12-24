@@ -1,7 +1,7 @@
 // Each preset is only a saved filter. The user can change anything afterwards.
 import { filters, fromParams, toParams, PARAM_KEYS, type Filters } from './filter.ts';
 
-export type PresetId = 'alto' | 'terrenos' | 'flip' | 'retorno2' | 'luxo' | 'tudo';
+export type PresetId = 'top' | 'flip' | 'alto' | 'terrenos' | 'retorno2' | 'luxo' | 'tudo';
 
 /** Neighbourhoods with their own one-tap chip. */
 export const CHIP_HOODS = [
@@ -15,22 +15,24 @@ export const HIGH_END_HOODS = [
 ];
 
 export const PRESETS: Record<PresetId, Filters> = {
+  // The minimum fits under the maximum bid. Low confidence is held back, as in every search about the estimate.
+  top: filters({ room: true, sort: 'ajustado' }),
+  // Most sources do not say whether anyone lives there: only the stated occupied ones are left out.
+  flip: filters({ marginMin: 30, occupancy: ['livre', 'desconhecido'], fewDebts: true, quick: true, room: true, sort: 'ajustado' }),
   alto: filters({ hoods: HIGH_END_HOODS, kinds: ['apartamento', 'casa'], sort: 'preco_desc' }),
   terrenos: filters({ kinds: ['terreno'] }),
-  // Most sources do not say whether anyone lives there: only the stated occupied ones are left out.
-  flip: filters({ returnMin: 20, occupancy: ['livre', 'desconhecido'], quick: true, fewDebts: true, sort: 'retorno' }),
   retorno2: filters({ returnMin: 30, horizon: 24, sort: 'retorno' }),
   luxo: filters({ luxury: true }),
   tudo: filters(),
 };
 
 export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
-export const DEFAULT_PRESET: PresetId = 'alto';
+export const DEFAULT_PRESET: PresetId = 'top';
 
 /** What makes two searches the same one. Sorting and "show the unknown ones" are not part of it. */
 export function signature(f: Filters): string {
   const p = toParams({ ...f, show: [], includeLow: false, sort: 'data' });
-  for (const key of ['b', 'c', 't', 'v', 'm', 'o']) {
+  for (const key of ['b', 'c', 't', 'como', 'quem', 'o']) {
     const value = p.get(key);
     if (value) p.set(key, value.split('|').sort().join('|'));
   }

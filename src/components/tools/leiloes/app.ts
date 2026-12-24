@@ -216,8 +216,10 @@ function pills(f: Filters): { label: string; without: Partial<Filters> }[] {
   if (f.areaMin !== null) add(t(lang, 'pill_areaMin', { v: f.areaMin }), { areaMin: null });
   if (f.areaMax !== null) add(t(lang, 'pill_areaMax', { v: f.areaMax }), { areaMax: null });
   if (f.bedrooms !== null) add(t(lang, 'pill_bedrooms', { v: f.bedrooms }), { bedrooms: null });
-  if (f.sales.length) add(f.sales.map((s) => t(lang, `sale_${s}`)).join(', '), { sales: [] });
-  if (f.modalities.length) add(f.modalities.map((m) => t(lang, `modality_${m}`)).join(', '), { modalities: [] });
+  if (f.hows.length) add(f.hows.map((v) => t(lang, `how_${v}`)).join(', '), { hows: [] });
+  if (f.whos.length) add(f.whos.map((v) => t(lang, `who_${v}`)).join(', '), { whos: [] });
+  if (f.room) add(t(lang, 'pill_room'), { room: false });
+  if (f.marginMin !== null) add(t(lang, 'pill_margin', { v: f.marginMin }), { marginMin: null });
   if (f.occupancy.length) add(sameSet(f.occupancy, ['livre', 'desconhecido']) ? t(lang, 'pill_notOccupied') : f.occupancy.map((o) => t(lang, `occ_${o}`)).join(', '), { occupancy: [] });
   if (f.from) add(t(lang, 'pill_from', { v: fmt.day(f.from, lang) }), { from: '' });
   if (f.to) add(t(lang, 'pill_to', { v: fmt.day(f.to, lang) }), { to: '' });
@@ -253,7 +255,7 @@ function renderSummary() {
   const parts: Node[] = [
     h('p', { class: 'lx-about' }, preset ? t(lang, `about_${preset}`) : own ? own.name : t(lang, 'about_custom'),
       current.horizon !== null && ` ${t(lang, 'horizonNote', { n: current.horizon })}`,
-      current.sort === 'retorno' && ` ${t(lang, 'retorno_note')}`),
+      (current.sort === 'retorno' || current.sort === 'ajustado') && ` ${t(lang, 'retorno_note')}`),
   ];
 
   // A search that lets the silent ones through has to say so.
@@ -275,7 +277,7 @@ function renderSummary() {
   for (const key of current.show) {
     notes.push(h('button', { type: 'button', class: 'lx-note', click: () => change({ show: current.show.filter((k) => k !== key) }) }, `${t(lang, `showing_${key}`)} ×`));
   }
-  if (current.includeLow && current.returnMin !== null) {
+  if (current.includeLow && (current.returnMin !== null || current.room || current.marginMin !== null)) {
     notes.push(h('button', { type: 'button', class: 'lx-note', click: () => change({ includeLow: false }) }, `${t(lang, 'showing_baixa')} ×`));
   }
   if (notes.length) parts.push(h('div', { class: 'lx-notes' }, ...notes));
@@ -554,9 +556,9 @@ document.addEventListener('click', (event) => {
 
 // ---- filter form ----
 
-const LIST_FIELDS = ['kinds', 'sales', 'modalities', 'occupancy'] as const;
-const NUMBER_FIELDS = ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'bedrooms', 'discountMin', 'returnMin'] as const;
-const BOOL_FIELDS = ['saved', 'luxury', 'fewDebts', 'quick', 'includeLow'] as const;
+const LIST_FIELDS = ['kinds', 'hows', 'whos', 'occupancy'] as const;
+const NUMBER_FIELDS = ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'bedrooms', 'discountMin', 'returnMin', 'marginMin'] as const;
+const BOOL_FIELDS = ['saved', 'room', 'luxury', 'fewDebts', 'quick', 'includeLow'] as const;
 const SCALE: Partial<Record<string, number>> = { priceMin: 1000, priceMax: 1000 };
 const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
