@@ -646,10 +646,21 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     return record, any(is_open(x, now) for x in every) and not closed_at_origin
 
 
+_SEVERAL = re.compile(r"\s*(salas|lojas|terrenos|lotes|apartamentos|casas|imoveis|galpoes|predios|unidades|vagas)\b")
+
+
+def _whole_lot(x: Listing) -> None:
+    """A lot of several units, priced far above the appraisal beside it: that appraisal, and the area, are one unit's."""
+    if (_SEVERAL.match(text.norm(x.title)) and x.appraisal and x.price_1 and x.appraisal < 0.8 * x.price_1):
+        x.appraisal = x.area_private = x.area_total = x.area_land = None
+
+
 def dedupe(listings: list[Listing], now: str | None = None) -> tuple[list[dict], list[dict]]:
     """(open records, finished records)."""
     now = now or now_sp()
     opened, finished = [], []
+    for x in listings:
+        _whole_lot(x)
     for members in groups([x for x in listings if link(x.url)]):
         record, live = merge(members, now)
         (opened if live else finished).append(record)

@@ -364,3 +364,11 @@ def test_same_price_twins_under_two_court_cases_are_not_excused_from_the_case_ru
     assert sizes(a, b) == [2]  # the same matrícula at one address is still one property
     a.matricula = b.matricula = ""
     assert sizes(a, b) == [1, 1]
+
+
+def test_a_lot_of_several_units_does_not_take_one_unit_s_appraisal_or_area():
+    x = listing("Leilão Brasil", "Rua das Amostras, 37", title="Salas comerciais no Rio de Janeiro/RJ",
+                appraisal=308_000, price_1=2_521_000, price_2=1_260_500, date_1="2027-01-10 10:00", area_total=300)
+    [record], _ = dedupe([x], NOW)
+    assert "appraisal" not in record and "area_total" not in record
+    assert record["price"] == 1_260_500
