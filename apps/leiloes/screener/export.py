@@ -6,13 +6,16 @@ ever written.
 """
 import hashlib
 import json
+import logging
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import documents, fields
+from . import documents, fields, geo
 from .dedupe import leftovers, over, phase_price, price_of
+
+log = logging.getLogger(__name__)
 
 OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
 PAST_DAYS, PAST_MAX = 120, 3000  # finished listings kept
@@ -311,11 +314,24 @@ def _replace(path: Path, text: str) -> None:
     temp.replace(path)
 
 
+def _check_city(record: dict) -> None:
+    """The page matches cities by name: nothing but one of the municipalities is published, whoever said it."""
+    city = record.get("city", "")
+    if not city or city in geo.CITIES:
+        return
+    log.warning("city outside the state's municipalities: %r from %s", city[:60], ", ".join(sorted(_names(record))))
+    if canonical := geo.canonical_city(city):
+        record["city"] = canonical
+    else:
+        del record["city"]
+
+
 def write(out: Path, previous: Path, opened: list[dict], past: list[dict], status: dict[str, dict], merged: int,
           caixa_date: str = "", missing_ads: list[str] | None = None) -> dict:
     out = Path(out)
     updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
     for record in (*opened, *past):
+        _check_city(record)
         record.pop("registry_office", None)  # always recomputed, so that a changed rule reaches old records
         if office := fields.registry_office(record.get("cartorio", ""), record.get("city", "")):
             record["registry_office"] = office

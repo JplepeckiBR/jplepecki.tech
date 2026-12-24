@@ -2,7 +2,7 @@ import pytest
 
 from datetime import date
 
-from screener import dedupe, documents, fields, legal, text
+from screener import dedupe, documents, fields, legal, text, geo, export
 from screener.models import Listing
 from screener.scrapers import paulobotelho, sindicato, suporte_next
 
@@ -293,6 +293,16 @@ def test_stated_openings_and_ends_win_over_a_bare_auction_date():
     assert "data_divergente" in record["flags"]
 
 
+def test_a_first_phase_one_ad_still_runs_keeps_the_date_warning():
+    portal, today = _comprei(date_1="2027-01-02 08:00", date_2="2027-02-03 08:00", start_1="2027-01-01 12:00")
+    bare = _ad(source="Rafael Coutinho", url="https://x.example/3", price_1=900000.0, price_2=450000.0,
+               date_1="2027-01-11 08:00", date_2="2027-02-03 08:00")
+    record = dedupe.merge([portal, today, bare], "2027-01-05 01:00")[0]
+    assert record["price"] == 450000.0 and "data_divergente" in record["flags"]
+    later = dedupe.merge([portal, today, bare], "2027-01-12 01:00")[0]
+    assert "data_divergente" not in later.get("flags", [])
+
+
 def test_no_drop_below_the_floor_is_promised():
     portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00")
     today.price_1 = 600000.0
@@ -320,3 +330,17 @@ def test_art_130_and_municipal_taxes_cover_taxes_only():
                  "Determino que os débitos correspondentes às taxas municipais e IPTU existentes serão sub-rogados no "
                  "preço da arrematação"):
         assert documents.debts(documents.fold(text)) == {"debt_iptu": "vendedor"}, text
+
+
+@pytest.mark.parametrize("given,city", [
+    ("Rio de Janeiro/RJ", "Rio de Janeiro"), ("RIO DE JANEIRO - RJ", "Rio de Janeiro"), ("Niterói (RJ)", "Niterói"),
+    ("Niterói/SP", ""), ("Cabo Frio - MG", ""), ("São Paulo/RJ", "")])
+def test_a_city_may_carry_the_states_mark(given, city):
+    assert geo.canonical_city(given) == city
+
+
+def test_no_city_outside_the_state_is_published(caplog):
+    records = [{"city": "Curitiba", "sources": [{"name": "Exemplo"}]}, {"city": "NITEROI - RJ", "sources": []}]
+    for record in records:
+        export._check_city(record)
+    assert "city" not in records[0] and records[1]["city"] == "Niterói" and "Exemplo" in caplog.text

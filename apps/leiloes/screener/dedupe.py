@@ -829,7 +829,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             opens_2 = min((x.start_2 for x in dated if x.start_2 and x.start_2 >= end_1), default="")
             rounds = []
             for n, end, start, ask in ((1, end_1, opens_1, first_price), (2, end_2, opens_2, later_price)):
-                dates_differ |= not over(end, now) and len({getattr(x, f"date_{n}")[:10] for x in dated}) > 1
+                days = [getattr(x, f"date_{n}") for x in dated]  # one ad still in the phase is disagreement too
+                dates_differ |= len({d[:10] for d in days}) > 1 and not all(over(d, now) for d in days)
                 rounds.append({"n": n, "date": end} | ({"start": start} if start else {}) | {"min": ask})
             price, n = phase_price(rounds, now) or price_of(rounds, now)
             disputed.discard("price")
