@@ -26,8 +26,8 @@ const CSS = [
 export const page = (body, script = '') =>
   `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${CSS}</style><body>${body}<script>${script}</script></body></html>`;
 
-// A line never breaks between "R$" and its number.
-const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ /g, 'R$\u00a0');
+// A line never breaks inside "R$ 700 mil".
+export const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ ([\d.,]+)(?: (?=mi))?/g, (all, n) => `R$\u00a0${n}${all.endsWith(' ') ? '\u00a0' : ''}`);
 
 /** The two videos: their size, and where the phone's screen sits. Each has its own layout. */
 export const FORMATS = {
