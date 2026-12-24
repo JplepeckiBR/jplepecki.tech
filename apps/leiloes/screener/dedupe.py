@@ -251,6 +251,8 @@ def _twins(a: Item, b: Item) -> bool:
         return False
     if not a.city or a.city != b.city or not a.x.price_1 or a.x.price_1 != b.x.price_1:
         return False
+    if len(a.case) == len(b.case) == 20 and a.case != b.case:  # leave it to the case rule of hard_conflict
+        return False
     if "garagem" in (a.x.kind, b.x.kind) and a.x.kind != b.x.kind:
         return False
     if a.matricula and a.matricula == b.matricula:
@@ -494,6 +496,16 @@ def is_open(x: Listing, now: str) -> bool:
     return not x.closed and (not dates or any(not over(d, now) for d in dates))
 
 
+def _soonest(x: Listing, now: str) -> tuple:
+    """Orders offers by the next round still to come; on one day, the one with more rounds left, then with an hour."""
+    ahead = [d for d in (x.date_1, x.date_2) if d and not over(d, now)]
+    if not ahead:
+        return (1, "", 0, False, "")
+    day = min(d[:10] for d in ahead)
+    d = min((d for d in ahead if d[:10] == day), key=lambda d: (len(d) <= 10, d))
+    return (0, day, -len(ahead), len(d) <= 10, d)
+
+
 def _differ(values, tolerance: float) -> bool:
     values = [v for v in values if v]
     return bool(values) and not _close(min(values), max(values), tolerance)
@@ -512,7 +524,8 @@ def _case_number(x: Listing) -> str:
 
 
 def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
-    """(record, still open). The most authoritative source wins; the others fill what it leaves out."""
+    """(record, still open). The most authoritative source wins; the others fill what it leaves out,
+    except the terms of sale, which all come from the one offer whose next round is soonest."""
     now = now or now_sp()
     ranked = sorted((item(x) for x in members), key=lambda i: (
         not is_open(i.x, now),
@@ -521,6 +534,12 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     every = [i.x for i in ranked]
     # A finished lot supplies nothing to one still on sale: the newer publication wins.
     best = [x for x in every if is_open(x, now)] or every
+    # The price, the rounds, the appraisal and the modality are one offer's terms, so one listing states them all.
+    place = {id(i.x): (not i.x.share, i.rank) for i in ranked}
+    offers = [x for x in best if _rounds(x)]
+    lead = min(offers, key=lambda x: (place[id(x)], not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
+    if lead:
+        every = [lead] + [x for x in every if x is not lead]
     record, origin = {}, {}
 
     def first(name: str, value=None):
@@ -545,32 +564,27 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
                        ("seller", 100), ("auctioneer", 100), ("cartorio", 100)):
         put(key, first(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
     put("cep", first("cep", lambda x: d if len(d := re.sub(r"\D", "", x.cep)) == 8 else ""))
-    for key in ("area_private", "area_total", "area_land", "share", "appraisal", "commission"):
+    def terms(name: str, value=None):
+        if not lead:
+            return first(name, value)
+        v = value(lead) if value else getattr(lead, name)
+        if v not in (None, "", [], {}) and lead.origin.get(name, "anuncio") != "anuncio":
+            origin[name] = lead.origin[name]
+        return v
+
+    put("appraisal", terms("appraisal"))
+    for key in ("area_private", "area_total", "area_land", "share", "commission"):
         put(key, first(key, lambda x, k=key: getattr(x, k) or None))
     for key in ("bedrooms", "suites", "parking"):
         put(key, first(key))
 
-    with_rounds = [x for x in best if _rounds(x)]
-    if with_rounds:
-        lead = with_rounds[0]
-        rounds = {r["n"]: r for r in _rounds(lead)}
-        for x in with_rounds[1:]:
-            for r in _rounds(x):
-                mine = rounds.get(r["n"])
-                if mine is None:
-                    if is_open(x, now) == is_open(lead, now):
-                        rounds[r["n"]] = r
-                elif not mine.get("date") or mine["date"][:10] == r.get("date", "")[:10]:
-                    for k, v in r.items():
-                        mine.setdefault(k, v)
-        rounds = [rounds[n] for n in sorted(rounds)]
-        # Sources that disagree on a date: show the earliest still to come, so that nobody misses it.
-        dates_differ = False
-        for r in rounds:
-            ahead = [d for x in best if (d := getattr(x, f"date_{r['n']}", "")) and not over(d, now)]
-            if len({d[:10] for d in ahead}) > 1:
-                dates_differ = True
-                r["date"] = min(ahead, key=lambda d: (d[:10], len(d) <= 10, d))
+    dates_differ = False
+    if lead:
+        rounds = _rounds(lead)
+        # Sources that disagree on a date are flagged, so that the buyer checks.
+        for n in (1, 2):
+            ahead = [d for x in best if (d := getattr(x, f"date_{n}")) and not over(d, now)]
+            dates_differ |= len({d[:10] for d in ahead}) > 1
         put("rounds", rounds)
         price, n = price_of(rounds, now)
         put("price", price)
@@ -578,7 +592,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
 
     sale = next((x.sale for x in best if x.sale), "")
     put("sale", sale or ("venda_direta" if any(x.direct_sale for x in best) else "leilao"))
-    put("modality", first("modality"))
+    put("modality", terms("modality"))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
     put("debts", {k: v for k, v in (("iptu", first("debt_iptu")), ("condo", first("debt_condo")),
                                     ("iptu_amount", first("debt_iptu_amount")),
@@ -586,7 +600,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     for key in ("financing", "fgts"):
         put(key, first(key))
     put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
-    put("case_number", first("case_number", _case_number))
+    put("case_number", (_case_number(lead) if lead else "") or first("case_number", _case_number))
     # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
     pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
     put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])
@@ -599,13 +613,13 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             record[key] = True
 
     flags = [f for x in best for f in x.flags]
-    if with_rounds and dates_differ:
+    if dates_differ:
         flags.append("data_divergente")
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")
     if (_differ([x.appraisal for x in best], 0.01)
             or any(_differ([getattr(x, f"price_{n}") for x in best
-                            if getattr(x, f"date_{n}")[:10] == getattr(best[0], f"date_{n}")[:10]], 0.01)
+                            if getattr(x, f"date_{n}")[:10] == getattr(lead or best[0], f"date_{n}")[:10]], 0.01)
                    for n in (1, 2))):
         flags.append("preco_divergente")
     if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):

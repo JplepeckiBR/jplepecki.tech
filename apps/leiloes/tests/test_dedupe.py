@@ -323,3 +323,44 @@ def test_one_mistyped_detail_does_not_split_a_property(one, other, merged):
     same = dict(city="Rio de Janeiro", price_1=298400.0, direct_sale=1)
     records, _ = dedupe([listing("LeilãoVip", **one, **same), listing("D1Lance", **other, **same)], NOW)
     assert len(records) == merged
+
+
+def test_terms_of_sale_all_come_from_the_offer_with_the_soonest_round():
+    street = "Avenida das Amostras, 3555, Loja 101"
+    a = listing("Rafael Coutinho", street, matricula="1000", appraisal=600_000, modality="extrajudicial",
+                price_1=600_000, price_2=450_000, date_1="2026-12-14 08:00", date_2="2027-01-14 08:00")
+    b = listing("Grupo Lance", street, matricula="1000", price_1=600_000, price_2=300_000,
+                date_1="2026-12-28 08:00", date_2="2027-01-27 08:00")
+    [record], _ = dedupe([a, b], NOW)
+    assert record["rounds"] == [{"n": 1, "date": "2026-12-28 08:00", "min": 600_000},
+                                {"n": 2, "date": "2027-01-27 08:00", "min": 300_000}]
+    assert (record["price"], record["price_round"]) == (300_000, 2)
+    assert "appraisal" not in record and "modality" not in record  # the leading offer states neither
+    assert record["sources"][0]["name"] == "Grupo Lance"
+    assert "data_divergente" in record["flags"]
+
+
+def test_two_court_cases_on_one_matricula_are_one_property_with_one_cases_terms():
+    street = "Rua das Amostras, 79"
+    late = listing("Paulo Botelho", street, matricula="2000", appraisal=4_500_000,
+                   case_number="0101631-25.2017.5.01.0038", price_1=4_500_000, price_2=2_250_000,
+                   date_1="2027-02-22 11:00", date_2="2027-02-23 11:00")
+    soon = listing("MV Leilões", street, matricula="2000", appraisal=4_500_000,
+                   case_number="0100513-88.2023.5.01.0010", price_1=4_500_000, price_2=1_800_000,
+                   date_1="2027-02-15 11:00", date_2="2027-02-16 11:00")
+    [record], _ = dedupe([late, soon], NOW)
+    assert record["case_number"] == soon.case_number and record["price"] == 1_800_000
+    assert record["sources"][0]["name"] == "MV Leilões"
+
+
+def test_same_price_twins_under_two_court_cases_are_not_excused_from_the_case_rule():
+    kw = {"matricula": "", "price_1": 300_000.0, "date_1": "2027-01-10 10:00", "area_private": 60.0}
+    a = listing("Portella Leilões", "Rua das Amostras, 10", case_number="0101631-25.2017.5.01.0038", **kw)
+    b = listing("Rymer Leilões", "Rua das Amostras, 12", case_number="0100513-88.2023.5.01.0010",
+                **(kw | {"matricula": "3000"}))
+    a.matricula = "3000"
+    assert sizes(a, b) == [1, 1]  # another case, and the house number differs
+    b.address = a.address
+    assert sizes(a, b) == [2]  # the same matrícula at one address is still one property
+    a.matricula = b.matricula = ""
+    assert sizes(a, b) == [1, 1]

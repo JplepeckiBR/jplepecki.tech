@@ -35,7 +35,7 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `bedrooms` `suites` `parking` | Counts |
 | `share` | Percent of the property on sale, when below 100 |
 | `appraisal` | Seller's or court's valuation |
-| `rounds` | `[{n, date, min}]`, in date order |
+| `rounds` | `[{n, date, min}]`, in date order. `rounds`, `price`, `price_round`, `appraisal` and `modality` are one source's, never pieced together: the one, among the most authoritative, whose next round is soonest. It is `sources[0]`, and `case_number` is its own when it states one. Sources that differ on a date are flagged `data_divergente` |
 | `price` | Lowest minimum among rounds that are not over yet, or the direct-sale price. `price_round` says which round |
 | `sale` | `leilao` `licitacao_aberta` `venda_online` `venda_direta` |
 | `modality` | `judicial` `extrajudicial` |
