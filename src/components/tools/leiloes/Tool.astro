@@ -1,12 +1,21 @@
 ---
 // The whole page is drawn by app.ts; this is the frame it fills.
-import { STRINGS } from '../../../lib/leiloes/i18n';
+import { HOWS, WHOS } from '../../../lib/leiloes/classify';
+import { HOLD_RANGE, DEFAULTS } from '../../../lib/leiloes/estimate';
+import { iconSvg, markSvg } from '../../../lib/leiloes/icons';
+import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
 import FilterDialog from './FilterDialog.astro';
+import Legend from './Legend.astro';
 import T from './T.astro';
 import './leiloes.css';
 
 const pt = STRINGS.pt;
-const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
+const sorts = ['data', 'ajustado', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
+// The icon row: how it is sold, then who sells. The filters behind them are the dialog's own.
+const toggles = [
+  { field: 'hows', label: 'f_how' as Key, items: HOWS.map((v) => ({ v, name: `how_${v}` as Key, icon: iconSvg(v, 'desconhecido') })) },
+  { field: 'whos', label: 'f_who' as Key, items: WHOS.filter((v) => v !== 'desconhecido').map((v) => ({ v, name: `who_${v}` as Key, icon: markSvg(v) })) },
+];
 ---
 
 <main id="main" class="lx desk-mat" data-lx>
@@ -22,6 +31,7 @@ const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
       <p class="lx-meta" data-updated role="status"><T k="loading" /></p>
       <p class="lx-warn" data-stale hidden></p>
       <div class="lx-top__links">
+        <button type="button" class="lx-link" data-open="legend" aria-haspopup="dialog"><T k="legend" /></button>
         <button type="button" class="lx-link" data-open="glossary"><T k="glossary" /></button>
         <button type="button" class="lx-link" data-open="settings"><T k="assumptions" /></button>
         <a class="lx-link" href="/tools/leiloes/como-funciona/"><T k="howItWorks" /></a>
@@ -31,6 +41,7 @@ const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
     <noscript><p class="lx-sheet">{pt.noscript}</p></noscript>
 
     <section class="lx-sheet lx-controls" data-controls>
+      <div class="lx-lead" role="group" data-i18n-label="presets" aria-label={pt.presets} data-lead></div>
       <div class="lx-scroller">
         <div class="lx-strip" role="group" data-i18n-label="presets" aria-label={pt.presets} data-presets></div>
       </div>
@@ -41,6 +52,24 @@ const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
       </div>
       <div class="lx-scroller">
         <div class="lx-strip" role="group" data-i18n-label="hoods" aria-label={pt.hoods} data-hoods></div>
+      </div>
+      <div class="lx-toggles">
+        {toggles.map((group) => (
+          <div class="lx-toggles__group" role="group" data-i18n-label={group.label} aria-label={pt[group.label]}>
+            {group.items.map(({ v, name, icon }) => (
+              <button type="button" class="lx-toggle" data-toggle={group.field} data-value={v} aria-pressed="false" data-i18n-label={name} aria-label={pt[name]}>
+                <span class="lx-toggle__icon" set:html={icon} />
+                <span data-i18n={`cap_${v}`}>{pt[`cap_${v}` as Key]}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div class="lx-hold">
+        <label for="lx-hold"><T k="holdLabel" /></label>
+        <input id="lx-hold" type="range" min={HOLD_RANGE[0]} max={HOLD_RANGE[1]} step="1" value={DEFAULTS.holdMonths} data-hold />
+        <output for="lx-hold" data-hold-out></output>
+        <p class="lx-hold__note" data-hold-note hidden></p>
       </div>
       <div class="lx-bar">
         <button type="button" class="lx-btn" data-open="filters" aria-haspopup="dialog">
@@ -57,13 +86,13 @@ const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
     <section class="lx-sheet lx-summary" data-summary hidden>
       <div class="lx-summary__row">
         <p class="lx-count" role="status" data-count></p>
+        <div class="lx-view" role="group" data-i18n-label="view" aria-label={pt.view}>
+          <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
+          <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
+        </div>
       </div>
-      <button type="button" class="lx-btn lx-all" data-all hidden></button>
+      <button type="button" class="lx-link lx-all" data-all hidden></button>
       <div data-about></div>
-      <div class="lx-view" role="group" data-i18n-label="view" aria-label={pt.view}>
-        <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
-        <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
-      </div>
     </section>
 
     <div data-pinned></div>
@@ -96,6 +125,14 @@ const sorts = ['data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
       <button type="button" class="lx-btn" data-reset><T k="reset" /></button>
       <button type="button" class="lx-btn lx-btn--solid" data-close><T k="close" /></button>
     </div>
+  </dialog>
+
+  <dialog class="lx-dialog" data-dialog="legend" aria-labelledby="lx-legend-title">
+    <div class="lx-dialog__head">
+      <h2 id="lx-legend-title"><T k="legend" /></h2>
+      <button type="button" class="lx-btn" data-close><T k="close" /></button>
+    </div>
+    <div class="lx-dialog__body"><Legend /></div>
   </dialog>
 
   <dialog class="lx-dialog" data-dialog="glossary" aria-labelledby="lx-glossary-title">

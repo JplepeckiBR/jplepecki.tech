@@ -1,6 +1,6 @@
 // Return estimate for one auction lot. Plain TypeScript, no dependencies, runs in the browser.
 // The model is explained, in Portuguese, in apps/leiloes/docs/estimate.md.
-import type { CostLine, Confidence, Estimate, Kind, Listing, Settings } from './types';
+import type { CostLine, Confidence, Estimate, Kind, Listing, MaxBidParts, Settings } from './types';
 import taxes from './taxes.json' with { type: 'json' };
 
 export const DEFAULTS: Settings = {
@@ -15,7 +15,7 @@ export const DEFAULTS: Settings = {
   sellingCost: 6,
   holdMonths: 24,
   hurdleMonth: 1.1,
-  premiumPerFlag: 5,
+  flagPremiumMonth: 0.2,
   evictionMonths: 12,
 };
 
@@ -47,6 +47,15 @@ export function areaUsed(l: Listing): { m2: number; exact: boolean } | null {
   return l.area_total ? { m2: l.area_total, exact: false } : null;
 }
 
+/** The slider of the holding period. Anything else is pulled back into it. */
+export const HOLD_RANGE = [6, 60] as const;
+const months = (v: number, fallback: number, min: number, max: number) =>
+  Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+/** Whether condominium fees apply. */
+export const paysCondo = (l: Listing) =>
+  l.kind === 'apartamento' || l.kind === 'comercial' || l.kind === 'garagem' || !!l.condo;
+
 const HAS_BUILDING: Kind[] = ['apartamento', 'casa', 'comercial', 'outro'];
 /** The reference value used never exceeds the appraisal times this. See docs/estimate.md. */
 export const APPRAISAL_CAP = 1.2;
@@ -67,8 +76,10 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
   const marketValue = listing.appraisal ? Math.min(reference, APPRAISAL_CAP * listing.appraisal) : reference;
 
   const occupied = listing.occupancy === 'ocupado';
-  const holdMonths = s.holdMonths + (occupied ? s.evictionMonths : 0);
-  const paysCondo = kind === 'apartamento' || kind === 'comercial' || kind === 'garagem' || !!listing.condo;
+  const baseMonths = months(s.holdMonths, DEFAULTS.holdMonths, ...HOLD_RANGE);
+  const evictionMonths = occupied ? months(s.evictionMonths, DEFAULTS.evictionMonths, 0, HOLD_RANGE[1]) : 0;
+  const holdMonths = baseMonths + evictionMonths;
+  const condoApplies = paysCondo(listing);
 
   // Each cost is a part that grows with the bid (rate) plus a fixed part.
   const lines: { key: CostLine['key']; rate: number; fixed: number; assumed: boolean }[] = [];
@@ -85,12 +96,12 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
   add('registry', s.registry / 100, 0, true);
 
   // IPTU and condominium arrears. Each one without a stated amount takes half of the reserve.
+  // The reserve is a share of the current minimum bid, a fixed amount, so the maximum bid can be checked by hand.
   const debts = listing.debts ?? {};
-  let debtRate = 0;
   let debtFixed = 0;
   let debtAssumed = false;
   let debtRisk = false;
-  for (const k of paysCondo ? (['iptu', 'condo'] as const) : (['iptu'] as const)) {
+  for (const k of condoApplies ? (['iptu', 'condo'] as const) : (['iptu'] as const)) {
     const payer = debts[k];
     if (payer === 'vendedor') continue;
     debtRisk = true;
@@ -102,17 +113,19 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
       debtFixed += amount * share;
       debtAssumed ||= payer !== 'comprador';
     } else {
-      debtRate += s.unknownDebts / 200;
+      debtFixed += (bid * s.unknownDebts) / 200;
       debtAssumed = true;
     }
   }
-  add('debts', debtRate, debtFixed, debtAssumed);
+  add('debts', 0, debtFixed, debtAssumed);
 
-  add('renovation', 0, HAS_BUILDING.includes(kind) ? s.renovationPerM2 * area.m2 * share : 0, true);
+  const renovation = HAS_BUILDING.includes(kind) ? s.renovationPerM2 * area.m2 * share : 0;
+  add('renovation', 0, renovation, true);
 
   const iptu = (marketValue * s.annualIptu) / 100 / 12;
-  const condo = paysCondo && kind !== 'garagem' ? s.condoPerM2Month * area.m2 * share : 0;
-  add('holding', 0, (iptu + condo) * holdMonths, true);
+  const condo = condoApplies && kind !== 'garagem' ? s.condoPerM2Month * area.m2 * share : 0;
+  const holding = (iptu + condo) * holdMonths;
+  add('holding', 0, holding, true);
 
   const selling = (marketValue * s.sellingCost) / 100;
   add('selling', 0, selling, true);
@@ -136,13 +149,51 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
   if (flags.has('area_divergente')) redFlags.push(RED_FLAGS.areaMismatch);
   if (flags.has('preco_divergente')) redFlags.push(RED_FLAGS.priceMismatch);
 
-  const hurdle = Math.pow(1 + s.hurdleMonth / 100, holdMonths) - 1 + (redFlags.length * s.premiumPerFlag) / 100;
+  // maximum bid = (saleNet / (1 + h)^X − fixed costs) / (1 + commission + ITBI + registry).
+  // It comes from the market value, so it is only as good as it is: a low confidence value gives a low confidence bid.
+  const hurdleMonthPct = s.hurdleMonth + redFlags.length * s.flagPremiumMonth;
+  // Rounded the way the page prints them (factor to 4 decimals, money to whole reais), so that
+  // anyone can redo the sum on a calculator and reach the same number.
+  const factor = Math.round(Math.pow(1 + hurdleMonthPct / 100, holdMonths) * 1e4) / 1e4;
+  const saleNet = Math.round(marketValue) - Math.round(selling);
+  const line = (key: CostLine['key']) => lines.find((c) => c.key === key)!;
+  const fixedCosts = Math.round(debtFixed) + Math.round(renovation) + Math.round(holding);
+  const divisor = 1 + line('commission').rate + line('itbi').rate + line('registry').rate;
+  const presentValue = Math.round(saleNet / factor);
+  const maxBid = Math.max(0, Math.round((presentValue - fixedCosts) / divisor));
 
-  // Solve (marketValue - selling - invested) / invested = hurdle for the bid. invested = rate × bid + fixed.
-  const bidLines = lines.filter((c) => c.key !== 'selling');
-  const rate = bidLines.reduce((sum, c) => sum + c.rate, 0);
-  const fixed = bidLines.reduce((sum, c) => sum + c.fixed, 0);
-  const maxBid = Math.max(0, ((marketValue - selling) / (1 + hurdle) - fixed) / rate);
+  const maxBidParts: MaxBidParts = {
+    sellingPct: s.sellingCost,
+    saleNet,
+    months: holdMonths,
+    baseMonths,
+    evictionMonths,
+    baseHurdleMonthPct: s.hurdleMonth,
+    flagCount: redFlags.length,
+    premiumMonthPct: s.flagPremiumMonth,
+    hurdleMonthPct,
+    factor,
+    presentValue,
+    debts: Math.round(debtFixed),
+    renovation: Math.round(renovation),
+    holding: Math.round(holding),
+    fixedCosts,
+    commissionPct: line('commission').rate * 100,
+    itbiPct: line('itbi').rate * 100,
+    registryPct: line('registry').rate * 100,
+    divisor,
+    assumed: {
+      sale: true,
+      months: true,
+      hurdle: true,
+      debts: debtAssumed,
+      renovation: line('renovation').assumed,
+      holding: true,
+      commission: line('commission').assumed,
+      itbi: line('itbi').assumed,
+      registry: true,
+    },
+  };
 
   return {
     marketValue,
@@ -152,8 +203,11 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
     returnPct: ratio * 100,
     returnMonthPct,
     holdMonths,
-    hurdlePct: hurdle * 100,
+    hurdlePct: (factor - 1) * 100,
+    excessMonthPct: returnMonthPct - hurdleMonthPct,
     maxBid,
+    maxBidParts,
+    room: maxBid - bid,
     redFlags,
     ...judge(listing, area, reference, ratio),
   };

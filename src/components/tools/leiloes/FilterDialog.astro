@@ -1,15 +1,14 @@
 ---
+import { HOWS, WHOS } from '../../../lib/leiloes/classify';
 import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
 import T from './T.astro';
 import Term from './Term.astro';
 
 const pt = STRINGS.pt;
 const kinds = ['apartamento', 'casa', 'terreno', 'comercial', 'rural', 'garagem', 'outro'];
-const sales = ['leilao', 'licitacao_aberta', 'venda_online', 'venda_direta'];
-const modalities = ['judicial', 'extrajudicial'];
 const occupancy = ['livre', 'ocupado', 'desconhecido'];
 const flags = [
-  ['saved', 'f_saved'], ['luxury', 'f_luxury'], ['fewDebts', 'f_fewDebts'], ['quick', 'f_quick'], ['includeLow', 'f_includeLow'],
+  ['saved', 'f_saved'], ['room', 'f_room'], ['luxury', 'f_luxury'], ['fewDebts', 'f_fewDebts'], ['quick', 'f_quick'], ['includeLow', 'f_includeLow'],
 ] as const;
 const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f_area', 'areaMin', 'areaMax']];
 ---
@@ -42,18 +41,17 @@ const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f
       </select>
     </label>
     <fieldset>
-      <legend><T k="f_sale" /></legend>
+      <legend><T k="f_how" /></legend>
       <div class="lx-checks">
-        {sales.map((v) => <label class="lx-check"><input type="checkbox" name="sales" value={v} /><T k={`sale_${v}` as Key} /></label>)}
+        {HOWS.map((v) => <label class="lx-check"><input type="checkbox" name="hows" value={v} /><T k={`how_${v}` as Key} /></label>)}
       </div>
-      <p class="lx-terms"><Term id="licitacao" /> <Term id="venda_online" /> <Term id="venda_direta" /></p>
+      <p class="lx-terms"><Term id="judicial" /> <Term id="extrajudicial" /> <Term id="licitacao" /> <Term id="venda_online" /> <Term id="venda_direta" /></p>
     </fieldset>
     <fieldset>
-      <legend><T k="f_modality" /></legend>
+      <legend><T k="f_who" /></legend>
       <div class="lx-checks">
-        {modalities.map((v) => <label class="lx-check"><input type="checkbox" name="modalities" value={v} /><T k={`modality_${v}` as Key} /></label>)}
+        {WHOS.map((v) => <label class="lx-check"><input type="checkbox" name="whos" value={v} /><T k={`who_${v}` as Key} /></label>)}
       </div>
-      <p class="lx-terms"><Term id="judicial" /> <Term id="extrajudicial" /></p>
     </fieldset>
     <fieldset>
       <legend><T k="f_occupancy" /></legend>
@@ -70,6 +68,7 @@ const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f
     </fieldset>
     <label class="lx-field"><T k="f_discount" /><input name="discountMin" inputmode="decimal" autocomplete="off" /></label>
     <label class="lx-field"><T k="f_return" /><input name="returnMin" inputmode="decimal" autocomplete="off" /></label>
+    <label class="lx-field"><T k="f_margin" /><input name="marginMin" inputmode="decimal" autocomplete="off" /></label>
     <fieldset>
       <legend><T k="f_more" /></legend>
       <div class="lx-checks lx-checks--stack">

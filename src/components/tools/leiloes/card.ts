@@ -3,6 +3,13 @@ import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
 import { reason, t, type Key } from '../../../lib/leiloes/i18n';
+import { iconNode } from '../../../lib/leiloes/icons';
+import type { PresetId } from '../../../lib/leiloes/presets';
+import { reasonText, reasons } from '../../../lib/leiloes/reasons';
+import {
+  CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
+} from '../../../lib/leiloes/registry';
+import { POINTS, POINT_LABELS, WHO_TYPES, iconLabel, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { h, term } from './dom';
 
@@ -12,6 +19,8 @@ export interface CardContext {
   estimate: Estimate | null;
   /** The months the return was computed over, when the search fixes it. */
   horizon: number | null;
+  /** The built-in search in force, if any: two of them explain each card. */
+  preset: PresetId | null;
   /** The search lets through listings that state neither occupancy nor debts. */
   warnUnknown: boolean;
   saved: boolean;
@@ -21,6 +30,7 @@ export interface CardContext {
   onSave(): boolean;
   onShare(): void;
   onSettings(): void;
+  onCopy(text: string): void;
 }
 
 const SECTIONS = ['property', 'auction', 'return', 'risks', 'docs', 'sources'] as const;
@@ -43,15 +53,72 @@ function photo(url: string | undefined, alt: string, lang: Lang): HTMLElement {
   return box;
 }
 
-function returnBox(item: Item, c: CardContext): HTMLElement {
-  const { lang, estimate: est } = c;
-  if (!est) return h('p', { class: 'lx-return lx-return--none' }, t(lang, `noEst_${noEstimateKey(item)}`));
-  return h('p', { class: `lx-return lx-return--${est.confidence}` },
-    h('span', { class: 'lx-return__label' }, term('retorno', lang, t(lang, 'returnLabel')), ` · ${t(lang, 'estimate')}`),
-    h('strong', {}, `≈ ${signed(est.returnPct, lang)}`),
-    h('span', {}, t(lang, 'inMonths', { n: est.holdMonths })),
-    h('span', { class: 'lx-conf' }, t(lang, `conf_${est.confidence}`)),
+/** Whose appraisal it is: the court's in a judicial sale, otherwise the seller's. */
+const appraisalKey = (item: Item): Key => (item.listing.modality === 'judicial' ? 'appraisalCourt' : 'appraisalSeller');
+
+function appraisalLine(item: Item, lang: Lang): HTMLElement {
+  const { appraisal, price } = item.listing;
+  if (!appraisal) return h('p', { class: 'lx-appraisal lx-appraisal--none' }, t(lang, 'appraisalMissing'));
+  const gap = price ? (1 - price / appraisal) * 100 : undefined;
+  const size = gap === undefined ? '' : fmt.percent(Math.abs(gap), lang, Math.abs(gap) < 10 ? 1 : 0);
+  return h('p', { class: 'lx-appraisal' },
+    h('span', {}, `${t(lang, appraisalKey(item))}, ${t(lang, 'notMarket')}: ${fmt.money(appraisal, lang)}`),
+    gap !== undefined && (Math.abs(gap) < 0.5 ? h('span', {}, t(lang, 'atAppraisal'))
+      : h('span', { class: gap > 0 ? 'lx-off' : 'lx-over' }, t(lang, gap > 0 ? 'below' : 'above', { v: size }))),
   );
+}
+
+/** The minimum (a fact) beside the maximum bid (an estimate). Colour never says it alone: a sign and words do. */
+function bids(item: Item, c: CardContext): HTMLElement {
+  const { lang, estimate: est } = c;
+  const price = item.listing.price;
+  const minimum = h('p', { class: 'lx-min' },
+    h('span', { class: 'lx-bids__label' }, t(lang, 'minBid')),
+    h('strong', {}, price ? fmt.money(price, lang) : t(lang, 'noPrice')));
+  if (!est || !price) {
+    return h('div', { class: 'lx-bids' }, minimum,
+      h('p', { class: 'lx-maxbid lx-maxbid--none' }, t(lang, `noEst_${noEstimateKey(item)}`)));
+  }
+  const fits = est.maxBid >= price;
+  const low = est.confidence === 'baixa';
+  const room = fmt.money(Math.max(0, est.maxBid - price), lang);
+  return h('div', { class: 'lx-bids' }, minimum,
+    h('p', { class: `lx-maxbid lx-maxbid--${low ? 'low' : fits ? 'room' : 'over'}`, 'data-state': fits ? 'room' : 'over' },
+      h('span', { class: 'lx-bids__label' }, term('lance_maximo', lang, t(lang, 'maxBid'))),
+      h('strong', {}, est.maxBid > 0 ? `≈ ${fmt.money(est.maxBid, lang)}` : t(lang, 'maxBidZero')),
+      h('span', { class: 'lx-cue' }, fits ? t(lang, 'cueRoom', { v: room }) : t(lang, 'cueOver')),
+      h('span', { class: 'lx-conf' }, t(lang, `conf_${est.confidence}`)),
+    ));
+}
+
+function returnLine(c: CardContext): HTMLElement | false {
+  const { lang, estimate: est } = c;
+  return !!est && h('p', { class: `lx-return lx-return--${est.confidence}` },
+    term('retorno', lang, t(lang, 'returnLabel')), ` (${t(lang, 'estimate')}) `,
+    h('strong', {}, `≈ ${signed(est.returnPct, lang)}`),
+    ` ${t(lang, 'inMonths', { n: est.holdMonths })}`,
+  );
+}
+
+/** Why the listing is on a short list. What the card already says (room, confidence) is not said twice. */
+function chips(item: Item, c: CardContext): HTMLElement | false {
+  if (c.preset !== 'top' && c.preset !== 'flip') return false;
+  const said: Key[] = ['why_room', 'why_confLow', 'why_confMid'];
+  return h('ul', { class: 'lx-reasons' }, ...reasons(item, c.estimate, c.preset)
+    .filter((r) => !said.includes(r.key))
+    .map((r) => h('li', { class: `lx-reason lx-reason--${r.tone}` }, reasonText(r, c.lang))));
+}
+
+/** The two icons: the words are one tap or hover away, never on the closed card. */
+function saleIcon(item: Item, lang: Lang): HTMLElement {
+  const label = iconLabel(item.how, item.who, lang);
+  const button = iconNode(item.how, item.who, label);
+  // The floating box replaces the browser's own tooltip.
+  button.removeAttribute('title');
+  button.dataset.tip = label;
+  button.dataset.tipText = saleType(item.how, item.who).summary[lang];
+  button.classList.add('lx-card__how');
+  return button;
 }
 
 function dateLine(item: Item, lang: Lang): string {
@@ -63,10 +130,10 @@ function dateLine(item: Item, lang: Lang): string {
   const upcoming = (l.rounds ?? []).filter((r) => r.date && r.date >= (item.next as string));
   // The headline is the lowest price, often the later round's, so each round shows its own.
   if (upcoming.length > 1 && upcoming.some((r) => r.min)) {
-    return upcoming.map((r) => `${t(lang, 'round', { n: r.n })}: ${[fmt.day(r.date, lang), r.min ? fmt.money(r.min, lang) : ''].filter(Boolean).join(' · ')}`).join('\n');
+    return upcoming.map((r) => `${t(lang, 'roundShort', { n: r.n })}: ${[fmt.day(r.date, lang), r.min ? fmt.money(r.min, lang) : ''].filter(Boolean).join(' · ')}`).join('\n');
   }
   const round = l.rounds?.find((r) => r.date === item.next);
-  return `${round ? t(lang, 'round', { n: round.n }) : t(lang, 'sale_leilao')}: ${date}`;
+  return `${round ? t(lang, 'roundShort', { n: round.n }) : t(lang, 'dateShort')}: ${date}`;
 }
 
 /** Caixa's list is most of the data and leaves these out: say so, with where to look. */
@@ -88,7 +155,6 @@ export function card(item: Item, c: CardContext): HTMLLIElement {
   const facts = [
     item.area && fmt.area(item.area, lang),
     l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
-    l.sale && t(lang, `sale_${l.sale}`),
   ].filter(Boolean).join(' · ');
 
   const toggle = h('button', { type: 'button', class: 'lx-btn lx-btn--solid', 'aria-expanded': 'false', 'aria-controls': bodyId });
@@ -100,24 +166,24 @@ export function card(item: Item, c: CardContext): HTMLLIElement {
   paintSave(c.saved);
   save.addEventListener('click', () => paintSave(c.onSave()));
 
+  const why = chips(item, c);
   const head = h('div', { class: 'lx-card__head' },
     photo(l.photos?.[0], '', lang),
     h('div', { class: 'lx-card__main' },
+      saleIcon(item, lang),
       h('p', { class: 'lx-kicker' }, [kind, norm(l.city) !== norm(placeName(l, lang)) && l.city].filter(Boolean).join(' · ')),
       h('h2', {}, placeName(l, lang)),
       (l.condo || l.address) && h('p', { class: 'lx-street' }, l.condo || l.address),
       facts && h('p', { class: 'lx-facts' }, facts),
-      h('p', { class: 'lx-price' },
-        h('strong', {}, l.price ? fmt.money(l.price, lang) : t(lang, 'noPrice')),
-        item.discount !== undefined && item.discount >= 0.5 &&
-          h('span', { class: 'lx-off' }, t(lang, 'below', { v: fmt.percent(item.discount, lang) })),
-      ),
-      h('p', { class: 'lx-date' }, dateLine(item, lang)),
-      l.occupancy && h('p', { class: `lx-occ lx-occ--${l.occupancy}` }, t(lang, `occ_${l.occupancy}`)),
-      c.warnUnknown && !l.occupancy && h('p', { class: 'lx-check-first' }, t(lang, 'unknownOccupancy')),
-      c.warnUnknown && !l.debts?.iptu && !l.debts?.condo && h('p', { class: 'lx-check-first' }, t(lang, 'unknownDebts')),
     ),
-    returnBox(item, c),
+    h('div', { class: 'lx-deal' }, bids(item, c), appraisalLine(item, lang), returnLine(c)),
+    h('div', { class: 'lx-status' },
+      h('p', { class: 'lx-date' }, dateLine(item, lang)),
+      // With chips, they say occupancy and debts; without them, these lines do.
+      why || (l.occupancy && h('p', { class: `lx-occ lx-occ--${l.occupancy}` }, t(lang, `occ_${l.occupancy}`))),
+      !why && c.warnUnknown && !l.occupancy && h('p', { class: 'lx-check-first' }, t(lang, 'unknownOccupancy')),
+      !why && c.warnUnknown && !l.debts?.iptu && !l.debts?.condo && h('p', { class: 'lx-check-first' }, t(lang, 'unknownDebts')),
+    ),
   );
 
   const body = h('div', { class: 'lx-card__body', id: bodyId, hidden: true });
@@ -194,16 +260,37 @@ function property(item: Item, c: CardContext): Value[] {
   ];
 }
 
+/** How this is sold, what that means for a buyer, and who sells. */
+function saleBlock(item: Item, lang: Lang): HTMLElement {
+  const type = saleType(item.how, item.who);
+  return h('div', { class: 'lx-sale' },
+    h('p', { class: 'lx-sale__name' }, iconNodeStatic(item), h('strong', {}, type.name[lang])),
+    h('p', {}, type.summary[lang]),
+    h('details', { class: 'lx-buyer' },
+      h('summary', {}, t(lang, 'buyerMeaning')),
+      h('dl', {}, ...POINTS.map((point) => h('div', {}, h('dt', {}, POINT_LABELS[point][lang]), h('dd', {}, type[point][lang])))),
+      type.sources.length > 0 && h('p', { class: 'lx-buyer__sources' }, `${t(lang, 'buyerSources')}: `,
+        ...type.sources.flatMap((s) => [h('a', { href: s.url, target: '_blank', rel: 'noopener nofollow', lang: 'pt-BR' }, `${s.label} ↗`), ' '])),
+    ),
+  );
+}
+
+/** The same drawing as on the card, without being a second button. */
+function iconNodeStatic(item: Item): Node {
+  const svg = iconNode(item.how, item.who, '').firstChild as Node;
+  return h('span', { class: 'lx-sale__icon' }, svg);
+}
+
 function auction(item: Item, c: CardContext): Value[] {
   const l = item.listing;
   const { lang } = c;
   const money = (v?: number) => (v ? fmt.money(v, lang) : undefined);
   const yesNo = (v?: boolean) => (v === undefined ? undefined : t(lang, v ? 'yes' : 'no'));
   return [
+    saleBlock(item, lang),
     rows(l, lang, [
-      ['sale', l.sale && t(lang, `sale_${l.sale}`), t(lang, 'saleType')],
-      ['modality', l.modality && term(l.modality, lang, t(lang, `modality_${l.modality}`)), t(lang, 'modality')],
-      ['appraisal', money(l.appraisal), term('avaliacao', lang)],
+      ['who', WHO_TYPES[item.who].name[lang], t(lang, 'f_who')],
+      ['appraisal', money(l.appraisal) ?? h('span', { class: 'lx-muted' }, t(lang, 'appraisalMissing')), term('avaliacao', lang, t(lang, appraisalKey(item)))],
       ...(l.rounds ?? []).map((r): [string, Value, string] => [
         'rounds', [fmt.day(r.date, lang), money(r.min)].filter(Boolean).join(' · '),
         l.sale && l.sale !== 'leilao' ? t(lang, `sale_${l.sale}`) : t(lang, 'round', { n: r.n }),
@@ -219,6 +306,48 @@ function auction(item: Item, c: CardContext): Value[] {
 }
 
 const COST_TERMS: Partial<Record<string, string>> = { commission: 'comissao', itbi: 'itbi', registry: 'registro' };
+
+/** The maximum bid, one operation a line, with the numbers the estimate used: it can be redone on a calculator. */
+function breakdown(item: Item, c: CardContext, est: Estimate): HTMLElement {
+  const { lang } = c;
+  const p = est.maxBidParts;
+  const money = (v: number) => (v < 0 ? `− ${fmt.money(-v, lang)}` : fmt.money(v, lang));
+  const pct = (v: number) => fmt.percent(v, lang, 4);
+  const factor = p.factor.toLocaleString(lang === 'pt' ? 'pt-BR' : 'en-GB', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  const tag = () => h('span', { class: 'lx-from' }, t(lang, 'assumed'));
+  const row = (key: string, label: (Node | string)[], value: string, assumed = false, total = false) =>
+    h('tr', { 'data-row': key, class: [assumed ? 'is-assumed' : '', total ? 'is-total' : ''].join(' ').trim() },
+      h('th', { scope: 'row' }, ...label, assumed ? tag() : ''),
+      h('td', {}, value));
+  const rate = { base: pct(p.baseHurdleMonthPct), n: p.flagCount, premium: pct(p.premiumMonthPct) };
+  const market = Math.round(est.marketValue);
+
+  return h('div', { class: `lx-max${est.confidence === 'baixa' ? ' lx-max--low' : ''}` },
+    h('h4', {}, term('lance_maximo', lang, t(lang, 'bd_title'))),
+    est.confidence === 'baixa' && h('p', { class: 'lx-max__low' }, t(lang, 'bd_low')),
+    h('table', { class: 'lx-costs lx-bd' }, h('tbody', {},
+      row('market', [t(lang, 'bd_market')], money(market), p.assumed.sale),
+      row('selling', [t(lang, 'bd_selling', { v: pct(p.sellingPct) })], `− ${money(market - p.saleNet)}`, p.assumed.sale),
+      row('saleNet', [t(lang, 'bd_saleNet')], money(p.saleNet), false, true),
+      row('hurdle', [p.flagCount === 0 ? t(lang, 'hurdle') : t(lang, p.flagCount === 1 ? 'bd_hurdle_one' : 'bd_hurdle', rate)], pct(p.hurdleMonthPct), p.assumed.hurdle),
+      row('months', [p.evictionMonths ? t(lang, 'bd_monthsOccupied', { base: p.baseMonths, extra: p.evictionMonths }) : t(lang, 'bd_months')], String(p.months), p.assumed.months),
+      row('factor', [t(lang, 'bd_factor', { h: pct(p.hurdleMonthPct), x: p.months })], factor),
+      row('present', [t(lang, 'bd_present', { f: factor })], money(p.presentValue), false, true),
+      row('debts', [t(lang, 'bd_debts')], `− ${money(p.debts)}`, p.assumed.debts && p.debts > 0),
+      row('renovation', [t(lang, 'bd_renovation')], `− ${money(p.renovation)}`, p.assumed.renovation && p.renovation > 0),
+      row('holding', [t(lang, 'bd_holding', { x: p.months })], `− ${money(p.holding)}`, p.assumed.holding),
+      row('left', [t(lang, 'bd_left')], money(p.presentValue - p.fixedCosts), false, true),
+      row('commission', [t(lang, 'bd_commission')], pct(p.commissionPct), p.assumed.commission),
+      row('itbi', [t(lang, 'bd_itbi')], pct(p.itbiPct), p.assumed.itbi),
+      row('registry', [t(lang, 'bd_registry')], pct(p.registryPct), p.assumed.registry),
+      row('divisor', [t(lang, 'bd_divisor')], fmt.number(p.divisor, lang, 4), false, true),
+    )),
+    h('p', { class: 'lx-max__result', 'data-row': 'result' },
+      h('span', {}, t(lang, 'bd_result')),
+      h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone'))),
+    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price <= est.maxBid ? 'maxBidAbove' : 'maxBidBelow')),
+  );
+}
 
 function returns(item: Item, c: CardContext): Value[] {
   const l = item.listing;
@@ -262,11 +391,7 @@ function returns(item: Item, c: CardContext): Value[] {
         ['holdMonths', t(lang, 'months', { n: est.holdMonths })],
         ['hurdle', fmt.percent(est.hurdlePct, lang)],
       ]),
-      h('div', { class: 'lx-max' },
-        term('lance_maximo', lang, t(lang, 'maxBid')),
-        h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone')),
-        est.maxBid > 0 && !!l.price && h('span', {}, t(lang, l.price <= est.maxBid ? 'maxBidAbove' : 'maxBidBelow')),
-      ),
+      breakdown(item, c, est),
       h('h4', {}, t(lang, 'whyConfidence')),
       h('ul', {}, ...est.confidenceReasons.map((r) => h('li', {}, reason(r, lang)))),
     ),
@@ -309,12 +434,54 @@ function risks(item: Item, c: CardContext): Value[] {
   ];
 }
 
+const outside = (href: string, cls: string, label: string) =>
+  h('a', { class: cls, href, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, `${label} ↗`);
+
+/** Ordering the matrícula: the button when the listing says which one, otherwise what is missing and where to look. */
+function order(l: Listing, lang: Lang): HTMLElement {
+  const { url, missing } = registryRequest(l);
+  if (missing.length) {
+    const edital = fmt.safeUrl(l.edital_url);
+    const listing = edital ?? (l.sources ?? []).map((s) => fmt.safeUrl(s.url)).find(Boolean);
+    return h('div', { class: 'lx-order', 'data-order': 'missing' },
+      h('p', {}, t(lang, missing.length > 1 ? 'reg_noBoth' : missing[0] === 'matricula' ? 'reg_noNumber' : 'reg_noOffice')),
+      h('p', { class: 'lx-links' },
+        !!listing && outside(listing, 'lx-btn', t(lang, edital ? 'reg_lookEdital' : 'reg_lookListing')),
+        missing.includes('cartorio') && outside(l.city === 'Rio de Janeiro' ? RIO_COVERAGE_URL : MAP_URL, 'lx-btn', t(lang, 'reg_findOffice'))),
+    );
+  }
+  const money = (v: number) => fmt.money(v, lang);
+  // The Rio city price holds only there; elsewhere the offices differ.
+  const cost = l.city === 'Rio de Janeiro'
+    ? t(lang, 'reg_costRio', { view: money(VIEW_COST.rio), cert: money(CERTIFICATE_COST.rio) })
+    : t(lang, 'reg_costRange', { viewMin: money(VIEW_COST.min), viewMax: money(VIEW_COST.max), certMin: money(CERTIFICATE_COST.min), certMax: money(CERTIFICATE_COST.max) });
+  return h('div', { class: 'lx-order', 'data-order': 'ready' },
+    outside(url, 'lx-btn lx-btn--solid', t(lang, 'reg_order')),
+    h('p', {}, cost, ' ', h('span', {}, t(lang, 'reg_priceYear', { year: VIEW_COST.checked.slice(0, 4) })), ' ',
+      h('a', { href: PRICES_URL, target: '_blank', rel: 'noopener nofollow' }, `${t(lang, 'reg_prices')} ↗`)),
+    h('p', {}, t(lang, 'reg_time', {
+      hours: TIMES.viewAvailableHours.value, cert: TIMES.certificateBusinessHours.value, old: TIMES.certificateOldRecordBusinessDays.value,
+    })),
+    h('p', {}, t(lang, 'reg_site')),
+    h('p', { class: 'lx-order__warn' }, t(lang, 'reg_notCert', { days: TIMES.viewLagBusinessDays.value })),
+    h('p', { class: 'lx-links' }, outside(CERTIFICATE_URL, 'lx-btn', t(lang, 'reg_certificate'))),
+  );
+}
+
 function docs(item: Item, c: CardContext): Value[] {
   const l = item.listing;
   const { lang } = c;
-  const links = [link(l.edital_url, t(lang, 'editalLink')), link(l.registry_url, t(lang, 'registryLink'))];
-  const list = rows(l, lang, [['matricula', l.matricula, term('matricula', lang)], ['cartorio', l.cartorio, term('cartorio', lang, t(lang, 'cartorio'))]]);
-  return [list, links.some(Boolean) && h('p', { class: 'lx-links' }, ...links), !list && !links.some(Boolean) && h('p', {}, t(lang, 'noDocs'))];
+  const copyable = (value: string | undefined, name: string) => value !== undefined && value !== '' && h('span', { class: 'lx-copy' },
+    h('span', {}, value),
+    h('button', { type: 'button', class: 'lx-btn', 'aria-label': t(lang, 'copyWhat', { what: name }), click: () => c.onCopy(value) }, t(lang, 'copy')));
+  const list = rows(l, lang, [
+    ['matricula', copyable(l.matricula, t(lang, 'matricula')), term('matricula', lang)],
+    ['cartorio', copyable(l.cartorio, t(lang, 'cartorio')), term('cartorio', lang, t(lang, 'cartorio'))],
+  ]);
+  // With something missing, the edital link is already in the sentence that says so.
+  const complete = !registryRequest(l).missing.length;
+  const links = [complete && link(l.edital_url, t(lang, 'editalLink')), link(l.registry_url, t(lang, 'registryLink'))];
+  return [list, order(l, lang), links.some(Boolean) && h('p', { class: 'lx-links' }, ...links)];
 }
 
 function sources(item: Item, c: CardContext): Value[] {

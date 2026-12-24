@@ -3,11 +3,16 @@
 // The worked example calls the tool's own estimate(), so its numbers cannot drift from the listings page.
 // The pictures come from scripts/leiloes-docs-shots.mjs.
 import SiteHeader from '../../../components/layout/SiteHeader.astro';
+import Legend from '../../../components/tools/leiloes/Legend.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { DEFAULTS, RED_FLAGS, estimate } from '../../../lib/leiloes/estimate';
 import { money, percent, number } from '../../../lib/leiloes/format';
 import { byId } from '../../../lib/leiloes/glossary';
 import { STRINGS } from '../../../lib/leiloes/i18n';
+import { DEFAULT_PRESET, PRESET_IDS } from '../../../lib/leiloes/presets';
+import {
+  CERTIFICATE_COST, CERTIFICATE_URL, CHECKED, MAP_URL, OFFICES_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, VIEW_URL,
+} from '../../../lib/leiloes/registry';
 import taxes from '../../../lib/leiloes/taxes.json';
 import type { Listing } from '../../../lib/leiloes/types';
 import busca from '../../../assets/leiloes-docs/busca.webp';
@@ -32,6 +37,8 @@ const terms = (...ids: string[]) => ids.map((id) => {
 const legends: Record<keyof typeof shots, Record<string, string>> = {
   busca: {
     presets: 'Buscas prontas. Um toque aplica um conjunto de filtros, que você pode mudar depois.',
+    how: 'Como é vendido e quem vende. Toque em um ou mais desenhos; eles se somam aos outros filtros.',
+    hold: 'Meses até a venda, de 6 a 60. Muda o retorno e o lance máximo de todos os imóveis.',
     search: 'Procure por bairro, cidade, CEP ou rua.',
     hoods: 'Bairros. Toque em um ou mais. Arraste para o lado para ver todos.',
     filters: 'Abre todos os filtros.',
@@ -39,11 +46,13 @@ const legends: Record<keyof typeof shots, Record<string, string>> = {
   },
   cartao: {
     place: 'Bairro e rua.',
-    facts: 'Área, quartos e tipo de venda.',
-    price: 'Preço para entrar agora e quanto está abaixo da avaliação. Desconto não é lucro.',
+    icon: 'Como é vendido e quem vende. Toque no desenho para ler; a legenda explica todos.',
+    facts: 'Área e quartos.',
+    bids: 'O mínimo para entrar e o lance máximo que ainda atinge a meta. ▲ sobra folga; ▼ o mínimo passa do máximo.',
+    appraisal: 'Avaliação do vendedor (ou do juiz, no leilão judicial). Não é o valor de mercado, e desconto não é lucro.',
     date: 'Próximo leilão ou prazo.',
     occupancy: 'Só aparece quando a fonte diz se há alguém morando.',
-    return: 'Retorno estimado e quanto confiar nele. Borda tracejada ou listrada: menos confiança.',
+    return: 'Retorno estimado no período.',
     open: 'Abre o registro completo do imóvel.',
   },
   detalhe: {
@@ -51,7 +60,7 @@ const legends: Record<keyof typeof shots, Record<string, string>> = {
     market: 'Quanto o imóvel valeria no mercado, e de onde vem o preço por m².',
     costs: '“Premissa” é um número nosso, não do anúncio. Você pode mudar.',
     profit: 'O que sobra, e o retorno no período.',
-    max: 'O maior lance que ainda atinge a meta.',
+    max: 'A conta do lance máximo, linha a linha, para refazer na calculadora.',
     why: 'Por que a confiança é alta, média ou baixa.',
   },
   filtros: {
@@ -64,8 +73,8 @@ const legends: Record<keyof typeof shots, Record<string, string>> = {
   },
 };
 const figures = [
-  { id: 'busca', img: busca, title: 'A busca', alt: 'Topo da ferramenta, com buscas prontas, campo de busca, bairros, filtros e ordem.' },
-  { id: 'cartao', img: cartao, title: 'O cartão de um imóvel', alt: 'Cartão de um apartamento inventado, com foto desenhada, preço, data e retorno.' },
+  { id: 'busca', img: busca, title: 'A busca', alt: 'Topo da ferramenta, com buscas prontas, campo de busca, bairros, desenhos dos tipos de venda, controle dos meses, filtros e ordem.' },
+  { id: 'cartao', img: cartao, title: 'O cartão de um imóvel', alt: 'Cartão de um apartamento inventado, com foto desenhada, mínimo, lance máximo, avaliação, retorno e data.' },
   { id: 'detalhe', img: detalhe, title: 'O imóvel aberto', alt: 'Registro aberto na parte de custos e retorno, com a lista de custos e o lance máximo.' },
   { id: 'filtros', img: filtros, title: 'Os filtros', alt: 'Janela de filtros com tipo, preço, área, quartos, venda, ocupação, datas e mais.' },
 ] as const;
@@ -85,6 +94,20 @@ const r = estimate(example, DEFAULTS)!;
 const cost = (key: string) => r.costs.find((c) => c.key === key)!.amount;
 const fees = cost('commission') + cost('itbi') + cost('registry');
 const invested = r.totalCost - cost('selling');
+
+// The maximum bid, one line per operation, straight from the parts the estimate returns.
+const p = r.maxBidParts;
+const factor = p.factor.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const maxBidLines: [string, string][] = [
+  [`Venda líquida: ${brl(r.marketValue)} menos ${pct(p.sellingPct)} de corretagem`, brl(p.saleNet)],
+  [`Meta ao mês: ${pct(p.baseHurdleMonthPct)} + ${p.flagCount} alertas × ${num(p.premiumMonthPct)} ponto`, pct(p.hurdleMonthPct)],
+  [`Acumulada em ${p.months} meses: (1 + ${pct(p.hurdleMonthPct)}) elevado a ${p.months}`, factor],
+  [`Venda líquida trazida a hoje: ${brl(p.saleNet)} ÷ ${factor}`, brl(p.presentValue)],
+  [`Custos fixos: dívidas ${brl(p.debts)} + reforma ${brl(p.renovation)} + IPTU e condomínio ${brl(p.holding)}`, brl(p.fixedCosts)],
+  [`Sobra para o lance e as taxas: ${brl(p.presentValue)} − ${brl(p.fixedCosts)}`, brl(p.presentValue - p.fixedCosts)],
+  [`Divisor: 1 + comissão ${pct(p.commissionPct)} + ITBI ${pct(p.itbiPct)} + registro ${pct(p.registryPct)}`, num(p.divisor)],
+  ['Lance máximo: a sobra ÷ o divisor', brl(r.maxBid)],
+];
 
 // Waterfall: the market value, then each cost taking its bite, then what is left.
 const steps = [
@@ -148,24 +171,6 @@ const fields = [
   ] },
 ];
 
-const sales = [
-  { id: 'judicial', who: 'Um juiz, para pagar a dívida de um processo. Um leiloeiro conduz.',
-    how: ['Costuma ter duas datas.', 'O lance não pode ser “preço vil”: abaixo do mínimo fixado pelo juiz ou, sem mínimo, abaixo de 50% da avaliação.', 'Antes do leilão, dá para propor por escrito pagar 25% à vista e o resto em até 30 meses, com o imóvel em garantia.'],
-    risk: 'Disputas no processo atrasam a posse, e a arrematação ainda pode ser contestada. Se aparecer um ônus que o edital não citou, dá para desistir, provando em 10 dias.' },
-  { id: 'extrajudicial', who: 'O credor, em geral um banco, quando o financiamento não é pago. Sem juiz.',
-    how: ['1º leilão: o mínimo é o valor do imóvel no contrato (não menos que a base do ITBI).', '2º leilão, até 15 dias depois: o mínimo é a dívida mais despesas.', 'Se ninguém chegar lá, o credor pode aceitar metade da avaliação ou mais.', 'Exceção: em financiamento da casa do próprio devedor (fora consórcio), o 2º leilão exige a dívida toda.', 'O antigo dono tem preferência até o 2º leilão.'],
-    risk: 'Imóvel muitas vezes ocupado. Quem compra precisa pedir a desocupação; a lei prevê liminar com 60 dias para sair.' },
-  { id: 'licitacao', who: 'A Caixa, com imóveis que já são dela.',
-    how: ['Lances no site de um leiloeiro, numa data marcada.', 'Vence o maior valor acima do mínimo.', 'Comissão de 5% ao leiloeiro, fora do lance, paga no dia.'],
-    risk: 'Vende no estado em que está, inclusive de ocupação. Os prazos de pagamento são curtos.' },
-  { id: 'venda_online', who: 'A Caixa.',
-    how: ['Propostas no site da Caixa enquanto o cronômetro corre.', 'Lance melhor nos últimos 5 minutos dá mais 5 minutos.', 'Vence a maior proposta quando zera. Sem comissão de leiloeiro.'],
-    risk: 'Ocupação, conservação e dívidas são por conta de quem compra conferir, antes de propor.' },
-  { id: 'venda_direta', who: 'O banco ou dono do imóvel. Na Caixa chama-se Compra Direta.',
-    how: ['Preço anunciado, sem cronômetro.', 'Na Caixa, fica com o imóvel a primeira proposta igual ou acima do mínimo.'],
-    risk: 'Cada vendedor tem suas regras. Confira comissão, dívidas e ocupação.' },
-];
-
 const links = [
   { title: 'Para conferir um imóvel', items: [
     ['Caixa: busca de imóveis à venda', 'https://venda-imoveis.caixa.gov.br/sistema/busca-imovel.asp'],
@@ -191,8 +196,8 @@ const links = [
 ];
 
 const toc = [
-  ['usar', 'Como usar'], ['caminho', 'O caminho dos dados'], ['tela', 'A tela'], ['campos', 'O que é cada campo'],
-  ['tipos', 'Tipos de venda'], ['dividas', 'Ocupação e dívidas'], ['repetidos', 'Repetidos'], ['estimativa', 'A estimativa'],
+  ['usar', 'Como usar'], ['buscas', 'Buscas prontas'], ['caminho', 'O caminho dos dados'], ['tela', 'A tela'], ['campos', 'O que é cada campo'],
+  ['tipos', 'Tipos de venda'], ['matricula', 'Pedir a matrícula'], ['dividas', 'Ocupação e dívidas'], ['repetidos', 'Repetidos'], ['estimativa', 'A estimativa'],
   ['limites', 'Limites'], ['links', 'Links oficiais'],
 ];
 ---
@@ -222,6 +227,14 @@ const toc = [
           <li><strong>Abra o imóvel.</strong> Toque em “Detalhes” e leia custos, riscos e a confiança.</li>
           <li><strong>Confira na fonte.</strong> Siga o link do anúncio, leia o edital e a matrícula. Só então pense em lance.</li>
         </ol>
+      </section>
+
+      <section class="lx-sheet" id="buscas">
+        <h2>Buscas prontas</h2>
+        <p>Cada uma é só um conjunto de filtros. A página abre em “{pt[`preset_${DEFAULT_PRESET}`]}”.</p>
+        <dl class="cf-dl">
+          {PRESET_IDS.map((id) => <div><dt>{pt[`preset_${id}`]}</dt><dd>{pt[`about_${id}`]}{id === 'flip' && ` ${pt.flipUnknown}`}</dd></div>)}
+        </dl>
       </section>
 
       <section class="lx-sheet" id="caminho">
@@ -280,14 +293,34 @@ const toc = [
       <section class="lx-sheet" id="tipos">
         <h2>Tipos de venda</h2>
         <p><strong>Judicial</strong> e <strong>extrajudicial</strong> dizem por que o imóvel é vendido. <strong>Licitação aberta</strong>, <strong>venda online</strong> e <strong>venda direta</strong> dizem como se compra de quem já é dono.</p>
-        {sales.map((s) => (
-          <article class="cf-card">
-            <h3>{terms(s.id)[0].pt}</h3>
-            <p><b>Quem vende:</b> {s.who}</p>
-            <ul>{s.how.map((line) => <li>{line}</li>)}</ul>
-            <p class="cf-risk"><b>Principal risco:</b> {s.risk}</p>
-          </article>
-        ))}
+        <p>No cartão de cada imóvel, o desenho no canto diz essas duas coisas: toque nele para ler. O edital de cada imóvel vale mais que este resumo.</p>
+        <Legend />
+      </section>
+
+      <section class="lx-sheet" id="matricula">
+        <h2>Pedir a matrícula</h2>
+        <p>A matrícula é a ficha do imóvel no cartório: dono, área, dívidas e penhoras. O pedido é feito no <b>RI Digital</b>, o portal oficial dos cartórios de imóveis. É preciso ter <b>o número da matrícula</b> e saber <b>o cartório</b>.</p>
+        <h3>Visualização ou certidão</h3>
+        <dl class="cf-dl">
+          <div><dt>Visualização</dt><dd>Imagem da matrícula. <b>Não é certidão.</b> Cerca de {brl(VIEW_COST.rio)} na cidade do Rio ({brl(VIEW_COST.min)} a {brl(VIEW_COST.max)} nas cidades conferidas). Sai na hora e fica aberta por {TIMES.viewAvailableHours.value} horas. Pode não mostrar o que foi registrado nos últimos {TIMES.viewLagBusinessDays.value} dias úteis.</dd></div>
+          <div><dt>Certidão digital (inteiro teor)</dt><dd>Documento assinado pelo cartório. Cerca de {brl(CERTIFICATE_COST.rio)} na cidade do Rio ({brl(CERTIFICATE_COST.min)} a {brl(CERTIFICATE_COST.max)} nas cidades conferidas). Prazo de {TIMES.certificateBusinessHours.value} horas úteis, ou {TIMES.certificateOldRecordBusinessDays.value} dias úteis se a matrícula for manuscrita. Vale {TIMES.certificateValidDays.value} dias para atos em cartório.</dd></div>
+        </dl>
+        <p>Preço de {CHECKED.slice(0, 4)}, pode mudar em janeiro: <a href={PRICES_URL} target="_blank" rel="noopener">confira os valores ↗</a>. Antes de dar um lance, confira a situação atual com a certidão.</p>
+        <h3>Passo a passo</h3>
+        <ol>
+          <li>No imóvel, abra “Documentos” e copie o número da matrícula e o cartório.</li>
+          <li>Abra a <a href={VIEW_URL} target="_blank" rel="noopener">Visualização de Matrícula ↗</a> ou a <a href={CERTIFICATE_URL} target="_blank" rel="noopener">Certidão Digital ↗</a>.</li>
+          <li>Entre na sua conta (e-mail e senha, certificado digital ou Gov.br). Para ativar um cadastro novo, o manual pede certificado digital, Gov.br ou IdRC.</li>
+          <li>Escolha o estado, aceite as condições, escolha a cidade e o cartório. O site não preenche nada sozinho.</li>
+          <li>Digite o número da matrícula. Na certidão, escolha “Matrícula, Inteiro Teor”.</li>
+          <li>Pague no próprio portal (Pix, boleto, cartão ou créditos; a visualização pode pedir créditos) e acompanhe o pedido lá.</li>
+        </ol>
+        <h3>Não sabe o cartório?</h3>
+        <ul>
+          <li>Na cidade do Rio: <a href={RIO_COVERAGE_URL} target="_blank" rel="noopener">os bairros de cada um dos 12 ofícios ↗</a>. Alguns bairros são divididos: confira pelo endereço.</li>
+          <li>Em outras cidades: <a href={MAP_URL} target="_blank" rel="noopener">o mapa do Registro de Imóveis ↗</a>.</li>
+          <li><a href={OFFICES_URL} target="_blank" rel="noopener">Endereço e serviços de cada cartório ↗</a></li>
+        </ul>
       </section>
 
       <section class="lx-sheet" id="dividas">
@@ -355,7 +388,7 @@ const toc = [
           [`Comissão do leiloeiro (${pct(DEFAULTS.commission)})`, cost('commission')],
           ['ITBI', cost('itbi')],
           [`Registro (${pct(DEFAULTS.registry)})`, cost('registry')],
-          ['Reserva para o condomínio não informado', cost('debts')],
+          ['Reserva para o condomínio não informado, sobre o lance mínimo', cost('debts')],
           [`Reforma: ${example.area_private} m² × ${brl(DEFAULTS.renovationPerM2)}`, cost('renovation')],
           [`IPTU e condomínio por ${r.holdMonths} meses`, cost('holding')],
           [`Corretagem na venda (${pct(DEFAULTS.sellingCost)})`, cost('selling')],
@@ -368,11 +401,15 @@ const toc = [
         <h3>O retorno</h3>
         <p>Lucro dividido pelo dinheiro colocado ({brl(invested)}: tudo menos a corretagem, que sai da própria venda). Dá <b>{pct(r.returnPct, 1)} em {r.holdMonths} meses</b>, ou {pct(r.returnMonthPct, 2)} ao mês. São {DEFAULTS.holdMonths} meses para vender, mais {DEFAULTS.evictionMonths} porque está ocupado.</p>
         <h3>A meta</h3>
-        <p>{pct(DEFAULTS.hurdleMonth)} ao mês, acumulado no período, mais {num(DEFAULTS.premiumPerFlag)} pontos por alerta. Aqui há {r.redFlags.length} alertas ({r.redFlags.join('; ').toLowerCase()}), e a meta é <b>{pct(r.hurdlePct, 1)}</b>.</p>
+        <p>{pct(DEFAULTS.hurdleMonth)} ao mês, mais {num(DEFAULTS.flagPremiumMonth)} ponto ao mês por alerta, composto pelo período. Aqui há {r.redFlags.length} alertas ({r.redFlags.join('; ').toLowerCase()}): {pct(p.hurdleMonthPct)} ao mês, ou <b>{pct(r.hurdlePct, 1)} em {r.holdMonths} meses</b>. O retorno fica {num(Math.abs(r.excessMonthPct))} ponto ao mês {r.excessMonthPct >= 0 ? 'acima' : 'abaixo'} da meta.</p>
+        <h3>O lance máximo, linha a linha</h3>
+        <p>É o lance em que a venda líquida dividida por tudo o que se investiu é exatamente a meta. A reserva para dívidas é calculada sobre o lance mínimo atual, por isso é um valor fixo. Se a confiança no valor de mercado é baixa, a do lance máximo também é.</p>
+        <table class="lx-costs cf-table">
+          <tbody>{maxBidLines.map(([label, value]) => <tr><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
+        </table>
         <div class="lx-max">
-          <span>Lance máximo neste exemplo</span>
-          <strong>{r.maxBid > 0 ? `≈ ${brl(r.maxBid)}` : pt.maxBidNone}</strong>
-          <span>{r.maxBid >= example.price! ? 'O lance mínimo cabe na meta.' : `O lance mínimo é ${brl(example.price!)}: não compensa, apesar de o preço parecer baixo perto do mercado.`}</span>
+          <p class="lx-max__result"><span>Lance máximo neste exemplo</span> <strong>{r.maxBid > 0 ? `≈ ${brl(r.maxBid)}` : pt.maxBidNone}</strong></p>
+          <p>{r.maxBid >= example.price! ? 'O lance mínimo cabe na meta.' : `O lance mínimo é ${brl(example.price!)}: não compensa, apesar de o preço parecer baixo perto do mercado.`}</p>
         </div>
 
         <h3>Os alertas</h3>

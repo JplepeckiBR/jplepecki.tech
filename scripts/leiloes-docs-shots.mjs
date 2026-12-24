@@ -85,6 +85,8 @@ async function open(url, height) {
   await page.goto(url);
   await page.locator('.lx-card').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // The site's skip link floats into pictures taller than the screen.
+  await page.addStyleTag({ content: '.skip-link { display: none }' });
   return page;
 }
 
@@ -121,16 +123,20 @@ await shoot('busca', page, '[data-controls]', [
   ['presets', '[data-presets]', 0.99],
   ['search', '.lx-search', 0.99],
   ['hoods', '[data-hoods]', 0.99],
+  ['how', '.lx-toggles', 0.99],
+  ['hold', '.lx-hold', 0.6],
   ['filters', '[data-open="filters"]', 0.96],
   ['sort', '[data-sort]', 0.8],
 ]);
 await shoot('cartao', page, card, [
-  ['place', '.lx-card__main h2', 1],
-  ['facts', '.lx-facts', 1],
-  ['price', '.lx-price', 1],
+  ['place', '.lx-card__main h2', 1.3],
+  ['icon', '.lx-card__how', 0.1],
+  ['facts', '.lx-facts', 0.7],
+  ['bids', '.lx-maxbid', 0.95],
+  ['appraisal', '.lx-appraisal', 0.99],
+  ['return', '.lx-return', 0.85],
   ['date', '.lx-date', 0.98],
   ['occupancy', '.lx-occ', 1.2],
-  ['return', '.lx-return', 0.62],
   ['open', '.lx-actions > :first-child', 0.94],
 ]);
 await page.context().close();
@@ -145,7 +151,7 @@ await shoot('detalhe', page, `${card} .lx-card__body`, [
   ['costs', '.lx-costs', 0.62],
   ['profit', '.lx-estimate > .lx-rows >> nth=1', 0.62],
   ['max', '.lx-max', 0.9],
-  ['why', '.lx-estimate h4 >> nth=1', 0.8],
+  ['why', '.lx-estimate > h4 >> nth=1', 0.8],
 ]);
 await page.context().close();
 
