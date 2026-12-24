@@ -1,17 +1,17 @@
 {
- "updated": "2026-12-24T06:59+00:00",
- "rules": 6,
- "listings": 5649,
- "past": 376,
- "merged": 422,
+ "updated": "2026-12-24T11:59+00:00",
+ "rules": 8,
+ "listings": 5646,
+ "past": 377,
+ "merged": 426,
  "fill": {
-  "area": 97.6,
+  "area": 97.7,
   "kind": 99.6,
   "price": 99.7,
   "dates": 14.0,
-  "occupancy": 6.7,
+  "occupancy": 6.8,
   "bedrooms": 79.2,
-  "neighbourhood": 98.7,
+  "neighbourhood": 98.8,
   "photo": 99.5
  },
  "sources": [
@@ -350,7 +350,7 @@
     "area": 92.3,
     "kind": 100.0,
     "price": 100.0,
-    "dates": 96.2,
+    "dates": 100.0,
     "occupancy": 30.8,
     "bedrooms": 23.1,
     "neighbourhood": 96.2,
@@ -426,9 +426,9 @@
     "area": 78.5,
     "kind": 94.2,
     "price": 100.0,
-    "dates": 55.4,
+    "dates": 57.0,
     "occupancy": 24.0,
-    "bedrooms": 5.8,
+    "bedrooms": 6.6,
     "neighbourhood": 88.4,
     "photo": 100.0
    }
@@ -644,11 +644,11 @@
   },
   {
    "name": "Portal Zuk",
-   "ok": false,
-   "count": 0,
+   "ok": true,
+   "count": 41,
    "open": 39,
-   "note": "bloqueada: www.portalzuk.com.br refused us its robots.txt (HTTP 502)",
-   "last_ok": "2026-12-23",
+   "note": "1 anúncio(s) de www.kwara.com.br dão página inexistente",
+   "last_ok": "2026-12-24",
    "last_ok_count": 41,
    "fill": {
     "area": 100.0,
@@ -765,11 +765,11 @@
    "last_ok": "2026-12-24",
    "last_ok_count": 22,
    "fill": {
-    "area": 81.8,
+    "area": 86.4,
     "kind": 95.5,
     "price": 100.0,
     "dates": 95.5,
-    "occupancy": 18.2,
+    "occupancy": 22.7,
     "bedrooms": 27.3,
     "neighbourhood": 90.9,
     "photo": 100.0
@@ -788,7 +788,7 @@
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 28.6,
+    "occupancy": 42.9,
     "bedrooms": 28.6,
     "neighbourhood": 100.0,
     "photo": 100.0
@@ -874,19 +874,19 @@
    "name": "Sindicato dos Leiloeiros RJ",
    "ok": true,
    "count": 340,
-   "open": 51,
+   "open": 50,
    "note": "",
    "last_ok": "2026-12-24",
    "last_ok_count": 340,
    "fill": {
-    "area": 82.4,
+    "area": 82.0,
     "kind": 98.0,
     "price": 100.0,
-    "dates": 98.0,
-    "occupancy": 25.5,
-    "bedrooms": 19.6,
-    "neighbourhood": 88.2,
-    "photo": 76.5
+    "dates": 100.0,
+    "occupancy": 28.0,
+    "bedrooms": 20.0,
+    "neighbourhood": 88.0,
+    "photo": 78.0
    }
   },
   {
@@ -1180,9 +1180,106 @@
     "photo": 99.5
    },
    "possible_duplicates": 4
+  },
+  {
+   "updated": "2026-12-24T11:59+00:00",
+   "listings": 5646,
+   "past": 377,
+   "merged": 426,
+   "sources": {
+    "Alexandre Costa Leilões": 20,
+    "Alexandro Leiloeiro": 16,
+    "Biasi Leilões": 22,
+    "Caixa": 5029,
+    "D1Lance": 16,
+    "De Paula Leilões": 6,
+    "Destak Leilões": 0,
+    "Edgar Carvalho": 1,
+    "Emgea": 0,
+    "Erika Maciel Leiloeira": 0,
+    "Fabiano Ayupp": 19,
+    "Façanha Leilões": 0,
+    "Fidalgo Leilões": 0,
+    "Franco Leilões": 80,
+    "Frazão Leilões": 30,
+    "Fábio Leilões": 2,
+    "Gilson Leilões": 0,
+    "Grupo Lance": 26,
+    "Gustavo Lourenço": 20,
+    "HD Leilões": 3,
+    "Lance no Leilão": 13,
+    "Leiloeiro Público": 121,
+    "Leilão Brasil": 21,
+    "LeilãoVip": 44,
+    "Leilões JÁ": 1,
+    "MV Leilões": 0,
+    "Mega Leilões": 55,
+    "Mondaini Leilões": 11,
+    "NS Leilões": 0,
+    "Nakakogue Leilões": 103,
+    "PW Leilões": 0,
+    "Paulo Botelho": 49,
+    "Portal Bayit": 0,
+    "Portal Zuk": 41,
+    "Portella Leilões": 25,
+    "Rafael Coutinho": 140,
+    "Ricart Leilões": 2,
+    "Rio Leilões": 23,
+    "Rodrigo Costa": 2,
+    "Rymer Leilões": 22,
+    "Schulmann Leilões": 7,
+    "Seu Imóvel BB": 19,
+    "Sevidanes Leiloeira": 1,
+    "Silas e Anderson Leiloeiros": 34,
+    "Silva Leilões": 0,
+    "Sindicato dos Leiloeiros RJ": 340,
+    "Sold": 31,
+    "Teles Leilões": 0
+   },
+   "fill": {
+    "area": 97.7,
+    "kind": 99.6,
+    "price": 99.7,
+    "dates": 14.0,
+    "occupancy": 6.8,
+    "bedrooms": 79.2,
+    "neighbourhood": 98.8,
+    "photo": 99.5
+   },
+   "photos": {
+    "anuncio": 5368,
+    "ilustrativa": 250,
+    "aerea": 16,
+    "nenhuma": 12
+   },
+   "possible_duplicates": 3
   }
  ],
- "possible_duplicates": 4,
+ "missing_ads": [
+  "https://www.kwara.com.br/bens/apartamento-com-260m-no-rio-de-janeiro-rj-1747246338233336976"
+ ],
+ "photos": {
+  "stages": {
+   "anuncio": 5368,
+   "ilustrativa": 250,
+   "aerea": 16,
+   "nenhuma": 12
+  },
+  "verified": 535,
+  "links": 5618,
+  "geo": {
+   "numero": 2327,
+   "sem": 413,
+   "proximo": 695,
+   "bairro": 1931,
+   "rua": 280
+  },
+  "checked": {
+   "ok": 538,
+   "recusado": 6
+  }
+ },
+ "possible_duplicates": 3,
  "possible_duplicates_in_catalogues": 0,
  "possible_duplicate_pairs": [
   [
@@ -1194,11 +1291,6 @@
    "2568b8b1e7d5",
    "74a9e990f117",
    "matrícula"
-  ],
-  [
-   "289f2773f68b",
-   "31b08d020b78",
-   "processo"
   ],
   [
    "35e1b55dd141",
