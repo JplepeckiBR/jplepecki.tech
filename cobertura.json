@@ -1,15 +1,16 @@
 {
- "updated": "2026-12-24T03:31+00:00",
- "listings": 5659,
- "past": 347,
- "merged": 409,
+ "updated": "2026-12-24T06:59+00:00",
+ "rules": 6,
+ "listings": 5649,
+ "past": 376,
+ "merged": 422,
  "fill": {
   "area": 97.6,
-  "kind": 99.5,
+  "kind": 99.6,
   "price": 99.7,
-  "dates": 15.1,
+  "dates": 14.0,
   "occupancy": 6.7,
-  "bedrooms": 79.0,
+  "bedrooms": 79.2,
   "neighbourhood": 98.7,
   "photo": 99.5
  },
@@ -20,7 +21,7 @@
    "count": 20,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 20,
    "fill": {
     "area": 100.0,
@@ -39,7 +40,7 @@
    "count": 16,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 16,
    "fill": {
     "area": 100.0,
@@ -58,7 +59,7 @@
    "count": 22,
    "open": 9,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 22,
    "fill": {
     "area": 55.6,
@@ -77,7 +78,7 @@
    "count": 5029,
    "open": 5029,
    "note": "arquivo da Caixa de 22/12/2026; o site não entregou a lista agora (Blocked)",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 5029,
    "fill": {
     "area": 99.9,
@@ -96,7 +97,7 @@
    "count": 16,
    "open": 16,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 16,
    "fill": {
     "area": 81.2,
@@ -115,7 +116,7 @@
    "count": 6,
    "open": 5,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 6,
    "fill": {
     "area": 60.0,
@@ -153,7 +154,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 1,
    "fill": {
     "area": 0.0,
@@ -210,7 +211,7 @@
    "count": 19,
    "open": 19,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 19,
    "fill": {
     "area": 52.6,
@@ -229,7 +230,7 @@
    "count": 0,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 0,
    "fill": {
     "area": 0.0,
@@ -267,7 +268,7 @@
    "count": 80,
    "open": 79,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 80,
    "fill": {
     "area": 100.0,
@@ -275,7 +276,7 @@
     "price": 100.0,
     "dates": 100.0,
     "occupancy": 100.0,
-    "bedrooms": 83.5,
+    "bedrooms": 84.8,
     "neighbourhood": 100.0,
     "photo": 100.0
    }
@@ -286,7 +287,7 @@
    "count": 30,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 30,
    "fill": {
     "area": 100.0,
@@ -305,7 +306,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 2,
    "fill": {
     "area": 100.0,
@@ -324,7 +325,7 @@
    "count": 0,
    "open": 0,
    "note": "nenhum lote no RJ hoje",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 0,
    "fill": {
     "area": 0.0,
@@ -343,13 +344,13 @@
    "count": 26,
    "open": 26,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 26,
    "fill": {
     "area": 92.3,
     "kind": 100.0,
     "price": 100.0,
-    "dates": 100.0,
+    "dates": 96.2,
     "occupancy": 30.8,
     "bedrooms": 23.1,
     "neighbourhood": 96.2,
@@ -362,11 +363,11 @@
    "count": 20,
    "open": 8,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 20,
    "fill": {
     "area": 100.0,
-    "kind": 87.5,
+    "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
     "occupancy": 62.5,
@@ -381,7 +382,7 @@
    "count": 3,
    "open": 3,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 3,
    "fill": {
     "area": 33.3,
@@ -400,10 +401,10 @@
    "count": 13,
    "open": 13,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 13,
    "fill": {
-    "area": 15.4,
+    "area": 0.0,
     "kind": 100.0,
     "price": 100.0,
     "dates": 0.0,
@@ -419,16 +420,16 @@
    "count": 121,
    "open": 121,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 121,
    "fill": {
-    "area": 77.7,
-    "kind": 92.6,
+    "area": 78.5,
+    "kind": 94.2,
     "price": 100.0,
-    "dates": 100.0,
-    "occupancy": 19.8,
+    "dates": 55.4,
+    "occupancy": 24.0,
     "bedrooms": 5.8,
-    "neighbourhood": 86.0,
+    "neighbourhood": 88.4,
     "photo": 100.0
    }
   },
@@ -438,10 +439,10 @@
    "count": 21,
    "open": 21,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 21,
    "fill": {
-    "area": 38.1,
+    "area": 33.3,
     "kind": 100.0,
     "price": 90.5,
     "dates": 100.0,
@@ -457,7 +458,7 @@
    "count": 44,
    "open": 43,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 44,
    "fill": {
     "area": 95.3,
@@ -476,7 +477,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -514,7 +515,7 @@
    "count": 55,
    "open": 55,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 55,
    "fill": {
     "area": 96.4,
@@ -533,7 +534,7 @@
    "count": 11,
    "open": 8,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 11,
    "fill": {
     "area": 50.0,
@@ -571,7 +572,7 @@
    "count": 103,
    "open": 103,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 103,
    "fill": {
     "area": 100.0,
@@ -609,14 +610,14 @@
    "count": 49,
    "open": 48,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 49,
    "fill": {
     "area": 87.5,
     "kind": 89.6,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 12.5,
+    "occupancy": 18.8,
     "bedrooms": 16.7,
     "neighbourhood": 87.5,
     "photo": 83.3
@@ -643,10 +644,10 @@
   },
   {
    "name": "Portal Zuk",
-   "ok": true,
-   "count": 41,
+   "ok": false,
+   "count": 0,
    "open": 39,
-   "note": "",
+   "note": "bloqueada: www.portalzuk.com.br refused us its robots.txt (HTTP 502)",
    "last_ok": "2026-12-23",
    "last_ok_count": 41,
    "fill": {
@@ -666,13 +667,13 @@
    "count": 25,
    "open": 24,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 25,
    "fill": {
     "area": 70.8,
-    "kind": 91.7,
+    "kind": 95.8,
     "price": 100.0,
-    "dates": 100.0,
+    "dates": 95.8,
     "occupancy": 16.7,
     "bedrooms": 29.2,
     "neighbourhood": 79.2,
@@ -685,10 +686,10 @@
    "count": 140,
    "open": 138,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 140,
    "fill": {
-    "area": 84.8,
+    "area": 87.0,
     "kind": 98.6,
     "price": 100.0,
     "dates": 84.1,
@@ -704,7 +705,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 2,
    "fill": {
     "area": 100.0,
@@ -723,14 +724,14 @@
    "count": 23,
    "open": 23,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 23,
    "fill": {
     "area": 82.6,
     "kind": 95.7,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 26.1,
+    "occupancy": 30.4,
     "bedrooms": 8.7,
     "neighbourhood": 82.6,
     "photo": 100.0
@@ -742,7 +743,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 2,
    "fill": {
     "area": 50.0,
@@ -758,36 +759,36 @@
   {
    "name": "Rymer Leilões",
    "ok": true,
-   "count": 17,
-   "open": 17,
+   "count": 22,
+   "open": 22,
    "note": "",
-   "last_ok": "2026-12-23",
-   "last_ok_count": 17,
+   "last_ok": "2026-12-24",
+   "last_ok_count": 22,
    "fill": {
-    "area": 88.2,
-    "kind": 100.0,
+    "area": 81.8,
+    "kind": 95.5,
     "price": 100.0,
-    "dates": 100.0,
-    "occupancy": 17.6,
-    "bedrooms": 23.5,
-    "neighbourhood": 88.2,
+    "dates": 95.5,
+    "occupancy": 18.2,
+    "bedrooms": 27.3,
+    "neighbourhood": 90.9,
     "photo": 100.0
    }
   },
   {
    "name": "Schulmann Leilões",
    "ok": true,
-   "count": 8,
+   "count": 7,
    "open": 7,
    "note": "",
-   "last_ok": "2026-12-23",
-   "last_ok_count": 8,
+   "last_ok": "2026-12-24",
+   "last_ok_count": 7,
    "fill": {
     "area": 85.7,
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 42.9,
+    "occupancy": 28.6,
     "bedrooms": 28.6,
     "neighbourhood": 100.0,
     "photo": 100.0
@@ -799,10 +800,10 @@
    "count": 19,
    "open": 19,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 19,
    "fill": {
-    "area": 10.5,
+    "area": 5.3,
     "kind": 100.0,
     "price": 100.0,
     "dates": 0.0,
@@ -818,7 +819,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -837,7 +838,7 @@
    "count": 34,
    "open": 14,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 34,
    "fill": {
     "area": 92.9,
@@ -875,14 +876,14 @@
    "count": 340,
    "open": 51,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 340,
    "fill": {
     "area": 82.4,
-    "kind": 100.0,
+    "kind": 98.0,
     "price": 100.0,
     "dates": 98.0,
-    "occupancy": 27.5,
+    "occupancy": 25.5,
     "bedrooms": 19.6,
     "neighbourhood": 88.2,
     "photo": 76.5
@@ -894,7 +895,7 @@
    "count": 31,
    "open": 31,
    "note": "",
-   "last_ok": "2026-12-23",
+   "last_ok": "2026-12-24",
    "last_ok_count": 31,
    "fill": {
     "area": 100.0,
@@ -1112,19 +1113,81 @@
     "photo": 99.5
    },
    "possible_duplicates": 10
+  },
+  {
+   "updated": "2026-12-24T06:59+00:00",
+   "listings": 5649,
+   "past": 376,
+   "merged": 422,
+   "sources": {
+    "Alexandre Costa Leilões": 20,
+    "Alexandro Leiloeiro": 16,
+    "Biasi Leilões": 22,
+    "Caixa": 5029,
+    "D1Lance": 16,
+    "De Paula Leilões": 6,
+    "Destak Leilões": 0,
+    "Edgar Carvalho": 1,
+    "Emgea": 0,
+    "Erika Maciel Leiloeira": 0,
+    "Fabiano Ayupp": 19,
+    "Façanha Leilões": 0,
+    "Fidalgo Leilões": 0,
+    "Franco Leilões": 80,
+    "Frazão Leilões": 30,
+    "Fábio Leilões": 2,
+    "Gilson Leilões": 0,
+    "Grupo Lance": 26,
+    "Gustavo Lourenço": 20,
+    "HD Leilões": 3,
+    "Lance no Leilão": 13,
+    "Leiloeiro Público": 121,
+    "Leilão Brasil": 21,
+    "LeilãoVip": 44,
+    "Leilões JÁ": 1,
+    "MV Leilões": 0,
+    "Mega Leilões": 55,
+    "Mondaini Leilões": 11,
+    "NS Leilões": 0,
+    "Nakakogue Leilões": 103,
+    "PW Leilões": 0,
+    "Paulo Botelho": 49,
+    "Portal Bayit": 0,
+    "Portal Zuk": 0,
+    "Portella Leilões": 25,
+    "Rafael Coutinho": 140,
+    "Ricart Leilões": 2,
+    "Rio Leilões": 23,
+    "Rodrigo Costa": 2,
+    "Rymer Leilões": 22,
+    "Schulmann Leilões": 7,
+    "Seu Imóvel BB": 19,
+    "Sevidanes Leiloeira": 1,
+    "Silas e Anderson Leiloeiros": 34,
+    "Silva Leilões": 0,
+    "Sindicato dos Leiloeiros RJ": 340,
+    "Sold": 31,
+    "Teles Leilões": 0
+   },
+   "fill": {
+    "area": 97.6,
+    "kind": 99.6,
+    "price": 99.7,
+    "dates": 14.0,
+    "occupancy": 6.7,
+    "bedrooms": 79.2,
+    "neighbourhood": 98.7,
+    "photo": 99.5
+   },
+   "possible_duplicates": 4
   }
  ],
- "possible_duplicates": 10,
+ "possible_duplicates": 4,
  "possible_duplicates_in_catalogues": 0,
  "possible_duplicate_pairs": [
   [
-   "002eb6cb9a93",
-   "44dae29c4e30",
-   "unidade"
-  ],
-  [
-   "101a58a4ec63",
-   "bd1ab0eff830",
+   "11f018966afb",
+   "e8b903db0f81",
    "matrícula"
   ],
   [
@@ -1138,33 +1201,8 @@
    "processo"
   ],
   [
-   "32994e312591",
-   "8932cc8a652b",
-   "unidade"
-  ],
-  [
    "35e1b55dd141",
    "6f5241fcf354",
-   "matrícula"
-  ],
-  [
-   "5660c5c2ea45",
-   "7d696fa1bf43",
-   "processo"
-  ],
-  [
-   "795e615c4492",
-   "7a753da7c0ad",
-   "matrícula"
-  ],
-  [
-   "7c39460ed8a4",
-   "be0e4abd669c",
-   "unidade"
-  ],
-  [
-   "a235a660ea4f",
-   "df055f20906b",
    "matrícula"
   ]
  ]
