@@ -398,6 +398,13 @@ def _same_headline(a: Item, b: Item) -> bool:
     return len(p) >= 4 and len(p & q) >= 0.9 * len(p)
 
 
+def _one_building(a: Item, b: Item) -> bool:
+    """A house one site calls a flat or a building: one case, street number, area and minimum, and no unit."""
+    return bool(len(a.case) == 20 and a.case == b.case and a.number and a.number == b.number and _same_street(a, b)
+                and not a.units and not b.units and _same_area(a, b, 0.001) and "garagem" not in (a.x.kind, b.x.kind)
+                and {a.x.price_1, a.x.price_2} & {b.x.price_1, b.x.price_2} - {None})
+
+
 def soft_conflict(a: Item, b: Item) -> bool:
     """Enough to distrust a match made from the address or the case number."""
     if a.areas and b.areas and not _same_area(a, b, 0.08):
@@ -405,7 +412,7 @@ def soft_conflict(a: Item, b: Item) -> bool:
     if a.x.appraisal and b.x.appraisal and not _close(a.x.appraisal, b.x.appraisal, 0.3):
         return True
     known = {a.x.kind, b.x.kind} - {"", "outro"}
-    if len(known) == 2 and known != {"casa", "terreno"}:
+    if len(known) == 2 and known != {"casa", "terreno"} and not _one_building(a, b):
         return True
     # One case number, or one street, number and unit, outweighs how a source guessed the neighbourhood.
     same_place = a.case and a.case == b.case or (

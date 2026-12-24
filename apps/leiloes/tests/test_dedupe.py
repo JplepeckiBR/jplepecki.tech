@@ -526,3 +526,14 @@ def test_a_price_copied_as_appraisal_does_not_hide_the_stated_one():
     copied = _broker("Portella Leilões", price_1=300_000, appraisal=300_000, matricula="8")
     [record], _ = dedupe([lead, stated, copied], NOW)
     assert record["appraisal"] == 400_000 and "preco_divergente" in record["flags"]
+
+
+def test_one_house_that_a_site_calls_a_flat():
+    same = dict(city="Rio de Janeiro", case_number="0000001-11.2016.4.02.5101", area_total=100.0)
+    address = "Rua das Amostras, 66"
+    house = listing("Leiloeiro Público", address, kind="casa", price_1=260000.0, **same)
+    flat = listing("Grupo Lance", address, kind="apartamento", price_1=520000.0, price_2=260000.0, **same)
+    assert sizes(house, flat) == [2]
+    other = listing("Grupo Lance", address, kind="apartamento", price_1=400000.0, **same)
+    assert sizes(house, other) == [1, 1]
+
