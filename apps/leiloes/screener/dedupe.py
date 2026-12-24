@@ -586,7 +586,10 @@ def _soonest(x: Listing, now: str) -> tuple:
 
 
 def _computed(x: Listing, n: int) -> bool:
-    """Grupo Lance fills the second round with half the first, a general rule of its site and not the lot's figure."""
+    """A figure worked out from a general percentage, not stated for the lot. Grupo Lance fills its second round
+    with half the first."""
+    if x.origin.get(f"price_{n}") == "calculado":
+        return True
     return n == 2 and x.source == "Grupo Lance" and bool(x.price_1 and x.price_2 and _close(x.price_2, x.price_1 / 2, 0.001))
 
 
