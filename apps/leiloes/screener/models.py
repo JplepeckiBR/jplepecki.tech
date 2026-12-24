@@ -50,6 +50,9 @@ class Listing:
     matricula: str = ""
     cartorio: str = ""
     case_number: str = ""
+    registry_page: int | None = None  # where the notice's file carries a copy of the matrícula; exported in registry_url
+    registry_issued: str = ""  # the day that copy was issued, ISO
+    registry_acts: list[dict] = field(default_factory=list)  # burdens the notice cites: [{"act": "R-5", "kind": "hipoteca"}]
     photos: list[str] = field(default_factory=list)
     photos_illustrative: bool = False  # the site says its pictures may not be of this property
     furnished: bool = False

@@ -4,13 +4,13 @@ import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
 import { estimate, HOLD_RANGE, noEstimate, renovationLevel } from '../../../lib/leiloes/estimate';
 import { counts, facts } from '../../../lib/leiloes/facts';
-import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
+import { flagText, reason, STRINGS, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import {
   APPROXIMATE, PHOTO_LABEL, SEE_MAP, SEE_STREET, aerialUrls, approximate, credits, mapUrl, photoNote, photoSource, spot, streetViewUrl,
 } from '../../../lib/leiloes/photos';
 import {
-  CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
+  CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, FRESH_DAYS, freeCopy, orderText, registryRequest,
 } from '../../../lib/leiloes/registry';
 import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/saletypes';
@@ -32,7 +32,8 @@ export interface DetailContext {
   onShare(): void;
   onSettings(): void;
   onMonths(n: number): void;
-  onCopy(text: string): void;
+  /** `done` replaces the usual "copied". */
+  onCopy(text: string, done?: string): void;
 }
 
 const CC_BY: Record<Lang, string> = {
@@ -271,8 +272,7 @@ function auction(item: Item, c: DetailContext): Value[] {
       ['matricula', copyable(l.matricula, t(lang, 'matricula'))],
       ['cartorio', copyable(l.cartorio, t(lang, 'cartorio')), term('cartorio', lang, t(lang, 'cartorio'))],
     ]),
-    order(l, lang),
-    link(l.registry_url, t(lang, 'registryLink')),
+    ...matricula(l, c),
     h('h3', {}, t(lang, 'sourcesTitle')),
     h('ul', { class: 'lx-sources' }, ...(l.sources ?? []).map((s) => {
       const prices = [1, 2].map((n) => {
@@ -427,9 +427,38 @@ function debts(item: Item, c: DetailContext): Value[] {
 const outside = (href: string, cls: string, label: string) =>
   h('a', { class: cls, href, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, `${label} ↗`);
 
+/** The portal's page, opened with what it asks for already on the clipboard. */
+function portal(l: Listing, c: DetailContext, cls: string, label: Key): HTMLElement {
+  const link = outside(registryRequest(l).url, cls, t(c.lang, label));
+  link.addEventListener('click', () => c.onCopy(orderText(l), t(c.lang, 'reg_copied', { v: orderText(l) })));
+  return link;
+}
+
+/** Free first: the copy the seller publishes and its age, the burdens the notice cites, then the paid order. */
+function matricula(l: Listing, c: DetailContext): Value[] {
+  const { lang } = c;
+  const copy = freeCopy(l, fmt.nowSaoPaulo().slice(0, 10));
+  const acts = (l.registry_acts ?? []).filter((a) => /^(R|AV)-\d+$/.test(a.act) && Object.hasOwn(STRINGS.pt, `act_${a.kind}`));
+  const burdens = acts.length > 0 && h('div', { class: 'lx-order', 'data-acts': acts.length },
+    h('p', {}, h('strong', {}, `${t(lang, 'reg_acts')}: `), acts.map((a) => `${a.act} ${t(lang, `act_${a.kind}` as Key)}`).join(' · ')),
+    h('p', { class: 'lx-meta' }, t(lang, 'reg_actsNote')));
+  if (!copy) return [order(l, c), burdens];
+  const date = copy.issued && fmt.day(copy.issued, lang);
+  return [
+    h('div', { class: 'lx-order', 'data-order': 'free' },
+      outside(copy.url, 'lx-btn lx-btn--solid', t(lang, 'reg_free')),
+      h('p', {}, t(lang, copy.inEdital ? 'reg_freeEdital' : 'reg_freeFile'), ' ',
+        date ? t(lang, copy.days! > 1 ? 'reg_issued' : 'reg_issuedToday', { date, n: copy.days! }) : t(lang, 'reg_noDate')),
+      copy.old && h('p', { class: 'lx-order__warn', 'data-old': copy.days! }, t(lang, 'reg_old', { n: FRESH_DAYS }))),
+    burdens,
+    h('details', { class: 'lx-math' }, h('summary', {}, t(lang, 'reg_new')), order(l, c)),
+  ];
+}
+
 /** Ordering the matrícula: the button when the listing says which one, otherwise what is missing and where to look. */
-function order(l: Listing, lang: Lang): HTMLElement {
-  const { url, missing } = registryRequest(l);
+function order(l: Listing, c: DetailContext): HTMLElement {
+  const { lang } = c;
+  const { missing } = registryRequest(l);
   if (missing.length) {
     const edital = fmt.safeUrl(l.edital_url);
     const listing = edital ?? (l.sources ?? []).map((s) => fmt.safeUrl(s.url)).find(Boolean);
@@ -446,7 +475,7 @@ function order(l: Listing, lang: Lang): HTMLElement {
     ? t(lang, 'reg_costRio', { view: money(VIEW_COST.rio), cert: money(CERTIFICATE_COST.rio) })
     : t(lang, 'reg_costRange', { viewMin: money(VIEW_COST.min), viewMax: money(VIEW_COST.max), certMin: money(CERTIFICATE_COST.min), certMax: money(CERTIFICATE_COST.max) });
   return h('div', { class: 'lx-order', 'data-order': 'ready' },
-    outside(url, 'lx-btn lx-btn--solid', t(lang, 'reg_order')),
+    portal(l, c, 'lx-btn lx-btn--solid', 'reg_order'),
     h('p', {}, cost, ' ', h('span', {}, t(lang, 'reg_priceYear', { year: VIEW_COST.checked.slice(0, 4) })), ' ',
       h('a', { href: PRICES_URL, target: '_blank', rel: 'noopener nofollow' }, `${t(lang, 'reg_prices')} ↗`)),
     h('p', {}, t(lang, 'reg_time', {
@@ -605,6 +634,16 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     section.node.querySelector('#lx-matricula')?.scrollIntoView({ block: 'start' });
   };
 
+  // One tap: the free copy, else the portal with the number and the office copied, else where to find them.
+  const registryButton = () => {
+    const copy = freeCopy(l, fmt.nowSaoPaulo().slice(0, 10));
+    const button = copy ? outside(copy.url, 'lx-btn lx-btn--solid', t(lang, 'reg_freeShort'))
+      : registryRequest(l).missing.length ? h('button', { type: 'button', class: 'lx-btn lx-btn--solid', click: goToRegistry }, t(lang, 'reg_order'))
+        : portal(l, c, 'lx-btn lx-btn--solid', 'reg_order');
+    button.dataset.registry = copy ? 'free' : button.tagName === 'A' ? 'portal' : 'missing';
+    return button;
+  };
+
   const paint = () => {
     numbers.replaceChildren(...hero(item, c));
     control.hidden = !c.estimate;
@@ -633,7 +672,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     h('div', { class: 'lx-sections' }, ...sections.map((s) => s.node)),
     h('div', { class: 'lx-detail__foot' },
       !!main && h('a', { class: 'lx-btn', href: main, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, t(lang, edital ? 'openEdital' : 'openListing')),
-      h('button', { type: 'button', class: 'lx-btn lx-btn--solid', 'data-registry': true, click: goToRegistry }, t(lang, 'reg_order'))),
+      registryButton()),
   );
   return {
     node,

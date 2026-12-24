@@ -53,6 +53,24 @@ export const TIMES = {
   certificateDownloadDays: { value: 120, source: MANUAL, checked: CHECKED },
 } as const;
 
+/** A copy older than this may miss a later seizure or sale; a certidão itself is good for 30 days. */
+export const FRESH_DAYS = 30;
+
+export interface Copy { url: string; inEdital: boolean; issued?: string; days?: number; old: boolean }
+
+/** The copy the seller publishes, free to open, and how old it is. `today` is YYYY-MM-DD. */
+export function freeCopy(l: Listing, today: string): Copy | null {
+  const url = l.registry_url;
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  const inEdital = !!l.edital_url && /#page=\d+$/.test(url) && url.startsWith(l.edital_url.split('#')[0]!);
+  const issued = /^\d{4}-\d\d-\d\d$/.test(l.registry_issued ?? '') ? l.registry_issued : undefined;
+  const days = issued ? Math.max(0, Math.round((Date.parse(today) - Date.parse(issued)) / 864e5)) : undefined;
+  return { url, inEdital, issued, days, old: days !== undefined && days > FRESH_DAYS };
+}
+
+/** What goes to the clipboard when the portal opens: it fills in nothing by itself. */
+export const orderText = (l: Listing): string => [`Matrícula ${l.matricula}`, l.cartorio, l.city].filter(Boolean).join(', ');
+
 /**
  * Where to order the matrícula view of a listing, and what the listing does not say.
  * RI Digital documents no URL parameter for state, office or matrícula, so nothing is pre-filled:

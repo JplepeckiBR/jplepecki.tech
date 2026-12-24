@@ -795,8 +795,13 @@ step('the matrícula: the button leads to it, and the number and cartório can b
   const page = await property(one({ matricula: '1234', cartorio: '5º RGI', edital_url: 'https://example.invalid/edital.pdf' }));
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   assert.equal(await page.getByRole('link', { name: 'Abrir edital' }).getAttribute('href'), 'https://example.invalid/edital.pdf');
-  await page.locator('[data-registry]').click();
-  assert.equal(await section(page, 'auction').getAttribute('open'), '');
+  // One tap opens the portal, with what it asks for already copied.
+  await page.context().route('https://ridigital.org.br/**', (route) => route.fulfill({ contentType: 'text/html', body: 'portal' }));
+  const [opened] = await Promise.all([page.waitForEvent('popup'), page.locator('[data-registry="portal"]').click()]);
+  assert.match(opened.url(), /^https:\/\/ridigital\.org\.br\/VisualizarMatricula/);
+  await opened.close();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'Matrícula 1234, 5º RGI, Rio de Janeiro');
+  await section(page, 'auction').locator('summary').first().click();
   await page.getByRole('button', { name: 'Copiar Cartório' }).click();
   await page.locator('[data-toast]', { hasText: 'Copiado' }).waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '5º RGI');
@@ -806,7 +811,10 @@ step('the matrícula: the button leads to it, and the number and cartório can b
 step('ordering the matrícula: a button when the listing says which, otherwise what is missing and where to look', async () => {
   const docs = async (extra) => {
     const page = await property(one(extra));
-    await page.locator('[data-registry]').click();
+    const missing = page.locator('[data-registry="missing"]');
+    if (await missing.count()) await missing.click();
+    else await section(page, 'auction').locator('summary').first().click();
+    await section(page, 'auction').locator('[data-order]').first().waitFor();
     return section(page, 'auction');
   };
   const ready = await docs({ matricula: '1234', cartorio: '5º RGI' });
@@ -823,6 +831,32 @@ step('ordering the matrícula: a button when the listing says which, otherwise w
   assert.equal(await bare.getByRole('link', { name: /Procurar no anúncio/ }).getAttribute('href'), 'https://example.invalid/aaaaaaaaaaaa');
   await healthy(bare.page(), 'matrícula');
   await bare.page().context().close();
+});
+
+step('the matrícula, free first: the copy, its age, the burdens the notice cites, and the paid order behind it', async () => {
+  const day = (n) => new Date(Date.now() - 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+  const docs = async (extra) => {
+    const page = await property(one({ matricula: '1234', cartorio: '5º RGI', edital_url: 'https://example.invalid/edital.pdf', registry_url: 'https://example.invalid/m.pdf', ...extra }));
+    await section(page, 'auction').locator('summary').first().click();
+    await section(page, 'auction').locator('[data-order="free"]').waitFor();
+    return { page, box: section(page, 'auction') };
+  };
+  const old = await docs({ registry_issued: day(90), registry_acts: [{ act: 'R-5', kind: 'hipoteca' }, { act: 'AV-16', kind: 'indisponibilidade' }, { act: '<b>', kind: 'penhora' }, { act: 'R-1', kind: 'constructor' }] });
+  assert.equal(await old.page.locator('[data-registry="free"]').getAttribute('href'), 'https://example.invalid/m.pdf');
+  assert.match(await old.box.locator('[data-order="free"]').innerText(), /grátis[\s\S]*publicada por quem vende\. Emitida em .*, há 90 dias\.[\s\S]*mais de 30 dias/);
+  assert.match(await old.box.locator('[data-acts]').innerText(), /R-5 hipoteca · AV-16 indisponibilidade\s[\s\S]*não garante/);
+  assert.equal(await old.box.locator('[data-order="ready"]').isVisible(), false);
+  await old.box.getByText('Pedir uma atual (paga)').click();
+  assert.equal(await old.box.locator('[data-order="ready"]').isVisible(), true);
+  await healthy(old.page, 'free matrícula');
+  await old.page.context().close();
+  const fresh = await docs({ registry_url: 'https://example.invalid/edital.pdf#page=7', registry_issued: day(10) });
+  assert.match(await fresh.box.locator('[data-order="free"]').innerText(), /anexada ao edital\. Emitida em .*, há 10 dias\./);
+  assert.equal(await fresh.box.locator('[data-old]').count(), 0);
+  await fresh.page.context().close();
+  const undated = await docs({});
+  assert.match(await undated.box.locator('[data-order="free"]').innerText(), /Não lemos a data/);
+  await undated.page.context().close();
 });
 
 step('Resumo: what is new, what changed, what comes next, and the same as a message', async () => {
