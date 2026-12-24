@@ -3,6 +3,7 @@ import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
 import { estimate, HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
+import { counts, facts } from '../../../lib/leiloes/facts';
 import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import {
@@ -186,6 +187,7 @@ function property(item: Item, c: DetailContext): Value[] {
       ['area_total', m2(l.area_total), term('area_total', lang)],
       ['area_land', m2(l.area_land)],
       ['bedrooms', num(l.bedrooms), t(lang, 'f_bedrooms')], ['suites', num(l.suites)], ['parking', num(l.parking)],
+      ...facts(l, lang),
       ['share', l.share !== undefined && l.share < 100 && fmt.percent(l.share, lang, 2), term('fracao', lang, t(lang, 'shareSold'))],
       ['occupancy', l.occupancy && t(lang, `occ_${l.occupancy}`), term('desocupacao', lang, t(lang, 'occupancy'))],
       ['furnished', l.furnished && t(lang, 'yes')], ['luxury', l.luxury && t(lang, 'yes')],
@@ -531,9 +533,9 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       : item.phase ? phaseText(item.phase, lang, true)
       : date && [n !== undefined && t(lang, 'roundShort', { n }), fmt.dayShort(date, lang, true)].filter(Boolean).join(' '),
   ].filter(Boolean).join(' · ');
-  const facts = [
+  const summary = [
     (l.neighbourhood || l.city) && t(lang, `kind_${l.kind}`), item.area && fmt.area(item.area, lang),
-    l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
+    ...counts(l, lang).map((c) => c.label),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
   const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => warning(f, item, lang))].filter((x): x is string => !!x);
@@ -594,7 +596,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       h('p', { class: 'lx-detail__line' }, icon, h('span', {}, line)),
       h('h1', { tabindex: '-1' }, placeName(l, lang)),
       (l.condo || l.address) && h('p', { class: 'lx-meta' }, l.condo || l.address),
-      !!facts && h('p', { class: 'lx-meta' }, facts),
+      !!summary && h('p', { class: 'lx-meta' }, summary),
       street(l, lang),
       alerts.length > 0 && h('ul', { class: 'lx-tags' }, ...alerts.map((a) => h('li', {}, a)))),
     h('section', { class: 'lx-hero' }, numbers, control),

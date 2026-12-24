@@ -32,8 +32,9 @@ const flat = (id, extra) => ({
 const open = [
   flat('aaaaaaaaaaaa', {
     area_private: 140, bedrooms: 3, occupancy: 'livre', market: market(60), matricula: '1234', furnished: true,
+    bathrooms: 2, parking: 1, floor: '4º pavimento', built: 1972, condo_fee: 2145,
     address: '<img src=x onerror="window.pwned=1">', edital_url: 'javascript:alert(1)', registry_url: 'https://example.invalid/m.pdf',
-    photos: ['https://example.invalid/broken.jpg'], origin: { area_private: 'matricula' },
+    photos: ['https://example.invalid/broken.jpg'], origin: { area_private: 'matricula', built: 'predio' },
   }),
   flat('bbbbbbbbbbbb', { area_private: 140, market: market(3), neighbourhood: 'Ipanema' }),
   flat('cccccccccccc', { price: 400000, rounds: [{ n: 1, date: '2099-02-01', min: 400000 }] }),
@@ -424,6 +425,9 @@ step('a property: safe links, text stays text, nothing empty is listed, settings
   assert.equal(await page.locator('.lx a[href^="javascript"]').count(), 0);
   assert.equal(await detail(page).locator('a[target="_blank"]:not([rel="noopener nofollow"])').count(), 0);
   const text = await detail(page).innerText();
+  assert.match(text, /3 quartos · 2 banheiros · 1 vaga/);
+  assert.match(text, /Ano de construção\s+1972\s*do prédio/i);
+  assert.match(text, /4º pavimento[\s\S]*R\$\s2\.145 por mês/);
   assert.match(text, /matrícula/);
   assert.doesNotMatch(text, /não informad[oa](?! *:?.*(IPTU|Ocupação))\s*$/m, 'no line only to say there is nothing');
   assert.match(await page.locator('.lx-hero-photo').innerText(), /sem imagem/);
