@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import documents, fields
-from .dedupe import leftovers, over, price_of
+from .dedupe import leftovers, over, phase_price, price_of
 
 OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
 PAST_DAYS, PAST_MAX = 120, 3000  # finished listings kept
@@ -153,7 +153,10 @@ def _restore_rounds(record: dict, lost: list[dict], now: str) -> None:
 
 def _reprice(record: dict, now: str) -> None:
     if record.get("rounds"):
-        price, n = price_of(record["rounds"], now)
+        rounds = record["rounds"]
+        price, n = price_of(rounds, now)
+        if record.get("sale") == "venda_direta":
+            price, n = phase_price(rounds, now) or (price, n)
         if price:
             record["price"], record["price_round"] = price, n
 

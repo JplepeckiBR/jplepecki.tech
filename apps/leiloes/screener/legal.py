@@ -75,6 +75,31 @@ def one_matter(t: str) -> bool:
 SHARE_OF_SEIZED = (r"\ba fracao correspondente a (?:1/([2-8])|metade)\b ?(?:\(metade\) ?)?d[oe] (?:imovel|bem) penhorado")
 
 
+# "avaliado em R$ 9.500.000,00, sendo atualizado na data de expedição do presente edital para R$ 11.517.487,47"
+_RESTATED = (r"\b(?:avali\w+|valor atribuido)\b[^;]{0,200}?r\$ ?(\d[\d.]*,\d\d)[^;$]{0,120}?\b(?:atualizad[oa]|corrigid[oa])\b"
+             r"[^;$]{0,70}?\b(?:para|perfaz)\b[^;$]{0,20}?r\$ ?(\d[\d.]*,\d\d)")
+
+
+def restated(t: str) -> tuple[float, float] | None:
+    """(the appraisal as first stated, the updated one) when a notice gives both."""
+    found = {(number(a), number(b)) for a, b in re.findall(_RESTATED, t)}
+    old, new = found.pop() if len(found) == 1 else (0, 0)
+    return (old, new) if old and old < new < 2 * old else None
+
+
+def restate(listing, old: float, new: float) -> None:
+    """Show the updated appraisal the notice states. The minimums stay as published: a share of the new amount is a
+    figure no source states, so a higher one is only a reason to check."""
+    if not listing.appraisal or abs(listing.appraisal - old) > 1:
+        return
+    listing.appraisal = new
+    for price in (listing.price_1, listing.price_2):
+        share = price and round(price / old * 20) / 20  # courts set floors in steps of 5%
+        if (share and 0.4 <= share <= 1 and abs(price / old - share) < 0.006 and new * share > price + 1
+                and "preco_divergente" not in listing.flags):
+            listing.flags.append("preco_divergente")
+
+
 def number(s: str) -> float:
     return float(s.replace(".", "").replace(",", "."))
 

@@ -2,7 +2,7 @@ import pytest
 
 from datetime import date
 
-from screener import dedupe, documents, fields, legal
+from screener import dedupe, documents, fields, legal, text
 from screener.models import Listing
 from screener.scrapers import paulobotelho, sindicato, suporte_next
 
@@ -109,6 +109,83 @@ def test_gustavos_lot_page_links_its_notice_and_matricula():
     assert (x.edital_url, x.registry_url) == ("https://files.example/a.pdf", "https://x.example/b.pdf")
 
 
+def _comprei(**portal):
+    offered = _ad(source="Grupo Lance", price_1=900000.0, price_2=450000.0, comprei=True, **portal)
+    today = _ad(source="Leiloeiro Público", url="https://x.example/2", price_1=450000.0, direct_sale=1,
+                sale="venda_direta", current_price=True, comprei=True)
+    return offered, today
+
+
+def test_a_comprei_offer_with_one_price_takes_the_earliest_day_a_copy_gives():
+    portal, today = _comprei(date_1="2027-02-06 08:00")
+    portal.price_1, portal.price_2 = 450000.0, None
+    other = _ad(source="Schulmann Leilões", url="https://x.example/3", price_1=450000.0, direct_sale=1,
+                date_1="2027-01-23 08:00", comprei=True)
+    record = _merged(portal, today, other)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-23 08:00", "min": 450000.0}]
+    assert record["sale"] == "venda_direta" and "data_divergente" in record["flags"]
+
+
+def test_a_comprei_offer_with_two_phases_shows_todays_price_and_both():
+    portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00", start_1="2027-01-06 12:00")
+    record = _merged(portal, today)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-07 08:00", "start": "2027-01-06 12:00", "min": 900000.0},
+                                {"n": 2, "date": "2027-02-06 08:00", "min": 450000.0}]
+    assert (record["sale"], record["price"], record["price_round"]) == ("venda_direta", 900000.0, 1)
+    assert "preco_divergente" not in (record.get("flags") or [])
+
+
+def test_after_the_first_phase_the_second_is_current():
+    portal, today = _comprei(date_1="2026-12-01 08:00", date_2="2027-02-06 08:00")
+    record = _merged(portal, today)
+    assert (record["price"], record["price_round"], len(record["rounds"])) == (450000.0, 2, 2)
+
+
+def test_two_ads_of_one_phase_are_one_round():
+    ad, today = _comprei(date_1="2027-01-21 08:00")
+    ad.price_1, ad.price_2 = 450000.0, None
+    record = _merged(ad, today)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-21 08:00", "min": 450000.0}]
+
+
+def test_an_older_auction_in_another_case_gives_a_warning_and_no_figures():
+    same = dict(matricula="54815", cartorio="5º Ofício de Registro de Imóveis")
+    now = _ad(case_number="0000001-11.2020.8.19.0001", price_1=900000.0, date_1="2027-02-02 13:00", **same)
+    old = _ad(url="https://x.example/2", case_number="0000002-22.2004.8.19.0001", price_1=800000.0,
+              date_1="2026-11-30 12:00", **same)
+    record = _merged(now, old)
+    assert "outro_leilao" in record["flags"] and "price_1" not in record["sources"][1]
+    other_office = _ad(url="https://x.example/3", case_number="0000002-22.2004.8.19.0001", price_1=800000.0,
+                       date_1="2026-11-30 12:00", matricula="54815", cartorio="2º Ofício de Registro de Imóveis")
+    assert "outro_leilao" not in (_merged(now, other_office).get("flags") or [])
+
+
+def test_residents_only_away_still_live_there():
+    said = "Fui informada pelo Sr. Fulano, porteiro, que os moradores encontram-se viajando, o local fechado."
+    assert text.occupancy(said) == "ocupado"
+    assert text.occupancy("O porteiro informou que os moradores estavam viajando há muito tempo.") == "ocupado"
+    assert text.occupancy("O porteiro informou que o apartamento está fechado.") == "desconhecido"
+    assert text.occupancy("Sendo informado pelo porteiro que a cobertura está alugada.") == "ocupado"
+
+
+def test_a_lost_digit_in_the_house_number():
+    x = _ad()
+    x.address = "Avenida das Amostras, nº 208, cob. 301"
+    found = documents.from_report("Cobertura na Avenida das Amostras nº 1208. O imóvel possui 313 metros quadrados.", x)
+    documents.apply(x, found, "laudo")
+    assert x.address.startswith("Avenida das Amostras, nº 1208") and x.area_total == 313
+
+
+def test_an_asset_freeze_is_not_the_sales_case():
+    assert fields.case_number("Av.17. INDISPONIBILIDADE, processo 0000001-11.2010.5.10.0015.") == ""
+
+
+def test_a_frozen_share_with_no_seizure_of_the_whole():
+    held = "penhora sobre 63,70% do imovel, para garantia da divida"
+    assert legal.warnings(held, registry=True) == ["penhora_parcial"]
+    assert legal.warnings(held + " r-20 penhora do imovel", registry=True) == []
+
+
 def test_pending_possession_suits_and_an_appraisal_updated_on_the_day():
     suits = "Ação judicial - reintegração de posse - proc. Nº 1 em trâmite; Ação judicial - usucapião - em trâmite."
     assert fields.flags(suits) == ["posse_disputada"]
@@ -141,6 +218,16 @@ def test_a_notice_with_no_street_is_the_auctioneers_own_lot():
     assert len(dedupe.groups([own, other])) == 2
 
 
+def test_an_updated_appraisal_leaves_the_published_minimums():
+    said = ("VALOR atribuido ao imovel: r$ 178.000,00 (cento e setenta e oito mil reais), sendo atualizado na data "
+            "de expedicao do presente edital para r$ 194.598,37")
+    old, new = legal.restated(documents.fold(said))
+    x = _ad(appraisal=178000.0, price_1=178000.0, price_2=143000.0)
+    legal.restate(x, old, new)
+    assert (x.appraisal, x.price_1, x.price_2) == (194598.37, 178000.0, 143000.0)
+    assert x.flags == ["preco_divergente"]
+
+
 @pytest.mark.parametrize("said", [
     "O valor da avaliação não será atualizado na data do leilão.",
     "Imóvel avaliado em R$ 500.000,00. O débito da execução será atualizado até a data do leilão.",
@@ -153,6 +240,71 @@ def test_no_update_of_the_appraisal_is_read_into_a_denial_or_a_debt(said):
 def test_only_a_quarter_seized():
     said = "fica penhorado tão somente a proporção de 25% do imóvel objeto desta matrícula"
     assert legal.warnings(documents.fold(said), registry=True) == ["penhora_parcial"]
+
+
+def test_an_older_auction_is_found_when_the_lead_states_no_case():
+    same = dict(matricula="3246", cartorio="7º Ofício de Registro de Imóveis")
+    lead = _ad(source="Leiloeiro Exemplo", price_1=900000.0, date_1="2027-03-01 14:00", **same)
+    notice = _ad(url="https://x.example/2", case_number="0000001-11.2014.8.19.0001", price_1=900000.0,
+                 date_1="2027-03-01 14:00", **same)
+    old = _ad(url="https://x.example/3", case_number="0000002-22.1995.8.19.0001", price_1=900000.0,
+              date_1="2026-11-30 14:00", **same)
+    assert "outro_leilao" in _merged(lead, notice, old)["flags"]
+
+
+def test_a_copy_of_comprei_s_moving_day_is_no_deadline():
+    portal = _ad(source="Grupo Lance", price_1=450000.0, date_1="2027-03-16 10:00", comprei=True)
+    copy = _ad(source="Schulmann Leilões", url="https://x.example/3", price_1=450000.0, direct_sale=1,
+               date_1="2026-12-28 23:59", comprei=True)
+    today = _ad(source="Leiloeiro Público", url="https://x.example/2", price_1=450000.0, direct_sale=1,
+                current_price=True, comprei=True, rolling="2026-12-28")
+    assert _merged(portal, copy, today)["rounds"][0]["date"] == "2027-03-16 10:00"
+
+
+def test_an_ended_phase_the_platform_contradicts_is_not_published():
+    copy, today = _comprei(date_1="2026-07-22 08:00", date_2="2027-02-21 10:00")
+    today.price_1 = 900000.0
+    record = _merged(copy, today)
+    assert record["price"] == 900000.0 and len(record["rounds"]) == 1
+
+
+def test_a_listed_sale_stays_open_after_its_dated_phases():
+    copy, today = _comprei(date_1="2026-11-01 08:00", date_2="2026-12-01 08:00")
+    assert dedupe.merge([copy, today], NOW)[1]
+
+
+def test_the_higher_price_stands_while_sources_disagree_on_the_phase():
+    portal, today = _comprei(date_1="2026-12-28 08:00", date_2="2027-01-27 08:00", start_1="2026-12-27 12:00")
+    other = _ad(source="Rafael Coutinho", url="https://x.example/3", price_1=900000.0, price_2=450000.0,
+                date_1="2026-12-14 08:00", date_2="2027-01-14 08:00")
+    record = _merged(portal, today, other)
+    assert (record["price"], record["price_round"]) == (900000.0, 1)
+    assert [r["date"] for r in record["rounds"]] == ["2026-12-28 08:00", "2027-01-14 08:00"]
+
+
+def test_stated_openings_and_ends_win_over_a_bare_auction_date():
+    portal, today = _comprei(date_1="2027-01-02 08:00", date_2="2027-02-03 08:00", start_1="2027-01-01 12:00",
+                             start_2="2027-01-02 08:00")
+    bare = _ad(source="Rafael Coutinho", url="https://x.example/3", price_1=900000.0, price_2=450000.0,
+               date_1="2027-01-11 08:00", date_2="2027-02-11 08:00")
+    record = _merged(portal, today, bare)
+    assert [(r["date"], r.get("start")) for r in record["rounds"]] == [
+        ("2027-01-02 08:00", "2027-01-01 12:00"), ("2027-02-03 08:00", "2027-01-02 08:00")]
+    assert "data_divergente" in record["flags"]
+
+
+def test_no_drop_below_the_floor_is_promised():
+    portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00")
+    today.price_1 = 600000.0
+    record = _merged(portal, today)
+    assert [r["min"] for r in record["rounds"]] == [900000.0, 600000.0] and "preco_divergente" in record["flags"]
+
+
+def test_an_appraisal_above_a_direct_sales_opening_is_no_phase():
+    x = _ad(source="Paulo Botelho", appraisal=800000.0, price_1=800000.0, price_2=400000.0, direct_sale=1,
+            sale="venda_direta", date_1="2027-02-17 14:00", date_2="2027-02-18 14:00")
+    record = _merged(x)
+    assert record["rounds"] == [{"n": 1, "date": "2027-02-18 14:00", "min": 400000.0}] and record["price"] == 400000.0
 
 
 def test_burdens_on_the_registry_are_not_debts():
@@ -168,4 +320,3 @@ def test_art_130_and_municipal_taxes_cover_taxes_only():
                  "Determino que os débitos correspondentes às taxas municipais e IPTU existentes serão sub-rogados no "
                  "preço da arrematação"):
         assert documents.debts(documents.fold(text)) == {"debt_iptu": "vendedor"}, text
-

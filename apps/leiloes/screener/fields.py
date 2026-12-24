@@ -387,7 +387,7 @@ def matricula(text: str) -> str:
 
 
 _REGISTRY = re.compile(
-    r"(?<![\d.,])\b\d{1,2}\s*[º°ªo]?\s*(?:(?:[Oo]f[íi]cio|OF[ÍI]CIO|Servi[çc]o|SERVI[ÇC]O|Zona|Circunscri[çc][ãa]o)?\s*"
+    r"(?<![\d.,])\b\d{1,2}\s*[º°ªo]?\s*(?:(?:[Oo]f[íi]cio|OF[ÍI]CIO|Servi[çc]o|SERVI[ÇC]O|Zona|Circunscri[çc][ãa]o|[Cc]art[óo]rio|CART[ÓO]RIO)?\s*"
     r"(?:d[oe]\s+|D[OE]\s+)?)(?:RGI\b|CRI\b|RI\b|SRI\b|ORI\b|(?i:registr(?:o|al)\s+(?:geral\s+)?(?:de\s+)?im[óo]veis|registro\s+imobili[áa]rio))"
     r"(?:\s*(?:/|-|d[aeo]\s+(?:Comarca\s+de\s+)?)\s*(?!RJ\b)(?:[A-ZÀ-Ü][\wÀ-ü]+)(?:\s+(?:de\s+|da\s+|do\s+)?[A-ZÀ-Ü][\wÀ-ü]+){0,2})?"
     r"(?:\s*[/-]\s*RJ\b)?")
@@ -545,8 +545,10 @@ def tidy_cartorio(raw: str, city: str = "") -> str:
 
 
 def case_number(text: str) -> str:
-    if m := re.search(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
-        return m.group(0)
+    for m in re.finditer(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
+        # "Av.17 indisponibilidade, processo ...": the case that froze the owner's assets sells nothing.
+        if not re.search(r"(?i)\b(?:indisponibilidade|arresto|arrolamento)\b[^;]{0,60}$", text[max(0, m.start() - 90):m.start()]):
+            return m.group(0)
     m = re.search(r"processo\s*(?:n[º°o]?\.?\s*)?:?\s*(\d{4}\.\d{3}\.\d{6}-\d)", text, re.I)
     return m.group(1) if m else ""
 
@@ -685,6 +687,8 @@ def fill(x: Listing, *texts: str) -> Listing:
     for flag in flags(joined) + (["fracao"] if x.share else []):
         if flag not in x.flags:
             x.flags.append(flag)
+    x.comprei = x.comprei or x.current_price or bool(
+        re.search(r"(?i)comprei\.pgfn\.gov\.br/anuncio|plataforma comprei|\bno comprei\b", joined))
     x.complement = unit(x.complement or complement(x.address) or complement(x.title), x.kind, *texts)
     x.cep = x.cep or cep(x.address, joined)
     x.furnished = x.furnished or bool(re.search(r"(?<!não )(?<!não está )\bmobiliad[oa]s?\b", joined, re.I))

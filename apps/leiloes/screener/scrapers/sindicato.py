@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from bs4 import BeautifulSoup
 
-from .. import fields, geo, text
+from .. import fields, geo, legal, text
 from ..http import Missing
 from ..models import Listing
 from .common import finish, is_closed, keep
@@ -259,6 +259,8 @@ def parse_notice(html: str, post: dict, today: date | None = None) -> list[Listi
         x.edital_url = post["url"]
         # Terms of sale and court data are shared by every property in the notice.
         finish(x, title if len(parts) == 1 else x.address, segment)
+        if pair := legal.restated(text.norm(segment)):
+            legal.restate(x, *pair)
         if len(parts) > 1:
             x.commission = x.commission or fields.commission(body)
             x.case_number = x.case_number or fields.case_number(body)
