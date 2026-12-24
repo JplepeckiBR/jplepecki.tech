@@ -38,7 +38,7 @@ test('market value and costs', () => {
   assert.deepEqual(e.redFlags, []);
 });
 
-test('at the maximum bid the return equals the hurdle', () => {
+test('at the maximum bid, sale net / total invested equals (1+h)^X', () => {
   for (const over of [
     {},
     { occupancy: 'ocupado' as const, debts: {} },
@@ -46,15 +46,46 @@ test('at the maximum bid the return equals the hurdle', () => {
     { kind: 'casa' as const, occupancy: undefined, debts: undefined },
   ]) {
     const e = run(over);
+    const p = e.maxBidParts;
     assert.ok(e.maxBid > 0);
-    const at = run({ ...over, price: e.maxBid });
-    assert.ok(Math.abs(at.returnPct - at.hurdlePct) < 1e-6, `${at.returnPct} != ${at.hurdlePct}`);
-    assert.ok(run({ ...over, price: e.maxBid + 1000 }).returnPct < e.hurdlePct);
+    // Total invested at that bid: the fixed costs stay as they are, the fees follow the bid.
+    const invested = e.maxBid * p.divisor + p.fixedCosts;
+    assert.ok(Math.abs(p.saleNet / invested - (1 + p.hurdleMonthPct / 100) ** p.months) < 1e-9);
+    assert.equal(e.room, e.maxBid - base.price!);
   }
+  const at = run({ price: run().maxBid });
+  assert.ok(Math.abs(at.returnPct - at.hurdlePct) < 1e-6);
+  assert.ok(Math.abs(at.excessMonthPct) < 1e-9);
+  assert.ok(run({ price: run().maxBid + 1000 }).returnPct < at.hurdlePct);
+});
+
+test('the parts add up to the maximum bid, line by line', () => {
+  const e = run({ occupancy: 'ocupado', debts: undefined });
+  const p = e.maxBidParts;
+  assert.equal(p.saleNet, e.marketValue * 0.94);
+  assert.deepEqual([p.baseMonths, p.evictionMonths, p.months], [24, 12, 36]);
+  assert.equal(p.flagCount, 2);
+  assert.ok(Math.abs(p.hurdleMonthPct - (1.1 + 2 * 0.2)) < 1e-9);
+  assert.equal(p.factor, (1 + p.hurdleMonthPct / 100) ** 36);
+  assert.equal(p.presentValue, p.saleNet / p.factor);
+  // 5% of the minimum bid: a fixed amount, not a share of the maximum.
+  assert.equal(p.debts, 25_000);
+  assert.equal(p.fixedCosts, p.debts + p.renovation + p.holding);
+  assert.equal(p.divisor, 1 + (p.commissionPct + p.itbiPct + p.registryPct) / 100);
+  assert.equal(e.maxBid, (p.presentValue - p.fixedCosts) / p.divisor);
+  assert.equal(e.excessMonthPct, e.returnMonthPct - p.hurdleMonthPct);
+  assert.deepEqual([p.assumed.debts, p.assumed.commission, p.assumed.itbi], [true, true, false]);
+});
+
+test('an invalid holding period is pulled back into the slider', () => {
+  const months = (holdMonths: number) => run({}, { ...DEFAULTS, holdMonths }).holdMonths;
+  assert.deepEqual([months(0), months(500), months(NaN), months(36)], [6, 60, 24, 36]);
 });
 
 test('no bid beats an impossible hurdle', () => {
-  assert.equal(run({}, { ...DEFAULTS, hurdleMonth: 30 }).maxBid, 0);
+  const e = run({}, { ...DEFAULTS, hurdleMonth: 30 });
+  assert.equal(e.maxBid, 0);
+  assert.equal(e.room, -500_000);
 });
 
 test('unknown inputs give no estimate', () => {
@@ -76,7 +107,7 @@ test('occupied: longer hold, flag and premium', () => {
   const e = run({ occupancy: 'ocupado' });
   assert.equal(e.holdMonths, 36);
   assert.deepEqual(e.redFlags, [RED_FLAGS.occupied]);
-  assert.ok(Math.abs(e.hurdlePct - ((1.011 ** 36 - 1) * 100 + 5)) < 1e-9);
+  assert.ok(Math.abs(e.hurdlePct - (1.013 ** 36 - 1) * 100) < 1e-9);
 });
 
 test('debts: stated amount or reserve; houses outside a condo have no condo fee', () => {
@@ -112,7 +143,7 @@ test('confidence drops with weak data', () => {
 });
 
 test('rights, possession or a share are never more than low confidence', () => {
-  for (const over of [{ flags: ['direitos' as const] }, { flags: ['uso_e_posse' as const] }, { share: 50 }])
+  for (const over of [{ flags: ['direitos' as const] }, { flags: ['uso_e_posse' as const] }, { flags: ['fracao' as const] }, { share: 50 }])
     assert.equal(run(over).confidence, 'baixa');
 });
 
