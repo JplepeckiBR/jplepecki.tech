@@ -670,6 +670,7 @@ step('one verdict a row, in words, and an uncertain one is never green', async (
   const listings = [one(), one({ price: Math.round(max * 1.05), rounds: undefined }), one({ price: 2900000, rounds: undefined }), one({ market: market(3) }), one({ market: undefined })]
     .map((l, i) => ({ ...l, id: ids[i] }));
   const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  await healthy(page, 'every verdict in a row');
   const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none']];
   for (const [i, [state, words, look]] of expected.entries()) {
     const v = row(page, ids[i]).locator('.lx-verdict');
