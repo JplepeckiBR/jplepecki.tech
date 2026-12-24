@@ -187,8 +187,9 @@ def test_located_at_is_not_a_country_property():
     ("2º CRI de Marica do Rio de Janeiro", "Maricá", "2º Ofício de Registro de Imóveis", "Maricá"),
     ("1ª Circunscrição do Registro de Imóveis de Duque de Caxias/RJ", "", "1ª Circunscrição de Registro de Imóveis",
      "Duque de Caxias"),
+    ("3º Ofício de Registro de Imóveis de Teresópolis/RJ", "", "3º Ofício de Registro de Imóveis", "Teresópolis"),
     ("2º Ofício de Justiça de Niterói", "", "2º Ofício de Justiça", "Niterói"),
-    ("7º Ofício de Registro de Imóveis de Campos", "", "7º Ofício de Registro de Imóveis", "Campos dos Goytacazes"),
+    ("2º Ofício de Registro de Imóveis de Campos", "", "2º Ofício de Registro de Imóveis", "Campos dos Goytacazes"),
 ])
 def test_registry_office(raw, city, office, town):
     assert fields.registry_office(raw, city) == {"office": office, "city": town}
@@ -197,7 +198,8 @@ def test_registry_office(raw, city, office, town):
 @pytest.mark.parametrize("raw, city", [
     ("", "Rio de Janeiro"), ("14º RGI", "Rio de Janeiro"), ("2º Ofício", "Niterói"), ("2º Ofício", ""),
     ("15º Ofício - Registro de Imóveis da 6ª Circunscrição de Niterói", ""),
-    ("2º RGI de Lugarejo/RJ", "Niterói"), ("Serviço Notarial e Registro de Imóveis de Saquarema-RJ", "Saquarema"),
+    ("2º RGI de Lugarejo/RJ", "Niterói"), ("24º CRI - Duque de Caxias/RJ", ""), ("21º CRI - Rio Bonito/RJ", ""),
+    ("1º RGI de Nova Iguaçu", ""), ("7ª Circunscrição de Registro de Imóveis de Niterói", ""), ("Serviço Notarial e Registro de Imóveis de Saquarema-RJ", "Saquarema"),
 ])
 def test_registry_office_unsure(raw, city):
     assert fields.registry_office(raw, city) is None

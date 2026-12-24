@@ -361,7 +361,12 @@ _OFFICE_FILLER = set("oficio registro registros registral de do da dos das imove
                      "circunscricao territorial cartorio servico justica comarca cidade capital estado rj o avaliacao"
                      .split())
 _TOWN_ALIASES = {"campos": "Campos dos Goytacazes", "angra": "Angra dos Reis", "capital": geo.RIO}
-CAPITAL_OFFICES = 12
+# The registry offices of the towns listed in docs/matricula.md.
+TOWN_OFFICES = {geo.RIO: set(range(1, 13)), "Niterói": {2, 4, 7, 9, 14, 15, 16}, "Duque de Caxias": {1, 3, 6, 7},
+                "Nova Iguaçu": {2, 4, 5, 6, 8}, "São Gonçalo": {2, 3, 4, 6}}
+# Elsewhere there is no list to check against, so only the low numbers a town plausibly has are published;
+# the same bound holds for circunscrições, which are few.
+LOW_OFFICES = {1, 2, 3}
 
 
 def registry_office(cartorio: str, city: str = "") -> dict | None:
@@ -387,7 +392,9 @@ def registry_office(cartorio: str, city: str = "") -> dict | None:
     if not town and city == geo.RIO:  # unnamed: certain only for the capital's own numbering
         town = city
     kind = next((label for label, p in _OFFICE_KINDS if re.search(p, name)), "")
-    if not town or not kind or (town == geo.RIO and (kind != "Ofício" or number > CAPITAL_OFFICES)):
+    if not town or not kind or (town == geo.RIO and kind != "Ofício"):
+        return None
+    if number not in (LOW_OFFICES if kind == "Circunscrição" else TOWN_OFFICES.get(town, LOW_OFFICES)):
         return None
     if kind == "Circunscrição":
         return {"office": f"{number}ª Circunscrição de Registro de Imóveis", "city": town}

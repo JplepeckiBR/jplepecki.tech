@@ -29,6 +29,8 @@ def test_leilaopro_attached_documents():
                                       today="2026-12-23").modality
 
     assert parse("Auto_De_Penhora_100.Pdf") == "judicial"
+    assert parse("Edital_Vdc_Instituicoes_Financeiras.pdf") == ""  # no bank named on the page
+    html = html.replace('name="description" content="', 'name="description" content="Venda Direta Banco Safra. ')
     assert parse("Edital_Vdc_Instituicoes_Financeiras.pdf") == "extrajudicial"
     assert parse("Matricula_100.Pdf") == ""
 

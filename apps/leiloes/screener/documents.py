@@ -27,7 +27,7 @@ from .models import Listing
 
 log = logging.getLogger(__name__)
 
-VERSION = 4  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 5  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -127,6 +127,13 @@ def _mentions(folded: str, listing: Listing) -> bool:
     return not unit or bool(re.search(rf"\b0*{unit}\b", plain))
 
 
+def _opening_unit(block: str, listing: Listing) -> bool | None:
+    """Whether the unit a block opens with is this listing's; None when it opens with none."""
+    unit = anchor(listing)[2]
+    named = _UNIT.search(re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", fold(block[:150])))
+    return named.group(1).lstrip("0") == unit.lstrip("0") if unit and named else None
+
+
 _BLOCK_START = re.compile(
     r"(?<![\w.,/])0?\d\)\s*(?=(?:apartamento|apto|sala|casa|loja|terreno|lote|imovel|cobertura)\b)|"
     r"\bauto de (?:re)?(?:avaliacao|penhora)\b|\b(?:lote|bem|item)\s*(?:no?\.?\s*)?0?\d{1,2}\s*[:)\-–—]\s"
@@ -184,9 +191,12 @@ def select(text: str, listing: Listing) -> tuple[str | None, bool]:
             continue
         if (listing.matricula and listing.matricula in own) or _mentions(block, listing):
             chosen.append((text[start:end], own))
-    if len(chosen) > 1:  # a long last block names other units: trust the one that opens with this unit
-        heads = [c for c in chosen if _mentions(fold(c[0][:150]), listing)]
-        chosen = heads or chosen
+    # A long last block can mention this unit in passing. Once one block opens with this unit, a block that
+    # opens with another is that one's; a block that opens with none (an appraiser's report) stays.
+    opens = [_opening_unit(block, listing) for block, _ in chosen]
+    if True in opens:
+        chosen = [c for c, mine in zip(chosen, opens)
+                  if mine is not False or (listing.matricula and listing.matricula in c[1])]
     if not chosen or len(set().union(*(own for _, own in chosen))) > 1:
         return None, True
     return " ".join(block for block, _ in chosen), True
