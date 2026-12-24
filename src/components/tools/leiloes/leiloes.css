@@ -206,7 +206,7 @@
 .lx-links { display: flex; margin-top: 10px !important; flex-wrap: wrap; gap: 8px; }
 .lx-gallery { display: grid; margin-bottom: 6px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .lx-gallery--one { max-width: 420px; grid-template-columns: 1fr; }
-.lx-gallery a { display: block; }
+.lx-gallery a { position: relative; display: block; }
 .lx-gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--rule); }
 .lx-gallery__note { margin-bottom: 10px; color: var(--ink-soft); font-size: 14px; }
 .lx-estimate { margin-bottom: 10px; padding: 10px; border: 1px dashed var(--text-on-paper); }

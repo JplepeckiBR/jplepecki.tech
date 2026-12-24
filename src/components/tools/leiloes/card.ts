@@ -72,17 +72,24 @@ function photo(urls: string[], alt: string, l: Listing, lang: Lang): HTMLElement
 function gallery(l: Listing, lang: Lang): HTMLElement | false {
   const urls = [...new Set((l.photos ?? []).flatMap((u) => fmt.safeUrl(u) ?? []))].slice(0, 6);
   if (!urls.length) return false;
+  const box = h('div', {});
   const pictures = urls.map((url, i) => {
+    const source = photoSource(url, l);
     const link = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' });
-    link.append(h('img', { src: url, alt: t(lang, 'photoOf', { n: i + 1 }), loading: 'lazy', decoding: 'async',
-      referrerpolicy: 'no-referrer', error: () => link.remove() }));
+    const failed = () => {
+      link.remove();
+      if (!box.querySelector('.lx-gallery img')) box.remove();
+    };
+    link.append(h('span', { class: 'lx-photo__source' }, PHOTO_LABEL[source][lang]), h('img', { src: url, alt: t(lang, 'photoOf', { n: i + 1 }), loading: 'lazy', decoding: 'async',
+      referrerpolicy: 'no-referrer', error: failed }));
     return link;
   });
   const map = mapUrl(l);
-  return h('div', {},
+  box.append(
     h('div', { class: `lx-gallery${urls.length === 1 ? ' lx-gallery--one' : ''}` }, ...pictures),
     h('p', { class: 'lx-gallery__note' }, [...new Set(urls.map((u) => PHOTO_NOTE[photoSource(u, l)][lang]))].join(' '), ' ',
       map && h('a', { href: map, target: '_blank', rel: 'noopener nofollow' }, SEE_MAP[lang])));
+  return box;
 }
 
 /** Whose appraisal it is: the court's in a judicial sale, otherwise the seller's. */

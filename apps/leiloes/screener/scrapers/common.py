@@ -38,7 +38,7 @@ _STREET_WORD = (r"(?:Rua|R\.|Avenida|Av\b\.?|Estrada|Estr\.|Travessa|Trav\.|Pra[
 _STREET = re.compile(rf"\b(?i:{_STREET_WORD})\s*(?:(?i:d[aeo]s?)\s+)?(?=[A-Z0-9À-Ü“\"'])")
 # Where the address stops and the description goes on.
 _ADDRESS_END = re.compile(
-    r"\s*(?:\|\||;|[“”]|[,–-]?\s+(?i:trata-se|com\s+direito|lado\s+(?:direito|esquerdo)|ocasi[ãa]o|onde|esquina|"
+    r"\s*(?:\|\||;|[“”]|[,–-]?\s+(?i:trata-se|CEP|no\s+valor|localizad[oa]\s+a\s+\d|com\s+direito|lado\s+(?:direito|esquerdo)|ocasi[ãa]o|onde|esquina|"
     r"com\s+(?:a\s+|o\s+)?(?:[aá]rea|fra[çc][ãa]o|direito|correspondente|uma?\s)|com\s+tod[oa]s?|medindo|tudo\s+conforme|conforme|"
     r"em\s+que|im[óo]vel|inscri[çc][ãa]o|confrontando|e\s+(?:a\s+|o\s+)?(?:sua|seu|respectiv\w+|correspondente)|que\s|do\s+qual|a\s+saber|matr[íi]cula|registrad|"
     r"avaliad|inscrit)\b|\(\s*(?i:antiga|venda|matr))")

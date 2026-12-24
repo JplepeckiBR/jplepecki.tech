@@ -12,7 +12,7 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | `suporte` (Suporte Leilões) | Portella, De Paula, Rymer, Fabiano Ayupp, Rodrigo Costa, Leilões JÁ, Sevidanes, Edgar Carvalho | Lot pages embed the record as JSON |
 | `suporte_eventos` (Suporte Leilões, `/buscador`) | Leilão Brasil, Façanha, Alexandro*, Ricart* | State search plus lot pages with embedded JSON |
 | `suporte_next` (Suporte Leilões, newer front end) | Gustavo Lourenço | The auction list embeds one record per card |
-| `degrau` (Degrau Publicidade) | Franco, PW, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
+| `degrau` (Degrau Publicidade) | Franco, PW, Sublime, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
 | `leilaopro` (LeilãoPro) | Rafael Coutinho, NS Leilões | Search and lot pages |
 | `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa | Public list paged by form POST |
 | `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson* | Public JSON list from a form POST |
@@ -24,15 +24,23 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | `zuk` | [Portal Zuk](https://www.portalzuk.com.br) | Apartment and house pages for the state |
 | `sindicato` | [Sindicato dos Leiloeiros RJ](https://sindicatodosleiloeirosrj.com.br/editais/) | Full notices from the last 100 days; free text, one listing per property |
 | `leilaovip`* | LeilãoVip (HastaVip redirects there) | The site's own search form for RJ, plus lot pages. Its file host refused us (HTTP 403), so editais there may stay unread |
+| `sold` | Sold (Superbid group) | The offer search its own pages request, no login or key |
+| `leiloeiro_publico` | Leiloeiro Público | The category page's own JSON, then the RJ lot pages. Mostly federal (PGFN) direct sales |
 | `d1lance`* | D1Lance | The property map page, plus lot pages with embedded JSON |
 | `caixa` | [Caixa official list](https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_RJ.csv) | CSV downloaded by hand: the site answers scripts with a CAPTCHA |
+
+\* The site's robots.txt shuts out named AI crawlers but not this scraper. Added on the owner's decision of 23 Dec 2026.
 
 ## Skipped
 
 | Source | Reason |
 |---|---|
-| Alexandro Leiloeiro, Brame, Sold, LeilãoVip, HastaVip, D1Lance, Fábio Leilões, Lopes, Gilson, Saraiva, Cravo, Leiloeiro Público (platform) | robots.txt names AI crawlers. The HastaVip and D1Lance home pages were requested once before their rules had been read; nothing else was fetched |
-| Mário Ricart, Maurício Mariz, Machado, JV, GP, BSP, Daniel Garcia, Mauro Marcello | Site rules name AI crawlers, or the site refused the request |
+| Cravo, Machado, Daniel Garcia, JV | HTTP 403 |
+| Maurício Mariz | Readable, but nothing listed |
+| Saraiva, GP | Readable, but nothing in RJ on 23 Dec |
+| Brame | Its data needs an API key |
+| BSP | Empty JavaScript page; not looked into further |
+| Lopes, Mauro Marcello | Site did not answer |
 | Leilão Imóvel, Sodré Santoro, Leje, Jonas Leiloeiro, Fernando Leiloeiro, Leiloeiro Nacif, WMS | HTTP 403 (bot challenge or refusal) |
 | Superbid, Milan, João Emílio | robots.txt disallows, or is itself refused |
 | Sindicato JSON API | Asks for authentication (401). The public search page is used instead |
@@ -50,7 +58,7 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 
 ## Not yet covered
 
-Sublime Leilões (Degrau platform), Portal de Leilões Judiciais, PublicJud, Kwara (only through Zuk partner
+Portal de Leilões Judiciais, PublicJud, Kwara (only through Zuk partner
 cards), Pestana, Freitas, HastaPública, Rafael-style LeilãoPro sites not yet found, and the JUCERJA register
 itself, which was not retrieved. Some sites listed on the Sindicato post there and are covered that way only.
 

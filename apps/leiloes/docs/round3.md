@@ -7,7 +7,7 @@ Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The oth
 | # | Item | State |
 |---|---|---|
 | 11 | Photos with their source written on them | built, in the pull request of `leiloes/round3-photos`; live after the next data refresh |
-| 10 | Sites whose rules name only AI crawlers | Alexandro, Ricart, Fábio and Gilson read; LeilãoVip, D1Lance, Saraiva and others in progress |
+| 10 | Sites whose rules name only AI crawlers | built, in the same pull request |
 | 12 | Final video | waits for the photos to be live, and for the recording script from the other session (`leiloes/add-video`) |
 
 ## Photos
@@ -22,8 +22,9 @@ Open listings with a photo link, on the data of 24 Dec 2026, 01:08 UTC (5,500 li
 
 - **Caixa:** its property pages answer scripts with a bot check, so they are not read. Its photo files open normally
   and are named after the property number. The page links them; the scraper does not download them.
-- **One photo per property**, nearly always the building from the street. Flats are therefore labelled "prédio".
-- **Banco do Brasil** says its photos are illustrative, so they are labelled "ilustrativa".
+- **Checked:** 100 of 100 random property numbers had a photo. Nearly all show the building or gate from the street;
+  2 of 66 viewed were maps. The label is therefore "Caixa", with a note saying so.
+- **"Ilustrativa":** Banco do Brasil, Alexandro and Ricart say their pictures are only illustrative, and so does the label.
 - **When a photo does not load,** the card tries the next one and then offers a map link for the street.
 
 Tried and left out:
@@ -38,10 +39,17 @@ Tried and left out:
 
 - **The rule changed:** a robots.txt that shuts out only named AI crawlers no longer stops the scraper, which still
   names itself, waits 3 s between requests and obeys every rule for all robots.
-- **Added under this rule:** Alexandro, Ricart, Fábio, Gilson (nothing in RJ today).
+- **Added under this rule:** LeilãoVip (44 lots in RJ), D1Lance (16), Alexandro (16, one open), Ricart (2), Fábio (2),
+  Gilson (none in RJ today).
+- **Also added; their rules never barred us:** Leiloeiro Público (121), Sold (31), Sublime (9).
+- **Nothing in RJ:** Saraiva, GP. **Needs an API key, so left out:** Brame.
+- **LeilãoVip's file host** refused one request (HTTP 403). Nothing more was fetched from it by hand, and its signed,
+  expiring photo links are not published.
 - **Refused with HTTP 403, so left out:** Cravo, Machado, Daniel Garcia.
 - **Nothing listed:** Maurício Mariz.
 
 ## Decisions
 
+- Two sites asking the same price to the cent on one street count as one property when a single detail differs
+  (house number, area or matrícula). It merged 4 pairs that LeilãoVip and D1Lance share.
 - An appraisal exactly ten times the minimum bid is dropped as a typing error (Ricart: R$ 8.5 million against a R$ 850,000 minimum).

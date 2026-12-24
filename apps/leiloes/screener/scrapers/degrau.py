@@ -27,6 +27,7 @@ SITES = {
     "Franco Leilões": "https://www.francoleiloes.com.br",
     "Portal Bayit": "https://www.portalbayit.com.br",
     "PW Leilões": "https://www.pwleiloes.com.br",
+    "Sublime Leilões": "https://www.sublimeleiloes.com.br",
     "Silva Leilões": "https://www.silvaleiloes.com.br",
     "Destak Leilões": "https://www.destakleiloes.com.br",
     "Teles Leilões": "https://www.telesleiloes.com.br",

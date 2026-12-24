@@ -1,0 +1,26 @@
+[
+ {
+  "Leilao": "22.190",
+  "Lt": 3440,
+  "Slt": 1,
+  "ValorVendaMinima": 430000.0,
+  "Desc": "CABO FRIO (RJ): APARTAMENTO 56,77 M²",
+  "St": "Em V. Direta",
+  "NumeroVisitas": "1",
+  "NumeroLances": "000",
+  "capa": "https://arquivos.leiloeiropublico.com.br/Foto/2022/22.190/Lote.3440.1/3439%20e%203440A.jpg",
+  "OcultarValoresLeilao": false
+ },
+ {
+  "Leilao": "22.190",
+  "Lt": 4112,
+  "Slt": 1,
+  "ValorVendaMinima": 10000.0,
+  "Desc": "IMBITUBA (SC): TERRENO 450,00 M²",
+  "St": "Em V. Direta",
+  "NumeroVisitas": "1",
+  "NumeroLances": "000",
+  "capa": "https://arquivos.leiloeiropublico.com.br/Foto/2022/22.190/Lote.4112.1/4112A.jpg",
+  "OcultarValoresLeilao": false
+ }
+]

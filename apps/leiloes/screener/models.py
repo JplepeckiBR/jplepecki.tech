@@ -48,6 +48,7 @@ class Listing:
     cartorio: str = ""
     case_number: str = ""
     photos: list[str] = field(default_factory=list)
+    photos_illustrative: bool = False  # the site says its pictures may not be of this property
     furnished: bool = False
     luxury: bool = False
     flags: list[str] = field(default_factory=list)

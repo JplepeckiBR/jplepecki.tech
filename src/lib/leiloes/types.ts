@@ -61,6 +61,7 @@ export interface Listing {
   cartorio?: string;
   case_number?: string;
   photos?: string[];
+  photos_illustrative?: string[];
   edital_url?: string;
   registry_url?: string;
   furnished?: boolean;

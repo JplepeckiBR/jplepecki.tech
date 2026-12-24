@@ -31,7 +31,7 @@ def parse_item(item: dict, source: str, base: str) -> Listing | None:
     description = notice[:2000]
     x = Listing(source=source, url=f"{base}/leilao/index/leilao_id/{item['leilao_id']}/lote/{item['lote_id']}",
                 title=title, address=title, auctioneer=str(item.get("nm_leiloeiro") or ""))
-    street = re.search(r"\b(?:Rua|Avenida|Av\.|Estrada|Travessa|Praça|Alameda|Rodovia)\s[^.;]{5,140}", notice)
+    street = re.search(r"\b(?:Rua|Avenida|Av\.|Estrada|Travessa|Praça|Alameda|Rodovia)\s(?:[^.;]|\.(?=\d)){5,140}", notice)
     x.address = " ".join(street.group(0).split()) if street and not fields.names_people(street.group(0)) else title
     x.city = geo.canonical_city(item["nm_cidade"]) if item.get("nm_cidade") else ""
     if x.city == geo.RIO:
@@ -82,7 +82,7 @@ def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
     # The "tipo" filter is not applied by the server, so vehicles come along.
     lots = [i for i in items.values() if text.norm(i.get("nm_categoria") or "") == "imoveis" and i.get("nm_estado") == "RJ"]
     if not lots:
-        raise RuntimeError(f"{source}: no property among {len(items)} lots. The site probably changed.")
+        return [], 0, "nenhum imóvel no RJ hoje"
     return [x for i in lots if (x := parse_item(i, source, base))], len(lots), ""
 
 
