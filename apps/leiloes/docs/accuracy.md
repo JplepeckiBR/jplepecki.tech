@@ -369,16 +369,18 @@ Scripts, verdict sources and page cache: `new/`. The cache holds raw pages that 
 
 80 open auctioneer listings, drawn at random (seed 20261224, at most 6 per source) from those no earlier check or fix had touched. Data of 24 Dec 2026, 11:59 UTC. Same method and rules as the first check; case number and legal warnings are new fields.
 
-Wrong: 34 of 1,013 values (3.4%) on the 18 fields of the first check. Missed though the page states it: 49 of 1,062 (4.6%); counting notices too, 67 of 1,080 (6.2%). 80 values could not be verified. Four of the wrong prices are suggested or buy-now values where the site accepts a lower offer; without those four listings, 2.6% were wrong.
+Wrong: 28 of 1,013 values (2.8%) on the 18 fields of the first check. Missed though the page states it: 49 of 1,062 (4.6%); counting notices too, 67 of 1,080 (6.2%). 80 values could not be verified. 
+
+The first count was 34 (3.4%). A later review reopened the source pages of 9672c0ec5e8e and 6417bde36c30 (Sold) and 9c6f4375cca6 (Rio Leilões) and found our price and rounds right: the lower Sold figures appear only in the site's internal data, and the Rio figure belongs to another lot. The tables below include that correction. Only disputed errors were reopened, so the rate may be slightly optimistic.
 
 A second AI reader rechecked every wrong value and 15% of the right ones without seeing the first verdict: 152 of 152 right and 26 of 32 wrong agreed. The coordinating reader changed 13 verdicts afterwards. Missed values were not rechecked. No person reviewed the results.
 
 ### Per field
 | field | correct | wrong | wrong rate | missed (page) | missed (notice only) | unverifiable | absent |
 |---|---|---|---|---|---|---|---|
-| price | 68 | 5 | 7% of 73 | 0 | 0 | 5 | 2 |
+| price | 71 | 2 | 3% of 73 | 0 | 0 | 5 | 2 |
 | price_round | 77 | 0 | 0% of 77 | 0 | 0 | 1 | 2 |
-| rounds | 60 | 6 | 9% of 66 | 5 | 0 | 8 | 1 |
+| rounds | 63 | 3 | 5% of 66 | 5 | 0 | 8 | 1 |
 | appraisal | 45 | 0 | 0% of 45 | 2 | 0 | 12 | 21 |
 | kind | 75 | 3 | 4% of 78 | 0 | 0 | 2 | 0 |
 | city | 78 | 1 | 1% of 79 | 0 | 1 | 0 | 0 |
@@ -404,12 +406,12 @@ A second AI reader rechecked every wrong value and 15% of the right ones without
 | MV Leilões | 1 | 1 | 4 | 0 | 31.2% of 16 |
 | Destak Leilões | 1 | 0 | 3 | 5 | 30.0% of 10 |
 | D1Lance | 2 | 4 | 1 | 2 | 20.0% of 25 |
-| Rio Leilões | 5 | 2 | 10 | 6 | 16.9% of 71 |
+| Rio Leilões | 5 | 0 | 10 | 6 | 14.1% of 71 |
 | Leilão Brasil | 5 | 1 | 9 | 4 | 14.7% of 68 |
 | Fabiano Ayupp | 4 | 1 | 7 | 1 | 13.1% of 61 |
 | LeilãoVip | 6 | 1 | 8 | 15 | 11.0% of 82 |
 | Portal Zuk | 6 | 2 | 7 | 14 | 10.7% of 84 |
-| Sold | 5 | 4 | 3 | 6 | 10.4% of 67 |
+| Sold | 5 | 0 | 3 | 6 | 4.5% of 67 |
 | Rafael Coutinho | 6 | 5 | 1 | 24 | 9.1% of 66 |
 | Biasi Leilões | 1 | 0 | 1 | 0 | 7.7% of 13 |
 | Nakakogue Leilões | 6 | 0 | 7 | 6 | 7.5% of 93 |
