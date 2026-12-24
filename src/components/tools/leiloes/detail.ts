@@ -17,7 +17,7 @@ import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { picture, pin, ring, safePhotos, verdictNode } from './rows';
+import { picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -91,10 +91,10 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
     });
   };
   const slide = (url: string, i: number) => {
-    const under = h('span', { class: 'lx-under', 'aria-hidden': 'true' }, pin());
+    const under = waiting();
     const label = h('span', { class: 'lx-photo__source', title: photoNote(url, l, lang), hidden: true });
     const link: HTMLAnchorElement = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, under,
-      picture({ src: url, loading: i ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer' }, photoSource(url, l) === 'aerea', () => {
+      picture({ src: url, loading: i ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer' }, photoSource(url, l), () => {
         under.remove();
         label.hidden = false;
         const mark = ring(url, l);

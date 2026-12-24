@@ -23,12 +23,14 @@ from .dedupe import Item, _same_address_unit, _same_street, hard_conflict, item,
 from .geocode import PRECISE, _load, _save
 from .http import Blocked, Missing
 from .models import Listing
+from .scrapers import common
 
 SECONDS = 1500  # env LEILOES_PHOTO_SECONDS
 GRACE = 60  # for a request under way when the time is up
 RECHECK_DAYS = {"ok": 30, "dead": 3, "bad": 30}
 MIN_WIDTH, MIN_HEIGHT = 120, 120  # some sites publish only a thumbnail, which still shows the property
 MAX_SHAPE = 4.0  # wider or taller than this is a banner
+READING = 1  # raise it when a scraper stops taking photos that were wrong, or restore() brings them back
 REPEATS = 3  # one file under this many different buildings is a placeholder
 UNREAD = {"armazupleilaovipprd-uploads-publico.leilaovip.com.br"}  # refused us once; its links are kept unchecked
 CAIXA = "venda-imoveis.caixa.gov.br"
@@ -172,6 +174,56 @@ def _set(record: dict, photos: list[str]) -> None:
             record.pop(name, None)
 
 
+# ---------------------------------------------------------------- a photo does not vanish without a reason
+
+def restore(records: list[dict], before: dict[str, dict]) -> None:
+    """An ad read today without photos keeps the ones it had, while one of the ads they came with is still a source.
+    They go through the same checks as any other."""
+    for record in records:
+        old = before.get(record["id"], {})
+        if record.get("photos") or not old.get("photos"):
+            continue
+        links = {link(s["url"]) for s in record.get("sources", [])} - {""}
+        if not links & {link(s["url"]) for s in old.get("sources", [])}:
+            continue
+        lent = old.get("photo_sources", {})
+        if kept := [u for u in common.photos(old["photos"]) if u not in lent and link(u)]:
+            record["photos"] = kept
+            if doubtful := [u for u in old.get("photos_illustrative", []) if u in kept]:
+                record["photos_illustrative"] = doubtful
+
+
+def _reason(old: dict, checker: Checker, same_reading: bool) -> str:
+    """Why a record that showed a picture shows none, or only the aerial view."""
+    if not old.get("photos"):
+        return "posição"  # the aerial view went with the position
+    lent = old.get("photo_sources", {})
+    own = [u for u in old["photos"] if u not in lent]
+    if not own:
+        return "emprestada"  # the other ad no longer lends it
+    if not common.photos(own):
+        return "filtro"  # a rule of ours now refuses the file by its name
+    known = {checker.verdict(u) for u in own if not checker.usable(u)}
+    if "dead" in known:
+        return "link morto"
+    if known:
+        return "imagem recusada"  # too small, a banner, one flat colour, or a placeholder
+    if not same_reading:
+        return "leitura nova"  # READING was raised: the scrapers no longer take it
+    return "anúncio trocado"  # none of the ads it came with is a source any more
+
+
+def lost(records: list[dict], before: dict[str, dict], checker: Checker, same_reading: bool = True) -> dict[str, str]:
+    """{id: reason} for every open record whose picture went away since the last run."""
+    found = {}
+    for record in records:
+        old = before.get(record["id"])
+        had, now = stage(old) if old else "nenhuma", record["photo"]
+        if had != now and (now == "nenhuma" or (now == "aerea" and had != "nenhuma")):
+            found[record["id"]] = _reason(old, checker, same_reading)
+    return found
+
+
 # ---------------------------------------------------------------- stage 3: the same property, the same building
 
 def _item(record: dict) -> Item:
@@ -254,14 +306,21 @@ def _stage(name: str, call) -> None:
         print(f"photos: {name}: {type(e).__name__}", flush=True)
 
 
-def attach(records: list[dict], past: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
-    """Fill photos, photo_sources and photo. Returns the counts for cobertura.json."""
+def attach(records: list[dict], past: list[dict], client, folder: Path, seconds: float | None = None,
+           before: list[dict] = ()) -> dict:
+    """Fill photos, photo_sources and photo. before: what the last run published as open.
+    Returns the counts for cobertura.json."""
     from . import street  # it builds on this module
     checker = Checker(client, Path(folder) / "verdicts.json", time.monotonic() + (limit(folder) if seconds is None else seconds))
     for record in (*records, *past):  # a kept record brings what an earlier run lent it; that is worked out again
         lent = record.get("photo_sources", {})
         _set(record, [u for u in record.get("photos", []) if u not in lent and link(u)])
         record.pop("photo", None)
+    previous = {r["id"]: r for r in before}
+    seen = Path(folder) / "reading.json"
+    same_reading = _load(seen).get("reading", READING) == READING
+    if same_reading:
+        restore(records, previous)
     checker.forget({u for r in (*records, *past) for u in r.get("photos", [])})
     check_ads(records, checker)
     files, token = Path(folder), os.getenv("MAPILLARY_TOKEN", "").strip()
@@ -276,6 +335,7 @@ def attach(records: list[dict], past: list[dict], client, folder: Path, seconds:
     report = {"stages": {s: counts[s] for s in STAGES if counts[s]},
               "verified": sum(checker.verdict(u) == "ok" for u in first), "links": len(first),
               "geo": dict(Counter(r.get("geo", {}).get("precision", "sem") for r in records)),
-              "checked": dict(checker.tally)}
+              "checked": dict(checker.tally), "lost": lost(records, previous, checker, same_reading)}
+    _save(seen, {"reading": READING})
     print(f"photos: {report}", flush=True)
     return report

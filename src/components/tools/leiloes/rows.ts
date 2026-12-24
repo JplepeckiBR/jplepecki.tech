@@ -4,7 +4,7 @@ import type { Lang } from '../../../lib/leiloes/format';
 import type { Item } from '../../../lib/leiloes/filter';
 import { COUNT_ICONS, counts } from '../../../lib/leiloes/facts';
 import { t } from '../../../lib/leiloes/i18n';
-import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel } from '../../../lib/leiloes/photos';
+import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel, type PhotoSource } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
 import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
@@ -34,14 +34,17 @@ export function pin(): SVGElement {
 /** The ring that marks the door on an aerial view centred on it. */
 export const ring = (url: string, l: Listing) => photoSource(url, l) === 'aerea' && spot(l)!.precision === 'numero' && h('span', { class: 'lx-ring', 'aria-hidden': 'true' });
 
-/** How long an aerial server gets before the next one is tried. */
-const LIMIT = 12_000;
+/** How long a picture gets on the screen before the next one is tried: an aerial view has other servers, a photo may only be on a slow line. */
+const LIMIT = { aerial: 12_000, photo: 30_000 };
+
+/** Stands behind a picture on its way. Not the pin: that one says there is no picture. */
+export const waiting = () => h('span', { class: 'lx-wait', 'aria-hidden': 'true' });
 
 /**
- * An image that answers once: loaded or failed. A `timed` one also fails after LIMIT on or near the screen;
+ * An image that answers once: loaded or failed. It also fails after its LIMIT on or near the screen;
  * leaving the screen, or the page, stops the clock.
  */
-export function picture(attrs: Record<string, string | number>, timed: boolean, loaded: () => void, failed: () => void): HTMLImageElement {
+export function picture(attrs: Record<string, string | number>, source: PhotoSource, loaded: () => void, failed: () => void): HTMLImageElement {
   let over = false;
   let clock = 0;
   let watch: IntersectionObserver | undefined;
@@ -53,29 +56,27 @@ export function picture(attrs: Record<string, string | number>, timed: boolean, 
     then();
   };
   const img: HTMLImageElement = h('img', { ...attrs, load: () => settle(() => { img.classList.add('is-in'); loaded(); }), error: () => settle(failed) });
-  if (timed) {
-    watch = new IntersectionObserver((entries) => {
-      clearTimeout(clock);
-      if (entries[entries.length - 1].isIntersecting) clock = window.setTimeout(() => settle(() => { img.removeAttribute('src'); failed(); }), LIMIT);
-    }, { rootMargin: '200px' });
-    watch.observe(img);
-  }
+  const limit = source === 'aerea' ? LIMIT.aerial : LIMIT.photo;
+  watch = new IntersectionObserver((entries) => {
+    clearTimeout(clock);
+    if (entries[entries.length - 1].isIntersecting) clock = window.setTimeout(() => settle(() => { img.removeAttribute('src'); failed(); }), limit);
+  }, { rootMargin: '200px' });
+  watch.observe(img);
   return img;
 }
 
-/** The first picture that loads, with its source written on it; the aerial views after every photo, then a pin, which also waits behind each. */
+/** The first picture that loads, with its source written on it; the aerial views after every photo, and a pin only when all of them failed. */
 export function thumb(l: Listing, lang: Lang): HTMLElement {
   const box = h('span', { class: 'lx-thumb' });
   const name = l.neighbourhood || l.city;
-  const placeholder = () => h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name));
   const show = ([src, ...others]: string[]) => {
     if (!src) {
       box.classList.add('lx-thumb--pin');
-      return void box.replaceChildren(placeholder());
+      return void box.replaceChildren(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
     }
     const source = photoSource(src, l);
-    const under = placeholder();
-    box.replaceChildren(under, picture({ src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }, source === 'aerea', () => {
+    const under = waiting();
+    box.replaceChildren(under, picture({ src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }, source, () => {
       under.remove();
       box.append(...[ring(src, l), h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, thumbLabel(source, lang))].filter((node) => !!node));
     }, () => show(others)));

@@ -995,7 +995,7 @@ step('a picture that fails late leaves the reader on the one in view', async () 
   }
 });
 
-step('a picture that never answers: a pin while waiting, no label, and the next aerial view after 12 s', async () => {
+step('a picture that never answers: no pin and no label while waiting, and the next aerial view after 12 s', async () => {
   const listings = Array.from({ length: 30 }, (_, i) => ({ ...one(at()), id: `hung000000${String(i).padStart(2, '0')}` }));
   const page = await visit({
     url: `${PAGE}?p=tudo`, listings,
@@ -1016,21 +1016,41 @@ step('a picture that never answers: a pin while waiting, no label, and the next 
   });
   const first = cards(page).first().locator('.lx-thumb');
   const last = cards(page).last().locator('.lx-thumb');
-  await first.locator('.lx-pin svg').waitFor();
-  assert.equal(await first.locator('.lx-photo__source, .lx-ring').count(), 0);
+  await first.locator('.lx-wait').waitFor();
+  assert.equal(await first.locator('.lx-pin, .lx-photo__source, .lx-ring').count(), 0);
   await first.locator(`img[src*="${ESRI}"].is-in`).waitFor({ timeout: 20000 });
   assert.equal(await first.locator('.lx-photo__source').innerText(), 'aérea');
-  assert.equal(await first.locator('.lx-pin').count(), 0);
+  assert.equal(await first.locator('.lx-pin, .lx-wait').count(), 0);
   assert.match(await last.locator('img').getAttribute('src'), new RegExp(CITY), 'off screen, the clock has not started');
   await cards(page).nth(10).locator('a').click();
   const hero = page.locator('.lx-hero-photo');
-  await hero.locator('.lx-under svg').waitFor();
+  await hero.locator('.lx-wait').waitFor();
   assert.equal(await hero.locator('.lx-photo__source').isVisible(), false);
   await page.waitForFunction(() => window.clocks.size === 1); // the hero's: the hidden list's have stopped
   await page.goBack();
   await cards(page).first().waitFor();
   await go(page, 'ajustes');
   await page.waitForFunction(() => window.clocks.size === 0);
+  await page.context().close();
+});
+
+step('on Hoje, a photo of the ad on its way is not a missing one, and one that never comes gives way to the aerial view', async () => {
+  const page = await visit({
+    ...HOME, listings: [flat('aaaaaaaaaaaa', { ...at(), area_private: 140, market: market(60), photos: ['https://fotos.invalid/a.jpg'] })],
+    prepare: async (p) => {
+      await p.addInitScript(() => {
+        const set = window.setTimeout.bind(window);
+        window.setTimeout = (run, ms, ...rest) => set(run, ms === 30000 ? 1500 : ms, ...rest);
+      });
+      await p.route('https://fotos.invalid/**', () => {});
+    },
+  });
+  const thumb = page.locator('[data-hoje] .lx-thumb').first();
+  await thumb.locator('.lx-wait').waitFor();
+  assert.equal(await thumb.locator('.lx-pin').count(), 0);
+  await thumb.locator(`img[src*="${CITY}"].is-in`).waitFor();
+  assert.equal(await thumb.locator('.lx-photo__source').innerText(), 'aérea');
+  assert.equal(await thumb.locator('.lx-wait, .lx-pin').count(), 0);
   await page.context().close();
 });
 

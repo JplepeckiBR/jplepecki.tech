@@ -190,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         extra("geocode", opened, lambda m, records, seconds: m.attach(records, client(), CACHE / "geo", seconds),
               lambda m: m.limit(CACHE / "geo"), began)
         extra("photos", opened, lambda m, records, seconds: pictures.update(
-            m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds)),
+            m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds,
+                     export.read(previous, export.OPEN).get("listings", []))),
             lambda m: m.limit(CACHE / "photos"), began)
         optional("street", lambda m: m.publish([*opened, *past], CACHE / "photos", args.saida))
     report = export.write(args.saida, previous, opened, past, status, merged, listed_on,

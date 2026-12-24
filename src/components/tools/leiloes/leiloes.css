@@ -119,6 +119,9 @@
 .lx-thumb img:not(.is-in), .lx-swipe img:not(.is-in) { opacity: 0; }
 .lx-pin { display: flex; flex-direction: column; align-items: center; gap: 2px; font: 9px/1.2 var(--font-mono); }
 .lx-pin svg { width: 24px; height: 24px; flex: none; }
+.lx-wait { position: absolute; inset: 0; background: linear-gradient(100deg, var(--rule) 35%, var(--sheet) 50%, var(--rule) 65%) 100% 0 / 300% 100%; animation: lx-wait 1.4s linear infinite; }
+@keyframes lx-wait { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .lx-wait { animation: none; } }
 .lx-ring { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.6); pointer-events: none; }
 .lx-photo__source { position: absolute; bottom: 0; left: 0; padding: 1px 6px; background: rgba(28, 31, 29, 0.84); color: #fff; font: 11px/1.5 var(--font-mono); }
 .lx-thumb .lx-photo__source { right: 0; padding: 0 2px; font-size: 9px; text-align: center; white-space: nowrap; }
@@ -193,8 +196,6 @@
 .lx-swipe { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .lx-swipe > a { position: relative; flex: 0 0 100%; scroll-snap-align: start; }
 .lx-swipe img { display: block; position: relative; width: 100%; height: 100%; object-fit: cover; }
-.lx-under { position: absolute; inset: 0; display: grid; place-items: center; background: var(--sheet); color: var(--ink-soft); }
-.lx-under svg { width: 40px; height: 40px; }
 .lx-hero-photo .lx-photo__source { right: 10px; bottom: 10px; left: auto; padding: 3px 9px; border-radius: 10px; }
 .lx-detail__buttons { position: absolute; top: 12px; right: 12px; left: 12px; display: grid; grid-template-columns: 44px 1fr 44px 44px; gap: 8px; pointer-events: none; }
 .lx-round { display: grid; width: 44px; height: 44px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: rgba(251, 248, 241, 0.95); color: var(--text-on-paper); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); pointer-events: auto; cursor: pointer; }

@@ -1,6 +1,6 @@
 # Photos: one picture per property
 
-Item 18 of the brief. Started 24 Dec 2026.
+Items 18 and 21 of the brief. Started 24 Dec 2026.
 
 **Next step if this stops:** see the first row that is not done.
 
@@ -9,6 +9,7 @@ Item 18 of the brief. Started 24 Dec 2026.
 | Page: a label on every photo, aerial view, map pin, "Ver no Street View" | done: PR 41, merged 24 Dec 2026 |
 | Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
 | Street photos (Mapillary) | done: `street.py`; waits for a token |
+| Profile listings, and photos that do not vanish (item 21) | in review: branch `leiloes/photos-profile` |
 | Photos inside editais and laudos | tested, no usable pictures (below); kept on branch `leiloes/photos-documents` |
 
 ## The stages
@@ -52,6 +53,43 @@ Add a row after each run that changes the stages. The numbers are in the run's l
   road) and 1 that could not be settled (Rua Santo Antônio 269, Campos: right street, number unproven; kept). One of the 13,
   Rua Presidente Nereu Ramos 265, rests on city records that disagree. That one and the 2 wrong ones joined the doubtful
   list, so from the next refresh they show the map pin: 13 aerial views and 15 pins on the same listings.
+
+## The listings in the buyer's profile (item 21)
+
+**All 9 have a picture, on the card and on the property screen.** On 24 Dec, 09:35 Rio, the three cards on Hoje were seen
+with only a map pin. The data was right: the refresh of 11:59 UTC had a picture for each. The cause was on the page:
+
+- While a picture was on its way, the card showed the same pin as a property that has no picture. The live page 0.3 s after
+  opening looks exactly like the check of 09:35; 1 to 2 s later all three pictures are there. A slow connection stretches that.
+- A photo of an ad had no time limit. If its site never answered, the pin stayed for good and the aerial view had no turn.
+- We cannot tell which of the two happened at 09:35. Both are fixed.
+
+Now a moving beige band says "loading", and the pin only says "no picture". A photo gets 30 s on the screen, then the next
+one or the aerial view takes its place. The aerial view was already drawn on cards.
+
+| Listing | Address | Picture | Why |
+|---|---|---|---|
+| `7beb76759e97` | Leblon, Av. Delfim Moreira 54 | aerial, exact number | The ad has no photo. It is offline (404), so the listing should leave at the next refresh |
+| `3cb8777d1b85` | Barra, R. Ernani Vasconcelos 115 | ad, 6 photos | The house, with 115 on its wall. Never lost in the data |
+| `b6811c509aa4` | Ipanema, Rua Redentor | ad, a promotional card | The ad's only picture: text over a wide aerial view. Neither the ad nor its edital gives the number, so there is no aerial view of the building |
+| `31bc62ed59e5` | Copacabana, Av. Atlântica 2172 | aerial, exact number | The auctioneers' union notice has no photo |
+| `0e653ccdca2c` | Barra, Av. Pepê 1208 | ad, 2 photos | The building's front |
+| `2a48d368753f` | Barra, Av. Pepê 1050 | ad, 6 photos | The first is the kitchen area, the second the street |
+| `712c35e93e52` | Ipanema, Prudente de Morais 1375 | Caixa | The building's front |
+| `b7d0dd7c5052` | Leblon, Av. Delfim Moreira 54, 401 | ad, 6 photos | The building's front |
+| `ef49bedfab6b` | Leblon, Timóteo da Costa 988 | ad, 6 photos | The plot from the street |
+
+## A photo does not vanish without a reason
+
+- When an ad is read without photos, `restore` puts back the ones it had, if one of the ads they came with is still a source.
+  They go through the same checks as any other photo.
+- Every open listing whose picture went away, or fell back to the aerial view, is logged with its reason: in the run's log,
+  and in `cobertura.json` under `photos.lost` as `{id: reason}`.
+- Reasons: `link morto`, `imagem recusada` (too small, a banner, a flat colour or a placeholder), `filtro` (refused by its file
+  name), `anúncio trocado` (its ad is no longer a source), `emprestada` (another ad no longer lends it), `posição` (the
+  aerial view went with the position), `leitura nova`.
+- **When a scraper stops taking photos that were wrong, raise `READING` in `photos.py`.** Otherwise `restore` brings them back.
+- In the refreshes of 24 Dec (03:31, 06:59 and 11:59 UTC) no listing that stayed open lost its photos.
 
 ## Coordinates
 
