@@ -67,7 +67,8 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 
 What changed since earlier runs, for the page's recap. Optional: without it the page says there is no comparison yet.
 
-`{since, changes: [{id, date, kind, from, to}]}`. `since` is the day comparisons started. `id` is an open listing in
+`{since, reading, changes: [{id, date, kind, from, to}]}`. `since` is the day comparisons started; changes dated that day
+are corrections of ours and are not shown. `reading` is the version of how we read prices and dates. `id` is an open listing in
 `leiloes.json`, `date` the day of the run that noticed the change, São Paulo time. At most one change a listing and run,
 kept for 8 days.
 
@@ -75,6 +76,7 @@ kept for 8 days.
 |---|---|
 | `preco` | The minimum of the same round fell by 1% or more, told by the same sites, which agree on it. Only this one has `from` and `to`, in reais |
 | `segunda` | Its first date passed, and a later one that was already known is next |
-| `rodada` | It got a date later than every one it had |
+| `rodada` | It got a date later than every one it had, the last of which is over or gone. Not when its sites disagree on the dates |
 
-New listings are not here: `first_seen` says it. A correction of ours to a price can look like a fall.
+New listings are not here: `first_seen` says it. A dearer price is not a change. **A correction of ours can look like a fall:** a PR that
+changes how prices or dates are read raises `READING` in `screener/history.py`, and the first run after it compares nothing.

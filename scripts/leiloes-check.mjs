@@ -144,7 +144,7 @@ async function work() {
 
 for (const width of [320, 390, 768, 1440]) {
   step(`every screen fits at ${width}px, in both languages`, async () => {
-    const changes = { since: '2026-12-24', changes: [{ id: 'aaaaaaaaaaaa', date: new Date().toISOString().slice(0, 10), kind: 'preco', from: 1800000, to: 1500000 }] };
+    const changes = { since: '2026-12-23', changes: [{ id: 'aaaaaaaaaaaa', date: new Date().toISOString().slice(0, 10), kind: 'preco', from: 1800000, to: 1500000 }] };
     const page = await visit({ width, ...HOME, hint: true, changes });
     for (const lang of ['pt', 'en']) {
       await go(page, 'ajustes');
@@ -663,15 +663,15 @@ step('legal warnings: in words, lower the maximum when they should, and a new on
 });
 
 step('one verdict a row, in words, and an uncertain one is never green', async () => {
-  const ids = ['room00000000', 'near00000000', 'over00000000', 'weak00000000', 'none00000000'];
+  const ids = ['room00000000', 'near00000000', 'over00000000', 'weak00000000', 'none00000000', 'tight0000000'];
   const fits = await property(one({ rounds: undefined }));
   const max = Number(await fits.locator('[data-max]').getAttribute('data-max'));
   await fits.context().close();
-  const listings = [one(), one({ price: Math.round(max * 1.05), rounds: undefined }), one({ price: 2900000, rounds: undefined }), one({ market: market(3) }), one({ market: undefined })]
+  const listings = [one(), one({ price: Math.round(max * 1.05), rounds: undefined }), one({ price: 2900000, rounds: undefined }), one({ market: market(3) }), one({ market: undefined }), one({ price: Math.round(max * 0.96), rounds: undefined })]
     .map((l, i) => ({ ...l, id: ids[i] }));
   const page = await visit({ url: `${PAGE}?p=tudo`, listings });
   await healthy(page, 'every verdict in a row');
-  const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none']];
+  const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^R\$\s?[\d,.]+\s(mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+\s(mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none'], ['tight', /^folga\scurta:\s+R\$\s?\d/, 'tight']];
   for (const [i, [state, words, look]] of expected.entries()) {
     const v = row(page, ids[i]).locator('.lx-verdict');
     assert.equal(await v.count(), 1);
@@ -828,7 +828,7 @@ step('Resumo: what is new, what changed, what comes next, and the same as a mess
     one({ id: 'new000000000', first_seen: today }), one({ id: 'week00000000', first_seen: ago(3) }),
     one({ id: 'drop00000000', first_seen: '2026-12-23' }), one({ id: 'soon00000000', first_seen: '2026-12-23', rounds: [{ n: 1, date: soon, min: 1500000 }] }),
   ];
-  const changes = { since: '2026-12-24', changes: [{ id: 'drop00000000', date: today, kind: 'preco', from: 1800000, to: 1500000 }] };
+  const changes = { since: '2026-12-23', changes: [{ id: 'drop00000000', date: today, kind: 'preco', from: 1800000, to: 1500000 }] };
   const page = await visit({ url: `${PAGE}?tela=resumo`, listings, changes, ready: '[data-part="best"] li' });
   const ids = (part) => page.locator(`[data-part="${part}"] li`).evaluateAll((all) => all.map((li) => li.dataset.id));
   const recent = today > '2026-12-26'; // the data starts on 2026-12-23

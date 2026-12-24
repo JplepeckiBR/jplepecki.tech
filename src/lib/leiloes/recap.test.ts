@@ -24,13 +24,13 @@ test('one verdict: fits, close, above, or nothing to say', () => {
   assert.equal(at(max * 0.8).mark, 'room');
   const thin = at(max * 0.95);
   assert.equal(thin.mark, 'tight', 'less than the 11% the value is usually off by');
-  assert.match(verdictText(thin, 'pt'), /^folga curta: R\$/);
+  assert.match(verdictText(thin, 'pt'), /^folga\scurta: R\$/);
   assert.equal(at(max * 1.05).mark, 'near');
   assert.equal(at(max * 1.3).mark, 'over');
   assert.equal(at(100, { market: undefined }).mark, 'none');
   const weak = at(max / 2, { flags: ['area_divergente'] });
   assert.equal(weak.weak, true);
-  assert.match(verdictText(weak, 'pt'), /^incerto: folga R\$ \d+ mil$/);
+  assert.match(verdictText(weak, 'pt'), /^incerto: folga R\$\s\d+\smil$/);
 });
 
 test('short money never says 1.000 mil', () => {
@@ -68,6 +68,7 @@ test('the recap: new, changed, next, best', () => {
   const week = recap(items, file, ctx, '2027-01-10', NOW, 'semana', ANY);
   assert.deepEqual(ids(week.fresh), ['today', 'week']);
   assert.equal(week.changes.length, 2, 'one line a listing, the latest change');
+  assert.equal(recap(items, { ...file, since: '2027-01-10' }, ctx, '2027-01-10', NOW, 'semana', ANY).changes.length, 0, 'the day it started');
   // The first day of the data has nothing to be compared with.
   assert.equal(recap(items, null, ctx, '2026-12-23', '2026-12-23 09:00', 'dia', ANY).fresh, null);
 
