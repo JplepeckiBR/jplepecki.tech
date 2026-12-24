@@ -674,7 +674,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     # The sale is described by the offer whose terms are shown, then by others of that same sale: another court
     # case's auctioneer, notice or debts say nothing about this one.
     if lead:
-        cases = {_case_number(x) for x in ([lead] if lead.case_number else best) if x.case_number}
+        # A lead without a case takes the one of the ads that could be its sale: undated, or on one of its days.
+        days = {d[:10] for d in (lead.date_1, lead.date_2) if d}
+        near = [lead] if lead.case_number else [
+            x for x in best if not (x.date_1 or x.date_2) or days & {x.date_1[:10], x.date_2[:10]}]
+        cases = {_case_number(x) for x in near if x.case_number}
         same_sale = [lead] + [x for x in best if x is not lead and (not x.case_number or cases == {_case_number(x)})]
     else:
         same_sale = best
@@ -711,7 +715,10 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         if differ([v for _, v in said]):
             disputed.add(name)
             if not lead or said[0][0] is not lead:
-                return None
+                # An "appraisal" that only repeats the ad's own price does not dispute one stated apart from it.
+                said = [(x, v) for x, v in said if name == "appraisal" and v not in (x.price_1, x.price_2)]
+                if not said or differ([v for _, v in said]):
+                    return None
         x, v = said[0]
         if x.origin.get(name, "anuncio") != "anuncio":
             origin[name] = x.origin[name]

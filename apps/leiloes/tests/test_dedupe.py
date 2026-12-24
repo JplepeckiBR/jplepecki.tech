@@ -518,3 +518,11 @@ def test_a_clean_picture_goes_before_one_under_a_banner():
     clean = _broker("Grupo Lance", price_1=50_000, matricula="8", photos=["https://cdn.grupolance.com.br/b.jpg"])
     [record], _ = dedupe([banner, clean], NOW)
     assert record["photos"] == ["https://cdn.grupolance.com.br/b.jpg", "https://www.rafaelcoutinho.lel.br/a.jpg"]
+
+
+def test_a_price_copied_as_appraisal_does_not_hide_the_stated_one():
+    lead = _broker("Leiloeiro Público", price_1=300_000, date_1="2027-01-04 08:00", matricula="8")
+    stated = _broker("Rymer Leilões", price_1=300_000, appraisal=400_000, matricula="8")
+    copied = _broker("Portella Leilões", price_1=300_000, appraisal=300_000, matricula="8")
+    [record], _ = dedupe([lead, stated, copied], NOW)
+    assert record["appraisal"] == 400_000 and "preco_divergente" in record["flags"]
