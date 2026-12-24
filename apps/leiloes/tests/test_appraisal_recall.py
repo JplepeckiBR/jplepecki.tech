@@ -59,3 +59,9 @@ def test_leilaopro_value_on_the_next_line():
     x = leilaopro.parse_detail(html, "https://www.rafaelcoutinho.lel.br/leilao/x/lote_id/1", "Rafael Coutinho", {},
                                today="2026-12-23")
     assert x.appraisal == 11_000_000
+
+
+def test_stated_second_minimum_beats_the_legal_floor():
+    text = d.fold("Preço vil: inferior a 50% do valor da avaliação. AVALIAÇÃO: R$ 600.000,00. "
+                  "LANCE MÍNIMO NO 2º LEILÃO: R$ 450.000,00.")
+    assert d.rounds(text, 600000)["price_2"] == 450000

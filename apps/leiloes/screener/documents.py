@@ -513,16 +513,16 @@ def rounds(folded: str, value: float | None) -> dict:
                 continue
             second.append(number(m.group(1)))
     percent = _only(second)
-    if value and percent and 30 <= percent < 100:
+    explicit = []
+    for m in _SECOND.finditer(folded):
+        found = re.match(rf"[^$]{{0,90}}?{_MONEY}", folded[m.end():])
+        if found and number(found.group(1)) >= 1000:
+            explicit.append(number(found.group(1)))
+    # A minimum the notice states beats one worked out from a percentage, which may only be the legal floor.
+    if price := _only(explicit):
+        out["price_2"] = price
+    elif value and percent and 30 <= percent < 100:
         out["price_2"] = round(value * percent / 100, 2)
-    else:
-        explicit = []
-        for m in _SECOND.finditer(folded):
-            found = re.match(rf"[^$]{{0,90}}?{_MONEY}", folded[m.end():])
-            if found and number(found.group(1)) >= 1000:
-                explicit.append(number(found.group(1)))
-        if price := _only(explicit):
-            out["price_2"] = price
     return {k: v for k, v in out.items() if v}
 
 
