@@ -2,10 +2,9 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
-**Next step if this stops:** the video is rehearsed on the live site with the data of 24 Dec 2026, 06:59 UTC (87.8 s) and
-reviewed; the review's points are fixed. It waits for one fix on the page (redesign session): the neighbourhood filter ignores
-the city, so a house in Flamengo, Maricá, is counted in Alto padrão (73 instead of 72) and in Flamengo (5 instead of 4). The
-script refuses to film until that is right. Then: final take, copy the files, PR of `leiloes/round3-video`, check of the live page.
+**All three items are done.** The final video was recorded on the live site on 24 Dec 2026, 10:05 UTC, with the 06:59 data
+(88.4 s, 7.2 and 7.0 MB), after the neighbourhood filter learned to look at the city (PR 51). A reviewer who had not made it
+checked it twice. Nobody has judged the voice by ear.
 
 **The example is a 121 m² flat in Flamengo, not Barra as the brief asks.** No Barra listing that fits its maximum bid survived a
 full reading of its court notice. This one's notice was read on 24 Dec: whole flat, empty according to the doorman, debts paid
@@ -22,7 +21,7 @@ Ruled out: `df853eecf536` (2022 appraisal will be updated; perhaps only rights t
 |---|---|---|
 | 11 | Photos with their source written on them | live (PR 25) |
 | 10 | Sites whose rules name only AI crawlers | live (PR 25) |
-| 12 | Final video | rehearsed and reviewed; waits for the city fix in the neighbourhood filter |
+| 12 | Final video | recorded and reviewed; published with the PR of `leiloes/round3-video` |
 
 ## Photos
 
