@@ -161,7 +161,7 @@ function rows(l: Listing, lang: Lang, list: [string, Value, (Node | string)?][])
     out.append(h('div', {},
       h('dt', {}, label ?? t(lang, field as Key)),
       h('dd', {}, value,
-        from && h('span', { class: 'lx-from', title: t(lang, 'provenance', { from: t(lang, `from_${from}`) }) }, t(lang, `from_${from}`))),
+        from && h('span', { class: 'lx-from', title: from === 'predio' ? t(lang, 'provenanceBuilding') : t(lang, 'provenance', { from: t(lang, `from_${from}`) }) }, t(lang, `from_${from}`))),
     ));
   }
   return out.childElementCount > 0 && out;

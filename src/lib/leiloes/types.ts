@@ -90,7 +90,7 @@ export interface Listing {
   luxury?: boolean;
   flags?: Flag[];
   market?: Market;
-  origin?: Record<string, 'edital' | 'matricula' | 'calculado'>;
+  origin?: Record<string, 'edital' | 'matricula' | 'laudo' | 'predio' | 'calculado'>;
   first_seen?: string;
 }
 
