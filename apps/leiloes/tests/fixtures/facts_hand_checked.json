@@ -1,0 +1,308 @@
+[
+ {
+  "source": "Rymer Leilões",
+  "url": "https://www.rymerleiloes.com.br/oferta/leilao/imoveis/casas/108/id-1196/predio-na-barra-da-tijuca",
+  "kind": "casa",
+  "text": "dependências do imóvel. Estado de conservação: Trata-se de construção com cerca de 10 anos, em ótimo estado de conservação",
+  "truth": {
+   "apparent_age": 10
+  },
+  "not_read": [
+   "apparent_age"
+  ]
+ },
+ {
+  "source": "Ricart Leilões",
+  "url": "https://www.ricartleiloes.com.br/eventos/leilao/apartamento-em-copacabana/lote/159/apartamento-em-copacabana-lote-1",
+  "kind": "apartamento",
+  "text": "residencial. Possui 112m² de área; uma sala; uma antessala; três quartos sociais (um deles é suíte); um quarto de empregada; um lavabo; quatro banheiros (uma suíte, um lavabo, um banheiro social e um banheiro de serviço). O prédio possui portaria […] nº 302 do edifício na Rua Bulhões de Carvalho 632, com direito a uma vaga na garagem, e 0,030329 do terreno. Inscrição",
+  "truth": {
+   "bedrooms": 3,
+   "suites": 1,
+   "bathrooms": 3,
+   "parking": 1
+  },
+  "not_read": [
+   "bathrooms"
+  ]
+ },
+ {
+  "source": "Grupo Lance",
+  "url": "https://www.grupolance.com.br/rj/rio-de-janeiro/imoveis/apartamentos/apartamento-78m2-2-quartos-copacabana-rio-de-janeiro-rj-27724",
+  "kind": "apartamento",
+  "text": "7.327,78 ATUALIZADO ATÉ NOVEMBRO DE 2026. . Apartamento, 78m², 2 quartos, Copacabana, Rio de Janeiro/RJ",
+  "truth": {
+   "bedrooms": 2
+  }
+ },
+ {
+  "source": "Paulo Botelho",
+  "url": "https://www.paulobotelholeiloeiro.com.br/leiloes/bens-imoveis-1502-a-2202-2202-a-2302-rj-2027-11h-383544/16044",
+  "kind": "apartamento",
+  "text": "situado na Estrada da Gávea, nº 681, São Conrado/RJ, com direito a uma vaga de garagem, localizada no subsolo, e […] Registro de Imóveis do Rio de Janeiro. O imóvel tem sala, 4 quartos, 3 banheiros, copa-cozinha, sala de jantar,",
+  "truth": {
+   "bedrooms": 4,
+   "bathrooms": 3,
+   "parking": 1
+  }
+ },
+ {
+  "source": "Sindicato dos Leiloeiros RJ",
+  "url": "https://sindicatodosleiloeirosrj.com.br/editais/apartamento-de-61-m%c2%b2-na-barra-da-tijuca/",
+  "kind": "apartamento",
+  "text": "AMOROSO LIMA, 65, APARTAMENTO 308 – BARRA DA TIJUCA, com direito a 1 vaga de garagem no 1º ou 2º subsolo, na Freguesia […] foi construído um prédio que tomou o nº 81 pela Rua Mastro José Siqueira (destinado ao clube Náutico Esportivo) que teve o seu habite-se em 08/01/1986",
+  "truth": {
+   "parking": 1
+  }
+ },
+ {
+  "source": "Mondaini Leilões",
+  "url": "https://www.mondainileiloes.com.br/detalhes-leil%C3%A3o?id=08691560-0ae8-487c-b285-de91715ba6bb",
+  "kind": "apartamento",
+  "text": "CEP 22031-011. Conforme edital o imóvel possui 78m². Apartamento com 2 quartos. . Apartamento - R. Figueiredo",
+  "truth": {
+   "bedrooms": 2
+  }
+ },
+ {
+  "source": "Rafael Coutinho",
+  "url": "https://www.rafaelcoutinho.lel.br/leilao/apartamento-38-m2-na-quadra-da-praia-de-copacabana-rj-rua-paula-freitas-32-apto-203-ed-country-pague-em-ate-60-vezes/lote_id/427",
+  "kind": "apartamento",
+  "text": "área privativa aproximada de 38 m², distribuído em sala, dormitório e banheiro conjugados e cozinha integrada, integrante",
+  "truth": {
+   "bedrooms": 1,
+   "bathrooms": 1
+  },
+  "not_read": [
+   "bedrooms",
+   "bathrooms"
+  ]
+ },
+ {
+  "source": "Portella Leilões",
+  "url": "https://www.portellaleiloes.com.br/oferta/leilao/imoveis/casas/3821/id-3821/casa-na-barra-da-tijuca-lote-364",
+  "kind": "casa",
+  "text": "da Tijuca . Rua Dina Sfat (Atriz), nº 50 - Casa 02 com direito a 1 vaga de garagem coberta, situada na área externa. […] fica averbada a construção do imóvel, tendo sido o “habite-se” concedido em 05/01/12.",
+  "truth": {
+   "parking": 1,
+   "built": 2012
+  }
+ },
+ {
+  "source": "Sindicato dos Leiloeiros RJ",
+  "url": "https://sindicatodosleiloeirosrj.com.br/editais/sala-e-apartamento-na-barra-da-tijuca/#1",
+  "kind": "apartamento",
+  "text": "180, Bloco 02, Apartamento 1610, Barra da Tijuca, com direito a 1 (uma) vaga de garagem situada indistintamente, […] sob a matrícula nº 3.106.375-3, com área de 60m2. Apartamento residencial, fundos, idade 2009. Da Localização: Condomínio",
+  "truth": {
+   "parking": 1,
+   "built": 2009
+  }
+ },
+ {
+  "source": "Paulo Botelho",
+  "url": "https://www.paulobotelholeiloeiro.com.br/leiloes/bens-imoveis-1502-a-2202-2202-a-2302-rj-2027-11h-383544/16045",
+  "kind": "apartamento",
+  "text": "Avenida Gastão Senges, 395, apto. 703, Barra da Tijuca, Rio de Janeiro/RJ . Apartamento 703 do empreendimento “MEDITERRÂNEO FLAT” na Avenida Gastão Senges com o nº 395 na Freguesia de Jacarepaguá e a",
+  "truth": {}
+ },
+ {
+  "source": "Mondaini Leilões",
+  "url": "https://www.mondainileiloes.com.br/detalhes-leil%C3%A3o?id=d53ee196-0c81-480d-836c-675cccda13c4",
+  "kind": "apartamento",
+  "text": "Rio de Janeiro/RJ, CEP 22081-010. Conforme edital direito a 1 vaga de garagem . Apartamento - R. Souza",
+  "truth": {
+   "parking": 1
+  }
+ },
+ {
+  "source": "Sold",
+  "url": "https://www.sold.com.br/oferta/cobertura-484m2-4-vagas-barra-da-tijuca-rio-de-janeiro-rj-entrada-30-240x-4504816",
+  "kind": "apartamento",
+  "text": "alterado na Av. 04), com Habite-se averbado na Av. 06 e direito a 04 (quatro) vagas de garagem de nºs 03, 04, 15 e 16, situadas",
+  "truth": {
+   "parking": 4
+  }
+ },
+ {
+  "source": "Paulo Botelho",
+  "url": "https://www.paulobotelholeiloeiro.com.br/leiloes/bens-imoveis-1502-a-2202-2202-a-2302-rj-2027-11h-383544/16090",
+  "kind": "casa",
+  "text": "RUA JOAQUIM TOURINHO, 43 (CASA), PECHINCHA, RIO DE JANEIRO/RJ . Rua Joaquim Tourinho, lote 6 do PA 34.375, lado ímpar, distante 34,525m do meio da curva de concordância da Rua Joaquim Tourinho, lado",
+  "truth": {}
+ },
+ {
+  "source": "D1Lance",
+  "url": "https://d1lance.com.br/lote/charitas-niteroirj/2642",
+  "kind": "apartamento",
+  "text": "ordem das respectivas preferências (art. 908-CPC). Custos mensais IPTU: R$ 446,33 Descrição da matrícula Fração […] corresponderá ao apartamento nº 804, do bloco \"B”, com direito ao uso de 02 vagas de garagem de nºs 39/01 do Edifício […] inscrição nº. 213.148-0. Planta Aprovada em 08/10/04. Boletim de Aceite nº. 46.742 de 02/04/08. Petição nº. 80/3504/04.",
+  "truth": {
+   "parking": 2,
+   "iptu": 5355.96,
+   "built": 2008
+  },
+  "not_read": [
+   "iptu",
+   "built"
+  ]
+ },
+ {
+  "source": "Portella Leilões",
+  "url": "https://www.portellaleiloes.com.br/oferta/leilao/imoveis/apartamentos/3829/id-3829/apartamento-no-meier-lote-7",
+  "kind": "apartamento",
+  "text": "Couto, nº 763 - Bloco 2 - Apto 403 Apartamento com 59m², sala e 03 quartos. OBS.: A referida avaliação […] mede 215,50m, zero nos fundos e 261,50m à esquerda. Habite-se de 18.12.1972 averbado em 19.07.1973. PROPRIETÁRIA:",
+  "truth": {
+   "bedrooms": 3,
+   "built": 1972
+  }
+ },
+ {
+  "source": "Leilão Brasil",
+  "url": "http://www.leilaobrasil.com.br/eventos/leilao/casa-em-sao-goncalo-rj/lote/24230/casa-em-sao-goncalo-rj",
+  "kind": "casa",
+  "text": "Casa em São Gonçalo/RJ . Imóvel localizado na Rua Dr. Francisco Portela, nº 639 casa i. no 4º distrito deste município, com a respectiva fração ideal de 77,20/232,00 avos. Medindo: 9,00 m de frente",
+  "truth": {}
+ },
+ {
+  "source": "Paulo Botelho",
+  "url": "https://www.paulobotelholeiloeiro.com.br/leiloes/bens-imoveis-1502-a-2202-2202-a-2302-rj-2027-11h-383544/16060",
+  "kind": "casa",
+  "text": "uma varanda, uma sala, uma cozinha, uma circulação, dois quartos, três banheiros, uma área de serviço e uma",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 3
+  }
+ },
+ {
+  "source": "Sindicato dos Leiloeiros RJ",
+  "url": "https://sindicatodosleiloeirosrj.com.br/editais/apartamento-em-inhauma-4/",
+  "kind": "apartamento",
+  "text": "posicionado em condomínio residencial, de fundos, 45m2 de área edificada, construído em 1971, em região considerada de",
+  "truth": {
+   "built": 1971
+  }
+ },
+ {
+  "source": "Biasi Leilões",
+  "url": "https://www.biasileiloes.com.br/lotes/66241/apartamento-no-condominio-villagio-do-campo-iv-em-campo-grande-rio-de-janeiro-rj",
+  "kind": "apartamento",
+  "text": "Janeiro/RJ, integrante do Condomínio Villagio do Campo IV, com direito a 01 vaga de estacionamento de veículo de passeio, externa […] Construção averbada sob o AV-8 da citada matricula, com habite-se em 29/05/2012. -x-x CADASTRO: O imóvel",
+  "truth": {
+   "parking": 1,
+   "built": 2012
+  }
+ },
+ {
+  "source": "Sindicato dos Leiloeiros RJ",
+  "url": "https://sindicatodosleiloeirosrj.com.br/editais/imovel-no-encantado-rua-joaquim-martins-no-75/",
+  "kind": "apartamento",
+  "text": "aptº nº202 no Bairro de Encantado, Rio de Janeiro/RJ. Construção em padrão antigo, datado do ano de 1956, na via pública. Utilização",
+  "truth": {
+   "built": 1956
+  }
+ },
+ {
+  "source": "PW Leilões",
+  "url": "https://www.pwleiloes.com.br/lote/caixa-economica-federal-leilao-online/16481/",
+  "kind": "apartamento",
+  "text": "48,9 M2 DE ÁREA TOTAL, 48,9 M2 DE ÁREA PRIVATIVA, 2 quartos, A.SERV, WC, SL, COZINHA, 1 VAGA DE GARAGEM. IPTU: 255130 MATRÍCULA nº",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 1,
+   "parking": 1
+  }
+ },
+ {
+  "source": "PW Leilões",
+  "url": "https://www.pwleiloes.com.br/lote/caixa-economica-federal-leilao-online/16498/",
+  "kind": "apartamento",
+  "text": "DAS AGUAS - AVENIDA ABILIO AUGUSTO TAVORA N. 6045 APTO. 202 BL 03 PAV 02 LT 01. CABUCU APARTAMENTO, […] 100,91 M2 DE ÁREA TOTAL, 40,54 M2 DE ÁREA PRIVATIVA, 2 quartos, WC, SL, COZINHA. IPTU: 9522841 MATRÍCULA",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 1,
+   "floor": "2º pavimento"
+  }
+ },
+ {
+  "source": "Franco Leilões",
+  "url": "https://www.francoleiloes.com.br/lote/leilao-caixa-economica/11042/",
+  "kind": "apartamento",
+  "text": "50,41 m2 de área total, 50,41 m2 de área privativa, 2 quartos, WC, sl, cozinha, 1 vaga de garagem. IPTU: 34651869 Matrícula […] teve sua construção concluída, tendo sido o \"habite-se\" concedido em 01/03/2023.",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 1,
+   "parking": 1,
+   "built": 2023
+  }
+ },
+ {
+  "source": "Rio Leilões",
+  "url": "https://www.rioleiloes.com.br/leilao/index/leilao_id/104247/lote/235598",
+  "kind": "apartamento",
+  "text": "Apartamento 402 com área oficialmente edificada de 86 m², direito a 01 vaga na garagem no subsolo ou pavimento de […] residente AV-1-65955-DATA DO HA para o apt” objeto 06/07/1988. Rio, 05 o habite-se concedido",
+  "truth": {
+   "parking": 1,
+   "built": 1988
+  },
+  "not_read": [
+   "built"
+  ]
+ },
+ {
+  "source": "D1Lance",
+  "url": "https://d1lance.com.br/lote/campo-grande-rio-de-janeirorj/2482",
+  "kind": "apartamento",
+  "text": "23045-190 Área privativa: 105,04 m² (conforme matrícula) Vagas de garagem: 1 (conforme matrícula) Matrícula: nº 9439 no 12º […] total de 144,2757m². Av.11: construção concluída, habite-se concedido em 16/08/2017. Avisos importantes - Tratando-se",
+  "truth": {
+   "parking": 1,
+   "built": 2017
+  }
+ },
+ {
+  "source": "Portal Zuk",
+  "url": "https://www.portalzuk.com.br/imovel/rj/teresopolis/albuquerque/estrada-dinamarca-161/38633-243450",
+  "kind": "casa",
+  "text": "Casa - Albuquerque . Casa, situada na Estrada Dinamarca, n° 161, Albuquerque. Área de terreno: 4.065,00m², Área construída estimada: 634,64m². Imóvel objeto da matrícula 17.780 do 3° Ofício de",
+  "truth": {}
+ },
+ {
+  "source": "PW Leilões",
+  "url": "https://www.pwleiloes.com.br/lote/caixa-economica-federal-leilao-online/16571/",
+  "kind": "apartamento",
+  "text": "APARTAMENTO, 47 M2 DE ÁREA TOTAL, 47,31 M2 DE ÁREA PRIVATIVA, 2 quartos, WC, SL, COZINHA. IPTU: 35173491 MATRÍCULA",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 1
+  }
+ },
+ {
+  "source": "Franco Leilões",
+  "url": "https://www.francoleiloes.com.br/lote/leilao-caixa-economica/10931/",
+  "kind": "apartamento",
+  "text": "Apartamento, 38 m2 de área total, 38 m2 de área privativa, 2 quartos, WC, sl, cozinha. IPTU: 3517567-8 Matrícula […] teve sua construção concluída, tendo sido o habite-se concedido em 19/09/2025.",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 1,
+   "built": 2025
+  }
+ },
+ {
+  "source": "PW Leilões",
+  "url": "https://www.pwleiloes.com.br/lote/caixa-economica-federal-leilao-online/16553/",
+  "kind": "apartamento",
+  "text": "58,81 M2 DE ÁREA TOTAL, 46,58 M2 DE ÁREA PRIVATIVA, 2 quartos, WC, SL, COZINHA. IPTU: 34013896 MATRÍCULA",
+  "truth": {
+   "bedrooms": 2,
+   "bathrooms": 1
+  }
+ },
+ {
+  "source": "Rafael Coutinho",
+  "url": "https://www.rafaelcoutinho.lel.br/leilao/apartamento-202-bloco-13-conjunto-residencial-primavera-rua-teixeira-de-souza-duque-de-caxias-rj-pagamento-a-vista/lote_id/463",
+  "kind": "apartamento",
+  "text": "Circunscrição do Registro de Imóveis de Duque de Caxias/RJ. Apartamento de dois quartos em condomínio fechado de […] pela Rodovia Washington Luís e pela Avenida Brasil. Bloco 13, no segundo andar. Valor de entrada baixo,",
+  "truth": {
+   "bedrooms": 2,
+   "floor": "2º andar"
+  }
+ }
+]

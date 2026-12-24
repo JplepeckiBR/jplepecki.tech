@@ -172,6 +172,8 @@ def parking(text: str) -> int | None:
             return _count(m.group(1)) or None
     if re.search(r"(?<!n[ãa]o tem )(?<!sem )\b(?:com|possui|direito (?:ao uso de |[aà] ))\s*(?:uma\s+)?vaga\b", text, re.I):
         return 1
+    if m := re.search(r"\bvagas(?:\s+de\s+garagem)?\s*:\s*(\d{1,2})\b", text, re.I):
+        return int(m[1]) or None
     # "sala, 2 quartos + vaga", "apartamento e vaga de garagem"
     if re.search(r"(?:\+|\be)\s*(?:uma\s+)?vaga\b(?!\s+(?:de|para)\s+(?:visit|defic|idos|mor))", text, re.I):
         return 1

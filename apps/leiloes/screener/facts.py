@@ -99,6 +99,10 @@ def floor(folded: str) -> str:
             add(m[2], m[3])
     for m in re.finditer(rf"\bimovel composto pelo {_LEVEL}", folded):
         add(m[1], m[2])
+    for m in re.finditer(rf"\bbloco \w{{1,3}}, no {_LEVEL}", folded):  # "Bloco 13, no segundo andar"
+        add(m[1], m[2])
+    for m in re.finditer(r"\bapto?\.? \d{2,4} bl\w*\.? \w{1,3} pav\.? (\d{1,2})\b", folded):  # "APTO. 202 BL 03 PAV 02"
+        add(m[1], "pavimento")
     storeys = [f for f in found if f.endswith("andar")]
     return _only(storeys or found) or ""
 
@@ -119,7 +123,8 @@ _PERMIT = rf"\bhabite-?\s?se\b[\"”']?(?:(?!process|protocol)[^.;]){{0,75}}?\b(
 _PERMIT_NUMBER = r"\bhabite-?\s?se\b[\"”']*\s*(?:1a via\s*)?(?:de\s+)?n\.?\s?[o.]?\.?\s*\d{1,6}/((?:19|20)\d\d|\d\d)(?![\d/])"
 # What an appraiser compared the property with, or what was done to it later.
 _NOT_THIS = re.compile(r"\b(?:amostras?|comparativ\w+|similar\w*|paradigma|reform\w+|modernizad\w+|ampliad\w+|vizinh\w+"
-                       r"|muro)\b[^.;,]{0,40}$|\b(?:piscina|garage\w*)\s*$")
+                       r"|muro)\b[^.;,]{0,40}$|\b(?:piscina|garage\w*)\s*$"
+                       r"|\bque teve (?:o )?seu\s*$")  # "foi construído o nº 81 da outra rua, que teve o seu habite-se"
 
 
 def _century(year: str, now: int) -> int:
