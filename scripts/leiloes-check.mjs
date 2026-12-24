@@ -435,12 +435,13 @@ step('a property: safe links, text stays text, nothing empty is listed, settings
   const max = async () => Number(await page.locator('[data-max]').getAttribute('data-max'));
   const before = await max();
   await detail(page).getByRole('button', { name: 'Mudar as configurações' }).click();
-  assert.equal(await page.locator('[data-reno="1200"]').getAttribute('aria-pressed'), 'true');
-  await page.locator('[data-reno="0"]').click();
-  assert.equal(await page.locator('[data-settings] [name="renovationPerM2"]').inputValue(), '0');
+  assert.equal(await page.locator('[data-reno="2000"]').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-reno="1000"]').click();
+  assert.equal(await page.locator('[data-settings] [name="renovationPerM2"]').inputValue(), '1000');
   await page.goBack();
   await detail(page).waitFor();
   assert.ok((await max()) > before);
+  assert.match(await page.locator('[data-reno-used]').innerText(), /simples, R\$\s1\.000 por m²/);
   assert.equal(await page.locator('[data-custom]').isVisible(), true);
   await page.locator('[data-custom]').click();
   await page.locator('[data-reset]').click();
@@ -463,7 +464,7 @@ step('every setting shows its default, is kept, and moves the lists', async () =
   await go(page, 'ajustes');
   assert.equal(await page.locator('[data-settings] .lx-field').count(), 13);
   assert.equal(await page.locator('[data-settings] .lx-field small').filter({ hasText: /^padrão \S/ }).count(), 13);
-  for (const value of [0, 800, 1200, 2000]) assert.equal(await page.locator(`[data-reno="${value}"]`).count(), 1);
+  assert.deepEqual(await page.locator('[data-reno]').evaluateAll((all) => all.map((b) => b.dataset.reno)), ['1000', '2000', '3000']);
   await page.context().close();
 });
 

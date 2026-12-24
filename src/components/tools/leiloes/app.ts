@@ -1,5 +1,5 @@
 // State, loading, the four screens and the property screen.
-import { DEFAULTS, HOLD_RANGE, estimate } from '../../../lib/leiloes/estimate';
+import { DEFAULTS, HOLD_RANGE, RENOVATIONS, estimate } from '../../../lib/leiloes/estimate';
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import {
@@ -797,7 +797,6 @@ root.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => b.addEventLis
   change({ [field]: list.includes(value) ? list.filter((v) => v !== value) : [...list, value] } as Partial<Filters>);
 }));
 
-const RENOVATION = [0, 800, 1200, 2000] as const;
 /** Renovation comes first, with its own buttons; then what moves the maximum bid most. */
 const SETTING_ORDER: Exclude<keyof Settings, 'renovationPerM2'>[] = [
   'holdMonths', 'hurdleMonth', 'flagPremiumMonth', 'askingDiscount', 'sellingCost', 'commission', 'itbi', 'registry',
@@ -835,18 +834,18 @@ function renderSettings() {
   const field = (key: keyof Settings, input: HTMLElement, label: (Node | string)[]) => h('label', { class: 'lx-field' },
     h('span', {}, ...label), input, h('small', {}, t(lang, 'set_default', { v: DEFAULTS[key] === null ? t(lang, 'automatic') : shownNumber(DEFAULTS[key]!) })));
 
-  const presets = RENOVATION.map((value) => h('button', { type: 'button', class: 'lx-option', 'data-reno': value, click: () => {
+  const presets = RENOVATIONS.map((value) => h('button', { type: 'button', class: 'lx-option', 'data-reno': value, click: () => {
     cancelTyped('renovationPerM2');
     applySettings({ ...settings, renovationPerM2: value });
     other.value = shownNumber(value);
     paint();
-  } }, h('strong', {}, t(lang, `reno_${value}`)), h('span', {}, `${fmt.money(value, lang)}${value === 2000 ? '+' : ''}`)));
+  } }, h('strong', {}, t(lang, `reno_${value}`)), h('span', {}, `${fmt.money(value, lang)}/m²`)));
   const paint = () => presets.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.reno) === settings.renovationPerM2)));
   const other = settingInput('renovationPerM2', paint);
   paint();
 
   $('[data-settings]').replaceChildren(
-    h('fieldset', {}, h('legend', {}, t(lang, 'reno_title')), h('div', { class: 'lx-reno' }, ...presets)),
+    h('fieldset', {}, h('legend', {}, t(lang, 'reno_title')), h('div', { class: 'lx-reno' }, ...presets), h('p', { class: 'lx-meta' }, t(lang, 'reno_3000_note'))),
     field('renovationPerM2', other, [t(lang, 'reno_other')]),
     ...SETTING_ORDER.map((key) => {
       if (key !== 'holdMonths') return field(key, settingInput(key), [t(lang, `set_${key}`)]);

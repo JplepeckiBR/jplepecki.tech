@@ -15,6 +15,7 @@
 | 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
 | | Daily refresh | works by hand; first scheduled start seen 24 Dec, 15:54 UTC, skipped as the data was fresh; a full automatic refresh not yet seen | this one |
 | 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
+| 22 | Renovation presets R$ 1,000 / 2,000 / 3,000, default 2,000 | in PR; "Melhores negócios" goes from 6 to 1 and Flip rápido from 382 to 11 (`apps/leiloes/docs/estimate.md`) | items 22 and 23 |
 | 7 | Everything on GitHub | done with this PR (68) | all |
 
 ## Numbers (24 Dec, 15:08 UTC)
@@ -67,7 +68,7 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 
 ## Questions for JP
 
-- Renovation at R$ 1,200/m² decides most results: at R$ 800, "Melhores negócios" goes from 6 to 18; at R$ 600, to 35. What do a simple and a full renovation really cost?
+- Renovation now follows the buyer's answer (default R$ 2,000/m², item 22). A full, furnished renovation should also raise the resale price or the rent; the sum ignores that. By how much?
 - The page says "cabem no seu lance máximo", as the brief asks. After the check above, would "passam na primeira conta" be more honest?
 - Do you want street photos from Mapillary? It needs a free token saved as the secret `MAPILLARY_TOKEN`.
 - Please listen to the video before sharing it: the voice is synthetic and nobody has judged it by ear.

@@ -171,8 +171,9 @@
 
 /* ---- settings ---- */
 [data-settings] { display: grid; gap: 16px; }
-.lx-reno { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.lx-reno .lx-option { min-height: 64px; }
+.lx-reno { display: grid; gap: 8px; }
+.lx-reno + .lx-meta { margin: 8px 0 0; }
+.lx-reno .lx-option { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
 .lx-field small { color: var(--ink-soft); font: 12px/1.5 var(--font-mono); }
 .lx-block > .lx-btn { align-self: flex-start; }
 .lx-menu { overflow: hidden; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
@@ -355,9 +356,9 @@
   .lx-row__main strong, .lx-row__deal > strong { font-size: 18px; }
   .lx-explore__top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 24px; }
   .lx-bar { grid-column: 1 / -1; grid-template-columns: 230px 260px 160px; }
-  .lx-reno { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   [data-settings] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   [data-settings] > fieldset { grid-column: 1 / -1; }
+  .lx-reno { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lx-field { align-content: start; }
   .lx-dialog { width: 480px; height: 100%; max-height: 100dvh; margin: 0 0 0 auto; border-radius: 0; }
 

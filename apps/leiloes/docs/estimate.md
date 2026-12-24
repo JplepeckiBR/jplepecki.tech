@@ -48,7 +48,7 @@ Sem área, preço ou preço de referência, **não há estimativa**. Também nã
 | ITBI | do município | Tabela abaixo |
 | Registro e cartório | 1% do lance | Aproximação. A tabela real é por faixas |
 | Dívidas não informadas | reserva de 5% do lance mínimo atual | Metade para IPTU, metade para condomínio. Se o anúncio traz o valor, usamos o valor |
-| Reforma | R$ 1.200 por m² | Escolha nossa, para uma reforma simples: cerca de metade do custo de construir novo ([CUB-RJ](https://www.sinduscon-rio.com.br/wp/servicos/custo-unitario-basico/), R$ 2.484/m² em nov/2026). Não há índice oficial de reforma. Terreno não tem reforma |
+| Reforma | R$ 2.000 por m² ("média") | Informada em 24/12/2026 por quem compra e reforma: simples R$ 1.000, média R$ 2.000, completa e mobiliada R$ 3.000 (com armários embutidos, sofás, TVs, geladeira e eletrodomésticos, como para Airbnb). Para comparar, construir novo custa R$ 2.484/m² pelo [CUB-RJ](https://www.sinduscon-rio.com.br/wp/servicos/custo-unitario-basico/) (nov/2026). Não há índice oficial de reforma. Terreno não tem reforma |
 | IPTU | 0,5% do valor de mercado por ano | Aproximação |
 | Condomínio | R$ 12 por m² por mês | Aproximação. Não entra em casa fora de condomínio nem em terreno |
 | Corretagem na venda | 6% | O [CRECI-RJ cita de 5% a 6%](https://creci-rj.gov.br/corretor-de-imoveis-62-anos-de-bons-servicos-e-realizacao-de-sonhos/) |
@@ -124,15 +124,15 @@ condomínio, e o anúncio não traz avaliação. Preço de referência: R$ 6.000
 | ITBI | 3% | R$ 6.600 |
 | Registro | 1% | R$ 2.200 |
 | Dívidas | condomínio não informado: 2,5% do lance mínimo | R$ 5.500 |
-| Reforma | 70 × 1.200 | R$ 84.000 |
+| Reforma | 70 × 2.000 | R$ 140.000 |
 | IPTU + condomínio | 36 meses × (175 + 840) | R$ 36.540 |
 | Corretagem na venda | 6% de 420.000 | R$ 25.200 |
-| **Custo total** | | **R$ 391.040** |
-| **Lucro** | 420.000 − 391.040 | **R$ 28.960** |
+| **Custo total** | | **R$ 447.040** |
+| **Prejuízo** | 420.000 − 447.040 | **−R$ 27.040** |
 
-- Retorno: 28.960 ÷ (391.040 − 25.200) = **7,9% em 36 meses** (24 + 12 porque está ocupado), ou 0,21% ao mês.
+- Retorno: −27.040 ÷ (447.040 − 25.200) = **−6,4% em 36 meses** (24 + 12 porque está ocupado), ou −0,18% ao mês.
 - Meta: 1,1% + 2 × 0,2 (dois alertas: ocupado e dívida) = **1,5% ao mês**; em 36 meses, 1,015^36 = 1,7091 (quatro casas).
-- Retorno contra o risco: 0,21 − 1,5 = **−1,29 ponto ao mês**.
+- Retorno contra o risco: −0,18 − 1,5 = **−1,68 ponto ao mês**.
 
 O lance máximo, linha a linha:
 
@@ -140,12 +140,12 @@ O lance máximo, linha a linha:
 |---|---|---|
 | Venda líquida | 420.000 − 6% | R$ 394.800 |
 | Trazida a hoje | 394.800 ÷ 1,7091 | R$ 230.999 |
-| Custos fixos | 5.500 + 84.000 + 36.540 | R$ 126.040 |
-| Sobra para o lance e as taxas | 230.999 − 126.040 | R$ 104.959 |
+| Custos fixos | 5.500 + 140.000 + 36.540 | R$ 182.040 |
+| Sobra para o lance e as taxas | 230.999 − 182.040 | R$ 48.959 |
 | Divisor | 1 + 5% + 3% + 1% | 1,09 |
-| **Lance máximo** | 104.959 ÷ 1,09 | **R$ 96.293** |
+| **Lance máximo** | 48.959 ÷ 1,09 | **R$ 44.917** |
 
-Ao lance mínimo de R$ 220.000 (folga de −R$ 123.707), este imóvel não compensa, apesar de o preço parecer pouco
+Ao lance mínimo de R$ 220.000 (folga de −R$ 175.083), este imóvel não compensa, apesar de o preço parecer pouco
 mais da metade do mercado.
 
 ## Buscas que usam a conta
@@ -159,8 +159,21 @@ mais da metade do mercado.
 Para o número da tela poder ser refeito na calculadora, o fator é arredondado em quatro casas e os valores em
 reais inteiros antes de cada passo.
 
-A reforma pesa muito: com as premissas padrão, poucos imóveis passam. Em bairros baratos, R$ 1.200 por m² é uma
-parte grande do valor do imóvel; quem vai reformar menos deve mudar a premissa.
+A reforma pesa muito. O padrão passou de R$ 1.200 para R$ 2.000 por m² em 24/12/2026, com base na resposta de quem compra.
+As mesmas buscas, nos mesmos dados (5.646 imóveis abertos, 24/12/2026, 15:08 UTC):
+
+| Reforma por m² | Top picks | Flip rápido | Hoje: cabem no perfil |
+|---|---|---|---|
+| R$ 1.200 (padrão antigo) | 6 | 382 | 0 de 8 |
+| R$ 1.000 (simples) | 10 | 581 | 0 de 8 |
+| **R$ 2.000 (média, padrão)** | **1** | **11** | **0 de 8** |
+| R$ 3.000 (completa e mobiliada) | 1 | 2 | 0 de 8 |
+
+- No perfil (R$ 4 a 15 milhões, 15 bairros) nada muda na contagem: 5 dos 8 não têm estimativa, e os outros 3 já estavam
+  bem acima do lance máximo. O mais perto, na Barra (mínimo de R$ 4,5 mi), foi de R$ 2,51 mi para R$ 2,05 mi.
+- A conta usa o mesmo valor de venda em qualquer nível. Uma reforma completa e mobiliada costuma vender ou alugar por
+  mais, e isso **não** está na conta: com R$ 3.000 o lance máximo sai baixo demais se a obra valoriza o imóvel.
+- Em bairros baratos, R$ 2.000 por m² é uma parte grande do valor do imóvel; quem vai reformar menos deve mudar o número.
 
 ## O que a conta não vê
 

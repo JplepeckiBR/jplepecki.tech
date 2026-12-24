@@ -140,7 +140,7 @@ Metade das estimativas erra mais que isso. O detalhe por bairro está em [market
 
 **Onde a estimativa é mais fraca:** casas (a Barra erra 27%, com 82 vendas testadas; Joá, Itanhangá e Lagoa têm vendas de menos para medir); apartamentos grandes nas ruas mais caras (26% a 37%); terrenos (37%); fora da capital, onde o preço vem de anúncios e não há vendas para testar.
 São justamente os imóveis que o comprador procura.
-A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 6 para 18; com R$ 600, para 35. Se o mercado estiver 20% abaixo do estimado, sobram no máximo 2.
+A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 6 para 18; com R$ 600, para 35. Se o mercado estiver 20% abaixo do estimado, sobram no máximo 2. **Atualização de 24/12, à noite:** o comprador informou R$ 1.000, 2.000 e 3.000; o padrão agora é R$ 2.000, e com ele só 1 imóvel passa.
 
 ### 3. O que falta, por valor para o comprador
 
@@ -162,7 +162,7 @@ O redesenho de 24/12/2026 já resolveu várias queixas: um veredito por imóvel,
 - **"Cabem no seu lance máximo" promete demais**, pelo que mostra a seção 2. A página já avisa logo abaixo que é só a primeira conta, mas o título continua. Dizer "passam na primeira conta".
 - **Hoje e Resumo já seguem o perfil do comprador** (faixa de preço, bairros e tipos). Mas o filtro "Alto padrão" do Explorar ainda é só por bairro e traz apartamentos de R$ 325 mil.
 - **"Mais perto de caber" pode destacar imóveis ruins.** Em 24/12, os três primeiros eram um com o anúncio fora do ar, um com penhora sobre só 63,7% e um com preços que se contradizem.
-- **"Revenda rápida" traz 382 imóveis**, quase todos acima do lance máximo.
+- **"Revenda rápida" traz 382 imóveis**, quase todos acima do lance máximo. Com a reforma padrão de R$ 2.000 (24/12, à noite), são 11.
 - **Hoje e Resumo repetem** os mesmos melhores imóveis. Dá para juntar.
 - **Muitas premissas em Ajustes.** Reforma, prazo e meta mudam o resultado; as outras podiam ficar num "avançado".
 
@@ -351,7 +351,7 @@ Half of the estimates are off by more than this. Details by neighbourhood are in
 
 **Where the estimate is weakest:** houses (Barra is off by 27%, on 82 tested sales; Joá, Itanhangá and Lagoa have too few sales to measure); large flats on the most expensive streets (26% to 37%); land (37%); outside the capital, where prices come from adverts and there are no sales to test against.
 These are exactly the properties the buyer is looking for.
-Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 6 to 18; at R$600, to 35. If the market is 20% below the estimate, at most 2 remain.
+Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 6 to 18; at R$600, to 35. If the market is 20% below the estimate, at most 2 remain. **Update, 24 Dec, evening:** the buyer gave R$1,000, 2,000 and 3,000; the default is now R$2,000, and with it only 1 property passes.
 
 ### 3. What is missing, by value to a buyer
 
@@ -373,7 +373,7 @@ The redesign of 24 Dec 2026 already solved several complaints: one verdict per l
 - **"Fit your maximum bid" promises too much**, given section 2. The page now warns right below that it is only a first calculation, but the headline stays. Say "pass a first calculation".
 - **Hoje and Resumo now follow the buyer's profile** (price range, neighbourhoods and types). But the "Alto padrão" filter in Explorar still goes by neighbourhood only and includes flats at R$325,000.
 - **"Mais perto de caber" (closest to fitting) can highlight poor properties.** On 24 Dec the first three were one whose ad is offline, one with only 63.7% of it seized and one with contradictory prices.
-- **"Revenda rápida" returns 382 listings**, nearly all above the maximum bid.
+- **"Revenda rápida" returns 382 listings**, nearly all above the maximum bid. With the R$2,000 renovation default (24 Dec, evening), 11.
 - **Hoje and Resumo repeat** the same best listings. They could be merged.
 - **Too many assumptions in Ajustes.** Renovation, months and goal change the result; the rest could sit under "advanced".
 

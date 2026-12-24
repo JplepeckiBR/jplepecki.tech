@@ -1,6 +1,8 @@
 # Demo video on the buyer's profile (brief, item 20)
 
-**Status:** filmed on 24 December 2026 on the live page with the data of 15:08 UTC.
+**Status:** filmed on 24 December 2026 on the live page with the data of 15:08 UTC, with the renovation default of that day
+(R$ 1,200/m²). The default is now R$ 2,000 (item 22), so the page shows lower maximums for the example: R$ 2.05, 2.81 and
+1.43 million at 24, 12 and 36 months. The page says so under the video.
 
 The first video used a 121 m² flat in Flamengo (R$ 555,000) because no Barra listing that fitted its maximum survived
 reading its notice (`round3.md`). That is not this buyer's market. The new one opens on Hoje with the profile (R$ 4 to 15
