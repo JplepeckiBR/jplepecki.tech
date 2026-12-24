@@ -438,6 +438,8 @@ step('finished auctions move to the past view', async () => {
   assert.equal(await count(page), 2);
   await row(page, 'gggggggggggg').locator('a').click();
   assert.match(await page.locator('.lx-detail__line').innerText(), /encerrad/i);
+  assert.equal(await page.locator('.lx-verdict, [data-max], .lx-section[data-section="return"]').count(), 0, 'no bid advice on what is over');
+  assert.equal(await page.locator('.lx-hero__slider').isVisible(), false);
   await page.context().close();
 });
 
@@ -486,6 +488,9 @@ step('a property says whose appraisal it is, and nothing when there is none', as
   const page = await property(one({ appraisal: undefined }));
   assert.doesNotMatch(await page.locator('.lx-tiles').innerText(), /Avaliação/);
   await page.context().close();
+  const guess = await property(one({ market: market(3) }));
+  assert.match(await guess.locator('.lx-tile--weak').innerText(), /≈[\s\S]*incerto/);
+  await guess.context().close();
 });
 
 step('one verdict a row, in words, and an uncertain one is never green', async () => {
@@ -551,6 +556,35 @@ step('months until sale move the maximum bid while dragging, and take over from 
   await page.waitForFunction(() => !/[?&](h=|p=retorno2)/.test(location.search));
   assert.equal(await page.locator('[data-hold-note]').isVisible(), false);
   assert.equal(await page.locator('[data-hold-out]').innerText(), '12 meses');
+  await page.context().close();
+});
+
+step('the slider moved inside a property still holds after going back to a search that fixed the period', async () => {
+  const page = await visit({ url: `${PAGE}?p=retorno2`, listings: [one()] });
+  await row(page).locator('a').click();
+  await page.locator('.lx-hero__slider input').fill('36');
+  await page.waitForFunction(() => /em 36 meses/.test(document.querySelector('.lx-tiles').textContent));
+  const inside = await page.locator('.lx-hero .lx-verdict').innerText();
+  await page.goBack();
+  await row(page).waitFor();
+  assert.equal(await row(page).locator('.lx-verdict').innerText(), inside);
+  await row(page).locator('a').click();
+  assert.equal(await page.locator('.lx-hero__slider input').inputValue(), '36');
+  await page.context().close();
+});
+
+step('typed settings: English decimals, and a restore that is not undone by what was being typed', async () => {
+  const page = await visit({ url: `${PAGE}?tela=ajustes`, ready: '[data-settings] input' });
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('leiloes.v2.premissas') ?? '{}'));
+  await page.locator('[data-lang="en"]').click();
+  await page.locator('[name="registry"]').fill('1.125');
+  await page.waitForTimeout(400);
+  assert.deepEqual(await stored(), { registry: 1.125 });
+  await page.locator('[name="registry"]').fill('3');
+  await page.locator('[data-reset]').click();
+  await page.waitForTimeout(400);
+  assert.deepEqual(await stored(), {});
+  assert.ok(await page.getByRole('slider').getAttribute('aria-label'));
   await page.context().close();
 });
 

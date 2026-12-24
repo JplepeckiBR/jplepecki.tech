@@ -15,7 +15,7 @@ def kind(old, new):
 
 def test_each_kind_of_change():
     dates = "2027-01-10 14:00", "2027-01-20 14:00"
-    assert history.change(lot(100, *dates), lot(60, *dates), BEFORE, NOW) == {"kind": "preco", "from": 100, "to": 60}
+    assert history.change(lot(100, dates[1]), lot(60, dates[1]), BEFORE, NOW) == {"kind": "preco", "from": 100, "to": 60}
     assert kind(lot(100, *dates), lot(100, *dates)) == "segunda"
     assert kind(lot(100, *dates), lot(100, dates[1])) == "segunda", "some sites drop the date that passed"
     assert kind(lot(100, dates[0]), lot(100, "2027-02-01 14:00")) == "rodada"
@@ -30,6 +30,22 @@ def test_what_is_not_a_change():
     assert kind(lot(100, "2027-01-15 14:00"), lot(100, "2027-01-15 15:00")) is None, "only the hour"
     assert kind(lot(100, "2027-01-11"), lot(100, "2027-01-11")) is None, "a date without a time lasts the day"
     assert kind(lot(100, *dates), {"id": "a"}) is None
+
+
+def test_a_price_falls_only_when_the_same_round_does():
+    two = [{"n": 1, "date": "2027-02-01", "min": 100}, {"n": 2, "date": "2027-02-20", "min": 50}]
+    old = {"id": "a", "price": 100, "price_round": 1, "rounds": two[:1], "sources": [{"name": "x"}]}
+    learned = {"id": "a", "price": 50, "price_round": 2, "rounds": two, "sources": [{"name": "x"}]}
+    assert kind(old, learned) == "rodada", "the second round was there all along; only its date is news"
+    cheaper = {**learned, "price": 40, "rounds": [two[0], {**two[1], "min": 40}]}
+    assert history.change(learned, cheaper, BEFORE, NOW) == {"kind": "preco", "from": 50, "to": 40}
+    assert kind(learned, {**cheaper, "sources": [{"name": "x"}, {"name": "y"}]}) is None, "another site, another price"
+    assert kind(learned, {**cheaper, "flags": ["preco_divergente"]}) is None
+
+
+def test_a_damaged_log_entry_is_dropped():
+    new = {"updated": "2027-01-11T08:40:00Z", "listings": [lot(50)]}
+    assert history.update({}, new, {"since": "x", "changes": [{"id": "a"}, None, "?"]})["changes"] == []
 
 
 def test_the_log_keeps_eight_days_of_open_listings(tmp_path):

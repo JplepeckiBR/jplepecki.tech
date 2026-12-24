@@ -55,6 +55,8 @@ let result: Result = { matches: [], missing: {} };
 let shown = PAGE;
 /** The property on screen, and how to repaint it. */
 let openId = '';
+/** The address whose fixed period the person has overruled with the slider. */
+let released = '';
 let openDetail: ReturnType<typeof detail> | null = null;
 const sectionsOpen = new Set<string>();
 const scrolls = new Map<string, number>();
@@ -186,7 +188,10 @@ async function route() {
   const next = screenOf(params);
   if (next === 'explorar') {
     const asked = fromQuery(location.search);
-    if (asked) current = asked;
+    if (asked) {
+      current = released === location.search ? filters({ ...asked, horizon: null }) : asked;
+      if (released === location.search) history.replaceState(history.state, '', `${address('explorar')}${location.hash}`);
+    }
     past = params.get('ver') === 'passados';
     if (past && !pastItems && meta) void loadPast().then(render);
   }
@@ -333,7 +338,7 @@ function renderDetail() {
   if (!item) return;
   const horizon = screen === 'explorar' ? current.horizon : null;
   const context = {
-    lang, settings, estimate: ctx.estimate(item, horizon), months: horizon ?? settings.holdMonths, saved: saved.has(openId), sections: sectionsOpen,
+    lang, settings, estimate: item.past ? null : ctx.estimate(item, horizon), months: horizon ?? settings.holdMonths, saved: saved.has(openId), sections: sectionsOpen,
     onBack: closeListing,
     onSave: () => {
       saved.has(openId) ? saved.delete(openId) : saved.add(openId);
@@ -573,6 +578,7 @@ function renderFilterControls() {
 // ---- changes ----
 
 function change(partial: Partial<Filters>, sync = true) {
+  released = '';
   current = filters({ ...current, ...partial });
   shown = PAGE;
   write(STORE.search, toQuery(current));
@@ -588,6 +594,7 @@ function choose(preset: Filters) {
   if (screen === 'explorar' && !openId) return change(preset);
   current = filters(preset);
   past = false;
+  released = '';
   shown = PAGE;
   write(STORE.search, toQuery(current));
   scrolls.set('explorar', 0);
@@ -682,9 +689,10 @@ const BOOL_FIELDS = ['saved', 'room', 'luxury', 'fewDebts', 'quick', 'includeLow
 const SCALE: Partial<Record<string, number>> = { priceMin: 1000, priceMax: 1000 };
 const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
-/** "1.500", "1500" and "1,5" as people type them in Brazil. */
+/** "1.500", "1500" and "1,5" as people type them in Brazil; in English the two marks swap. */
 function parse(text: string): number | null {
-  const clean = text.replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.');
+  const bare = text.replace(/\s/g, '');
+  const clean = lang === 'en' ? bare.replace(/,(?=\d{3}\b)/g, '').replace(',', '.') : bare.replace(/\.(?=\d{3}\b)/g, '').replace(',', '.');
   const value = Number(clean);
   return clean && Number.isFinite(value) && value >= 0 ? value : null;
 }
@@ -696,7 +704,7 @@ function fillForm() {
   for (const name of NUMBER_FIELDS) {
     const value = current[name];
     const input = control(name);
-    if (input !== document.activeElement) input.value = value === null ? '' : String(value / (SCALE[name] ?? 1)).replace('.', ',');
+    if (input !== document.activeElement) input.value = value === null ? '' : shownNumber(value / (SCALE[name] ?? 1));
   }
   for (const name of BOOL_FIELDS) control(name).checked = current[name];
   control('from').value = current.from;
@@ -746,7 +754,11 @@ function setHold(n: number) {
   holdTimer = window.setTimeout(() => {
     const fixed = current.horizon !== null;
     applySettings({ ...settings, holdMonths: n }, !fixed);
-    if (fixed) change({ horizon: null });
+    if (!fixed) return;
+    const search = location.search;
+    change({ horizon: null });
+    // From inside a property the list's own address, one step back, still fixes the period: remember not to obey it.
+    if (openId) released = search;
   }, 80);
 }
 holdSlider.addEventListener('input', () => {
@@ -767,18 +779,20 @@ const SETTING_ORDER: Exclude<keyof Settings, 'renovationPerM2'>[] = [
   'evictionMonths', 'unknownDebts', 'annualIptu', 'condoPerM2Month',
 ];
 const shownNumber = (value: number) => String(value).replace('.', lang === 'pt' ? ',' : '.');
+/** Typed values wait a moment before they count; a button pressed meanwhile cancels them. */
+const typed = new Map<keyof Settings, number>();
+const cancelTyped = (...keys: (keyof Settings)[]) => (keys.length ? keys : [...typed.keys()]).forEach((key) => clearTimeout(typed.get(key)));
 
 function settingInput(key: keyof Settings, after?: () => void): HTMLInputElement {
   const value = settings[key];
   const input = h('input', { name: key, inputmode: 'decimal', autocomplete: 'off', placeholder: key === 'itbi' ? t(lang, 'automatic') : shownNumber(DEFAULTS[key]!) });
   input.value = value === null ? '' : shownNumber(value);
-  let timer = 0;
   input.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(() => {
+    cancelTyped(key);
+    typed.set(key, window.setTimeout(() => {
       applySettings({ ...settings, [key]: parse(input.value) ?? DEFAULTS[key] });
       after?.();
-    }, 300);
+    }, 300));
   });
   return input;
 }
@@ -788,6 +802,7 @@ function renderSettings() {
     h('span', {}, ...label), input, h('small', {}, t(lang, 'set_default', { v: DEFAULTS[key] === null ? t(lang, 'automatic') : shownNumber(DEFAULTS[key]!) })));
 
   const presets = RENOVATION.map((value) => h('button', { type: 'button', class: 'lx-option', 'data-reno': value, click: () => {
+    cancelTyped('renovationPerM2');
     applySettings({ ...settings, renovationPerM2: value });
     other.value = shownNumber(value);
     paint();
@@ -801,7 +816,7 @@ function renderSettings() {
     field('renovationPerM2', other, [t(lang, 'reno_other')]),
     ...SETTING_ORDER.map((key) => {
       if (key !== 'holdMonths') return field(key, settingInput(key), [t(lang, `set_${key}`)]);
-      const input = h('input', { type: 'range', name: key, min: HOLD_RANGE[0], max: HOLD_RANGE[1], step: 1 });
+      const input = h('input', { type: 'range', name: key, min: HOLD_RANGE[0], max: HOLD_RANGE[1], step: 1, 'aria-label': t(lang, 'set_holdMonths') });
       input.value = String(settings.holdMonths);
       const out = h('output', {}, monthsText(settings.holdMonths));
       input.addEventListener('input', () => { out.textContent = monthsText(Number(input.value)); setHold(Number(input.value)); });
@@ -819,6 +834,7 @@ function applySettings(next: Settings, draw = true) {
 $('[data-settings]').addEventListener('submit', (event) => event.preventDefault());
 $('[data-reset]').addEventListener('click', () => {
   clearTimeout(holdTimer);
+  cancelTyped();
   applySettings({ ...DEFAULTS });
   renderSettings();
   toast(t(lang, 'resetDone'));

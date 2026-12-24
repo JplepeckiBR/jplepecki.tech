@@ -9,11 +9,12 @@ import { PHOTO_LABEL, PHOTO_NOTE, SEE_MAP, mapUrl, photoSource } from '../../../
 import {
   CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
 } from '../../../lib/leiloes/registry';
+import { dateOf } from '../../../lib/leiloes/rounds';
 import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { verdict } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { dateOf, safePhotos, verdictNode } from './rows';
+import { safePhotos, verdictNode } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -38,7 +39,7 @@ const CC_BY: Record<Lang, string> = {
 const signed = (value: number, lang: Lang) => `${value > 0 ? '+' : ''}${fmt.percent(value, lang, Math.abs(value) < 10 ? 1 : 0)}`;
 
 /** "Recreio dos Bandeirantes", or what else places it. */
-export const placeName = (l: Listing, lang: Lang) => l.neighbourhood || l.city || t(lang, 'neighbourhoodUnknown');
+export const placeName = (l: Listing, lang: Lang) => l.neighbourhood || l.city || t(lang, `kind_${l.kind}`);
 
 /** Whose appraisal it is: the court's in a judicial sale, otherwise the seller's. */
 const appraisalKey = (item: Item): Key => (item.listing.modality === 'judicial' ? 'appraisalCourt' : 'appraisalSeller');
@@ -368,7 +369,10 @@ function hero(item: Item, c: DetailContext): Node[] {
   const price = h('div', { class: 'lx-hero__cell' },
     h('span', {}, t(lang, direct ? 'priceLong' : 'minBidLong')),
     h('strong', {}, l.price ? fmt.short(l.price, lang, 2) : t(lang, 'noPrice')));
-  const rounds = n !== undefined && !!date && h('p', { class: 'lx-hero__rounds' }, t(lang, 'roundNote', { n, date: fmt.dayShort(date, lang, true) }),
+  if (item.past) {
+    return [h('div', { class: 'lx-hero__grid' }, price), h('p', { class: 'lx-hero__none' }, `${item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past')}. ${t(lang, 'pastNote')}`)];
+  }
+  const rounds = n !== undefined && h('p', { class: 'lx-hero__rounds' }, date ? t(lang, 'roundNote', { n, date: fmt.dayShort(date, lang, true) }) : t(lang, 'roundNoteNoDay', { n }),
     !!first && ` ${t(lang, 'roundOther', { n: first.n, date: fmt.dayShort(first.date, lang, true), price: fmt.short(first.min!, lang, 2) })}`);
   if (!est || !l.price) {
     return [h('div', { class: 'lx-hero__grid' }, price), ...(rounds ? [rounds] : []),
@@ -391,12 +395,13 @@ function hero(item: Item, c: DetailContext): Node[] {
 function tiles(item: Item, c: DetailContext): HTMLElement[] {
   const l = item.listing;
   const { lang, estimate: est } = c;
-  const tile = (label: string, value: string, note?: string) => h('div', { class: 'lx-tile' }, h('span', {}, label), h('strong', {}, value), note && h('span', {}, note));
+  const tile = (label: string, value: string, note?: string, weak = false) => h('div', { class: `lx-tile${weak ? ' lx-tile--weak' : ''}` }, h('span', {}, label), h('strong', {}, value), note && h('span', {}, note));
   const gap = l.appraisal && l.price ? (1 - l.price / l.appraisal) * 100 : 0;
   return [
     ...(l.appraisal ? [tile(t(lang, appraisalKey(item)), fmt.short(l.appraisal, lang),
       Math.abs(gap) >= 0.5 ? t(lang, gap > 0 ? 'below' : 'above', { v: fmt.percent(Math.abs(gap), lang) }).replace(/ da avaliação| appraisal/, '') : undefined)] : []),
-    ...(est ? [tile(t(lang, 'returnTile'), signed(est.returnPct, lang), t(lang, 'inMonths', { n: est.holdMonths }))] : []),
+    ...(est ? [tile(t(lang, 'returnTile'), `${est.confidence === 'baixa' ? '≈ ' : ''}${signed(est.returnPct, lang)}`,
+      `${est.confidence === 'baixa' ? `${t(lang, 'uncertain')}, ` : ''}${t(lang, 'inMonths', { n: est.holdMonths })}`, est.confidence === 'baixa')] : []),
   ];
 }
 
@@ -440,7 +445,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
   const listing = (l.sources ?? []).map((s) => fmt.safeUrl(s.url)).find(Boolean);
   const main = edital ?? listing;
 
-  const sections = (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).filter((name) => name !== 'type' || item.how !== 'desconhecido').map((name) => {
+  const sections = (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).filter((name) => (name !== 'type' || item.how !== 'desconhecido') && !(name === 'return' && item.past)).map((name) => {
     const body = h('div', { class: 'lx-section__body' });
     const node = h('details', { class: 'lx-section', 'data-section': name },
       h('summary', {}, name === 'type' ? t(lang, 'row_type', { type: kind.name[lang].replace(/^[A-ZÀ-Ú](?=[a-zà-ú])/, (x) => (lang === 'pt' ? x.toLowerCase() : x)) }) : t(lang, `row_${name}`)), body);

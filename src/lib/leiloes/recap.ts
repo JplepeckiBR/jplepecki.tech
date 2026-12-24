@@ -1,9 +1,10 @@
 // The daily and weekly recap: what changed, what comes next, what fits. The same content as text to send. No DOM here.
 import { applyFilters, sortItems, type Context, type Item } from './filter.ts';
 import { filters } from './filter.ts';
-import { dayShort, daysAfter, number, short, type Lang } from './format.ts';
+import { dayShort, daysAfter, money, number, short, type Lang } from './format.ts';
 import { t } from './i18n.ts';
 import { PRESETS } from './presets.ts';
+import { atNext, dateOf } from './rounds.ts';
 import { verdict, verdictText } from './verdict.ts';
 
 /** Written by the pipeline: screener/history.py. */
@@ -29,8 +30,10 @@ export interface Recap {
   /** New in the whole state, followed neighbourhoods or not. */
   freshAll: number;
   changes: { item: Item; change: Change }[];
-  /** Followed listings with a date in the next 7 days, soonest first. */
+  /** Followed listings with a date in the next 7 days, soonest first, at that date's minimum. */
   next: Item[];
+  /** How many of `next` fit at that date's own minimum, medium or high confidence. */
+  nextFit: number;
   /** The first of them to go to auction, however far. */
   soonest?: Item;
   /** Whole state: the minimum fits under the maximum bid, medium or high confidence. */
@@ -53,6 +56,7 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
   const seen = new Set<string>();
   const changes = (file?.changes ?? [])
     .filter((c) => c.date >= from)
+    .reverse() // of two on the same day, the later run's
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .flatMap((change) => {
       const item = at.get(change.id);
@@ -62,14 +66,17 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     });
 
   const until = daysAfter(now.slice(0, 10), 7);
+  const fits = (i: Item) => { const v = verdict(i.listing, ctx.estimate(i, null)); return v.mark === 'room' && !v.weak; };
   const dated = [...alto].filter((i) => i.next).sort((a, b) => (a.next! < b.next! ? -1 : 1));
+  const next = dated.filter((i) => i.next!.slice(0, 10) <= until).map(atNext);
   return {
     period,
     today: dataDay,
     fresh: dataDay > START ? sortItems(allNew.filter((i) => alto.has(i)), by, ctx) : null,
     freshAll: allNew.length,
     changes,
-    next: dated.filter((i) => i.next!.slice(0, 10) <= until),
+    next,
+    nextFit: next.filter(fits).length,
     soonest: dated[0],
     best: applyFilters([...open], PRESETS.top, ctx).matches,
     followed: alto.size,
@@ -78,22 +85,35 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
 
 /** "Recreio · 176 m²" */
 export const headline = (item: Item, lang: Lang): string =>
-  [shortPlace(item.listing.neighbourhood) || item.listing.city || t(lang, 'neighbourhoodUnknown'), item.area && `${number(item.area, lang)}\u00a0m²`].filter(Boolean).join(' · ');
+  [shortPlace(item.listing.neighbourhood) || item.listing.city || t(lang, `kind_${item.listing.kind}`), item.area && `${number(item.area, lang)}\u00a0m²`].filter(Boolean).join(' · ');
 
 /** Neighbourhood names as people say them. */
 export const shortPlace = (name: string | undefined): string | undefined =>
   name?.replace(/^Recreio dos Bandeirantes$/i, 'Recreio').replace(/^Barra da Tijuca$/i, 'Barra');
 
+/** Both prices, with as many digits as it takes to tell them apart. */
+function prices(from: number, to: number, lang: Lang): { from: string; to: string } {
+  for (const digits of [1, 2]) {
+    const [a, b] = [short(from, lang, digits), short(to, lang, digits)];
+    if (a !== b) return { from: a, to: b };
+  }
+  return { from: money(from, lang), to: money(to, lang) };
+}
+
 export function changeText(change: Change, lang: Lang): string {
-  if (change.kind === 'preco' && change.from && change.to) return t(lang, 'change_preco', { from: short(change.from, lang), to: short(change.to, lang) });
+  if (change.kind === 'preco' && change.from && change.to) return t(lang, 'change_preco', { ...prices(change.from, change.to, lang) });
   return t(lang, change.kind === 'segunda' ? 'change_segunda' : 'change_rodada');
 }
 
 /** The recap as a message: plain text, short lines, one link a listing. */
 export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): string {
+  const day = (item: Item) => {
+    const { date, round } = dateOf(item);
+    return date || !round ? dayShort(date, lang) : t(lang, 'roundNoDay', { n: round });
+  };
   const line = (item: Item, extra?: string) => {
     const l = item.listing;
-    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), item.next && dayShort(item.next, lang)];
+    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), day(item)];
     return `• ${parts.filter(Boolean).join(' · ')}\n${page}#${l.id}`;
   };
   const block = (title: string, lines: string[]) => (lines.length ? [`*${title}*`, ...lines, ''] : []);
@@ -116,5 +136,6 @@ export function recapLead(r: Recap, lang: Lang): string {
     r.fresh && (r.fresh.length ? n(r.fresh.length, r.period === 'dia' ? 'lead_newDay' : 'lead_newWeek') : t(lang, r.period === 'dia' ? 'lead_newDayNone' : 'lead_newWeekNone')),
     r.changes.length > 0 && n(r.changes.length, 'lead_changes'),
     r.next.length ? n(r.next.length, 'lead_next') : t(lang, 'lead_nextNone'),
+    r.next.length > 0 && (r.nextFit ? n(r.nextFit, 'lead_nextFit') : t(lang, 'lead_nextFitNone')),
   ].filter(Boolean).join(' ');
 }

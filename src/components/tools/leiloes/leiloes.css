@@ -204,6 +204,7 @@
 .lx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .lx-tile { display: flex; min-width: 0; padding: 12px; flex-direction: column; gap: 3px; border: 1px solid var(--rule); border-radius: 12px; background: var(--sheet); }
 .lx-tile strong { font-size: 20px; line-height: 1.2; }
+.lx-tile--weak strong { color: var(--ink-soft); font-style: italic; font-weight: 400; }
 .lx-tile span { color: var(--ink-soft); font: 12px/1.45 var(--font-mono); }
 .lx-sections { overflow: hidden; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); }
 .lx-section + .lx-section { border-top: 1px solid var(--rule); }

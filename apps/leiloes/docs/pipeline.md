@@ -79,7 +79,7 @@ copy the branch into `public/data/leiloes/` before building.
 {"since": "2026-12-25", "changes": [{"id": "…", "date": "2026-12-26", "kind": "preco", "from": 900000, "to": 600000}]}
 ```
 
-`kind`: `preco` (o mínimo caiu 1% ou mais), `segunda` (a 1ª data passou e a 2ª, já conhecida, é a próxima) ou `rodada`
+`kind`: `preco` (o mínimo da mesma rodada caiu 1% ou mais, dito pelos mesmos sites e sem divergência entre eles), `segunda` (a 1ª data passou e a 2ª, já conhecida, é a próxima) ou `rodada`
 (ganhou uma data nova). Uma mudança por imóvel e por dia, só de imóveis abertos, guardadas por 8 dias. A primeira
 execução só marca o ponto de partida (`since`). O passo é um extra: se falhar, os dados saem assim mesmo, e a tela
 "Resumo" diz que ainda não há comparação. Uma correção nossa no preço também aparece como queda.

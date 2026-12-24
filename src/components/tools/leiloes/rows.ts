@@ -5,6 +5,7 @@ import type { Item } from '../../../lib/leiloes/filter';
 import { t } from '../../../lib/leiloes/i18n';
 import { PHOTO_LABEL, PHOTO_NOTE, photoSource } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
+import { dateOf } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
 import { verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
 import { h } from './dom';
@@ -37,21 +38,14 @@ export function verdictNode(v: Verdict, lang: Lang): HTMLElement {
     h('span', { class: `lx-mark lx-mark--${v.mark}${v.weak ? ' lx-mark--weak' : ''}`, 'aria-hidden': 'true' }), verdictText(v, lang));
 }
 
-/** The date that goes with the price shown: the headline price is often the second date's. */
-export function dateOf(item: Item): { date?: string; round?: number } {
-  const rounds = item.listing.rounds ?? [];
-  const own = rounds.find((r) => r.n === item.listing.price_round && r.date && r.date >= (item.next ?? ''));
-  const next = rounds.find((r) => r.date === item.next);
-  return { date: own?.date ?? item.next, round: rounds.filter((r) => r.date).length > 1 ? (own ?? next)?.n : undefined };
-}
-
 /** "23 fev" never splits between lines. */
 const solid = (text: string) => text.replace(/ /g, '\u00a0');
 
 function when(item: Item, lang: Lang): string {
   if (item.past) return item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past');
   // The day of the price shown, which may be the second date's; the property screen has both.
-  return solid(fmt.dayShort(dateOf(item).date, lang));
+  const { date, round } = dateOf(item);
+  return date || !round ? solid(fmt.dayShort(date, lang)) : t(lang, 'roundNoDay', { n: round });
 }
 
 /** The very next date of a listing, for lists about what comes soon. */
