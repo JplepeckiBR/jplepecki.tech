@@ -327,7 +327,7 @@
   .lx-row { grid-template-columns: 64px minmax(0, 1fr); column-gap: 10px; }
   .lx-row .lx-thumb { grid-row: 1 / span 2; }
   .lx-row:has(.lx-row__doubt) .lx-thumb { grid-row: 1 / span 3; }
-  .lx-row__deal { max-width: none; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .lx-row__deal { max-width: none; flex-flow: row wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
   .lx-detail__photo, .lx-detail__foot { margin-inline: -12px; }
 }
 @media (min-width: 800px) {
