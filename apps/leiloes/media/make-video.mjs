@@ -331,8 +331,10 @@ function words(n) {
     return (head === 1 ? 'mil' : `${words(head)} mil`) + (rest ? `${rest < 100 || rest % 100 === 0 ? ' e' : ''} ${words(rest)}` : '');
   }
   const head = Math.floor(n / 1e6);
-  return `${words(head)} ${head === 1 ? 'milhão' : 'milhões'}${n % 1e6 ? ` ${words(n % 1e6)}` : ''}`;
+  return `${words(head)} ${head === 1 ? 'milhão' : 'milhões'}${n % 1e6 ? `${joined(n % 1e6)} ${words(n % 1e6)}` : ''}`;
 }
+/** "quatro milhões e quinhentos mil", but "dois milhões quinhentos e dez mil". */
+const joined = (rest) => { const last = rest % 1000 || rest / 1000; return (rest < 1000 || rest % 1000 === 0) && (last < 100 || last % 100 === 0) ? ' e' : ''; };
 const br = (n) => n.toLocaleString('pt-BR');
 
 /** Money as the page shortens it (to the thousand, or to ten thousand over a million), with "cerca de" when that changed it. */
@@ -358,10 +360,11 @@ function script(f) {
   const appraisal = reais(l.appraisal);
   // The card says "estimado" and "≈" beside these, and the sentence before them says they are an estimate.
   const max = f.maximum.map(bare);
-  const resale = reais(f.resale);
+  const nearest = f.resale >= 1e6 ? Math.round(f.resale / 1e5) * 1e5 : f.resale; // an estimate this loose needs no more figures
+  const resale = nearest === f.resale ? reais(f.resale) : { text: `cerca de ${bare(nearest).text}`, say: `cerca de ${bare(nearest).say}` };
   const area = Math.round(l.area_private || l.area_total);
   const house = l.kind === 'casa';
-  const sale = f.direct ? `Venda direta${l.modality === 'judicial' ? ' autorizada pela Justiça' : ''}: sem leilão, por proposta.`
+  const sale = f.direct ? `Venda direta${l.modality === 'judicial' ? ' autorizada pela Justiça' : ''}: não é leilão, é por proposta.`
     : l.modality === 'judicial' ? 'É um leilão judicial: por ordem de um juiz.'
     : 'É um leilão extrajudicial: sem juiz, a pedido do credor.';
   const court = l.modality === 'judicial' ? 'Avaliação no processo' : 'Avaliação do vendedor';
