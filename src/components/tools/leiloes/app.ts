@@ -391,7 +391,7 @@ function renderAbout() {
   $('[data-updated]').textContent = [
     date && t(lang, 'updated', { date }), t(lang, 'sourcesOk', { ok: sources.filter((s) => s.ok).length, total: sources.length }), caixa && t(lang, 'caixaDate', { date: caixa }),
   ].filter(Boolean).join(' · ');
-  details.querySelector('ul')!.replaceChildren(...sources.map((s) =>
+  details.querySelector('[data-read]')!.replaceChildren(...sources.map((s) =>
     h('li', {}, h('strong', {}, s.name), `: ${s.ok ? t(lang, 'sourceOk', { count: fmt.number(s.count ?? 0, lang) }) : t(lang, 'sourceFail')}`, s.note && h('span', {}, ` (${s.note})`))));
 }
 

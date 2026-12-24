@@ -1,5 +1,67 @@
 # Sources
 
+## Status of item 23 (24 Dec 2026)
+
+| Part | State |
+|---|---|
+| Matrícula, free copy first | PR 71. See `matricula.md` |
+| Source inventory | done: `sources-register.md` (JUCERJA, name by name) and the tables below |
+| Coverage against two aggregators | measured, below |
+| New readable sources | 16 auctioneers added |
+| "Fontes não lidas" on the page | in Ajustes, 42 links (`src/lib/leiloes/unread.ts`) |
+| Coverage after, on live data | **waits for the next full refresh** (after 11:08 UTC, 25 Dec) |
+
+## Inventory
+
+| Group | Checked | Read | Added now | Refuses us | Other |
+|---|---|---|---|---|---|
+| Auctioneers in the JUCERJA register, not cancelled | 187 | 30 | 17 | 24 | 15 have nothing in RJ, 11 answer but cannot be counted, 13 did not answer, 45 without a site found, 32 art or no property |
+| Courts | TJRJ, TRF2, JFRJ, TRT1 | none | none | TRT1 | The others publish notices or the auctioneers' register, not a list of lots. Their sales reach us through the auctioneers |
+| Banks and servicers | 20 | Caixa, BB, Emgea | none | Santander, Vitrine Bradesco, BRB, Rioprevidência, Resale, Pagimovel | The rest have no list of their own |
+| Federal sales | 5 | PGFN lots through Leiloeiro Público | none | Comprei | SPU has none on offer; INSS and Correios show no list; Receita Federal not confirmed |
+| National platforms | 20 | Mega, Zuk, Sold, Biasi, Frazão, Grupo Lance and others | none | Superbid, Sodré Santoro, Milan, Pestana | Kwara, HastaPública, Bom Valor and PublicJud answer, but no count for RJ could be read |
+
+## Coverage before and after
+
+Open listings on 24 Dec 2026. Ours: data of 15:08 UTC, one listing per property. The aggregators count adverts their own
+way and may repeat a property, so the share is a guide, not an exact figure.
+
+| | Ours | [Nexus](https://nexusleiloes.com.br/leilao-de-imoveis/rj) | [Spy Leilões](https://www.spyleiloes.com.br/imoveis-leilao/rj) |
+|---|---|---|---|
+| **RJ state** | **5,646** | 6,189 (we have 91%) | 6,562 (86%) |
+| Flats | 3,923 | 4,226 | 4,286 |
+| Houses | 1,232 | 1,325 | 1,395 |
+| Commercial (Nexus: with buildings and warehouses) | 288 | 411 | 530 |
+| Land | 156 | 186 | 261 |
+| Rural | 12 | 25 | 46 |
+| **Rio city** | **2,822** | 3,180 (89%) | 3,347 (84%) |
+| Flats, Rio city | 2,458 | 2,698 | 2,690 |
+| Commercial, Rio city | 206 | 312 | 400 |
+| **Without Caixa's own list**, state | 916 listings, 299 of them also on Caixa's list | 1,081 | not stated |
+| Court sales, state | 333 | 345 | 514 |
+
+- **Where the gap is:** commercial property, land and rural, and auctioneers' lots more than Caixa's (5,029 against Nexus' 5,108).
+  27 auctioneers and 4 platforms that refuse us explain part of it; how much cannot be known without reading them.
+- **After:** the 16 added sites had 22 open lots on 24 Dec. 9 match nothing we had; the other 13 repeat a price or a matrícula
+  already here, so some of them may also be new. Expect about 9 to 15 more listings, 0.2%, but 1% to 2% of the auctioneers' part.
+- **Against each auctioneer's own list:** the last full run (13:34 UTC) read every lot the 38 answering sites list, page by page, and
+  logs "lots read, in RJ" for each. Lots left out are other states, closed ones or sales without a date.
+- **By city:** the aggregators' pages were read for the state and Rio city only. Reading stopped when we found that both terms of use forbid
+  automatic reading, though robots.txt allows it. No scraper was built and none should be without permission.
+
+## Who could be asked
+
+| Who | What to ask | Why |
+|---|---|---|
+| **PW, Destak, Silva, Teles, Erika Maciel, Portal Bayit** | To let our reader in from GitHub's servers | One platform (Degrau), so one request to it may open six sites. The scrapers exist |
+| **MV, NS, Fidalgo** | The same | Scrapers exist |
+| Resale / Pagimovel | An API key | Stock of several banks behind one list |
+| Superbid | Partner access | Its material mentions integration APIs. Several RJ auctioneers use its white label |
+| Brame | An API key | Its data already comes from an API |
+| Nexus, Spy Leilões, Leilão Imóvel | A feed or permission | They already gather the state |
+
+Nobody was contacted.
+
 Researched 22 and 23 Dec 2026. Every source is read without login, at one request per 3 s per host,
 with robots.txt respected. Sites that refuse automated access are skipped, never worked around.
 
@@ -9,14 +71,14 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 
 | Module (platform) | Sites | How |
 |---|---|---|
-| `suporte` (Suporte Leilões) | Portella, De Paula, Rymer, Fabiano Ayupp, Rodrigo Costa, Leilões JÁ, Sevidanes, Edgar Carvalho | Lot pages embed the record as JSON |
+| `suporte` (Suporte Leilões) | Camila, Portella, De Paula, Rymer, Fabiano Ayupp, Rodrigo Costa, Leilões JÁ, Sevidanes, Edgar Carvalho | Lot pages embed the record as JSON |
 | `suporte_eventos` (Suporte Leilões, `/buscador`) | Leilão Brasil, Façanha, Alexandro*, Ricart* | State search plus lot pages with embedded JSON |
 | `suporte_next` (Suporte Leilões, newer front end) | Gustavo Lourenço | The auction list embeds one record per card |
 | `degrau` (Degrau Publicidade) | Franco, PW, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
 | `leilaopro` (LeilãoPro) | Rafael Coutinho, NS Leilões | Search and lot pages |
-| `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa | Public list paged by form POST |
-| `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson* | Public JSON list from a form POST |
-| `grupolance` | Grupo Lance (lancejudicial is the same site) | State page and lot pages |
+| `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa, BSP, Ricardo Corrêa, Frederico, Pedro Castro, Brites, Ana Lúcia, Tostes, Marcos Costa, Octavio Vianna, Onildo Bastos, Silvani | Public list paged by form POST |
+| `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson*, Carlo Ferrari, Deonízia, Giordano, Rigolon | Public JSON list from a form POST |
+| `grupolance` | Grupo Lance (lancejudicial is the same site; Miranda Carvalho shows the same catalogue) | State page and lot pages |
 | `biasi_frazao` | Biasi, Frazão | Search or sitemap plus lot pages; bank sales |
 | `lance_fidalgo` | Lance no Leilão, Fidalgo | Auction and lot pages |
 | `paulobotelho`, `schulmann`, `mvleiloes`, `mondaini`, `nakakogue` | One site each | Server-rendered pages. Nakakogue's RJ lots are mostly Caixa's |
@@ -40,7 +102,6 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | Saraiva, GP | Readable, but nothing in RJ on 23 Dec |
 | Sublime | Its nine RJ lots are all on Sold, with better dates and areas |
 | Brame | Its data needs an API key |
-| BSP | Empty JavaScript page; not looked into further |
 | Lopes, Mauro Marcello | Site did not answer |
 | Leilão Imóvel, Sodré Santoro, Leje, Jonas Leiloeiro, Fernando Leiloeiro, Leiloeiro Nacif, WMS | HTTP 403 (bot challenge or refusal) |
 | Superbid, Milan, João Emílio | robots.txt disallows, or is itself refused |
@@ -55,13 +116,14 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | Roberto Haddad, Marcella Cals, Antonio Ferreira, Raul Barbosa, Valdir Teixeira | Art and antiques |
 | Spencer, Simon | No RJ lot seen (Simon's list needs JavaScript, so this is unconfirmed) |
 | Lut | Redirects to Portal Zuk |
-| Ana Lúcia, Andrea, Rodrigo Portella, Silvani, Leilões RJ, Publicum, Sérgio Represas, Tostes, Aline Freire, Fernando Braga, Gabriel, Marcos Costa, Pedro Almeida | Site did not answer |
+| Andrea, Rodrigo Portella (.lel.br), Leilões RJ, Publicum, Aline Freire, Gabriel, Pedro Almeida | Site did not answer |
+| Sérgio Represas, Fernando Braga, Davi Mattos, JJ, Vianna, Le Gentil, Karla Pepe, Leffa, Vinco | Readable on 24 Dec, no open property lot in RJ |
+| Tassiana Menezes | Two lots of land on a Wix page. No reader: too little for one site |
+| Alan, Hoppe, A. Costa, Fernanda Freire, Kron, Josimar, Leite, Carioca, Palácio, Walter Rezende | Answer, but their lots load by script, mostly from Superbid, which refuses |
 
 ## Not yet covered
 
-Portal de Leilões Judiciais, PublicJud, Kwara (only through Zuk partner
-cards), Pestana, Freitas, HastaPública, Rafael-style LeilãoPro sites not yet found, and the JUCERJA register
-itself, which was not retrieved. Some sites listed on the Sindicato post there and are covered that way only.
+PublicJud, Kwara (only through Zuk partner cards), HastaPública, Bom Valor and the national Leilões Judiciais portal. Some sites listed on the Sindicato post there and are covered that way only.
 
 ## Limits
 

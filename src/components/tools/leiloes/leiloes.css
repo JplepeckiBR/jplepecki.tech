@@ -167,6 +167,7 @@
 
 /* ---- recap ---- */
 .lx-lead { font-size: 18px; line-height: 1.45; }
+.lx-unread { line-height: 2; }
 .lx-lead + .lx-meta { margin-top: -14px; }
 
 /* ---- settings ---- */
