@@ -6,12 +6,14 @@ from screener.dedupe import dedupe
 from test_dedupe import NOW, _broker
 
 
-def test_a_sale_open_today_comes_before_a_higher_round_still_to_come():
+# The platform's figure as republished is its floor, not proof of today's price.
+def test_the_platforms_floor_does_not_undercut_a_round_still_to_come():
     today = _broker("Leiloeiro Público", direct_sale=1, sale="venda_direta", current_price=True, price_1=337_500,
                     matricula="8")
     later = _broker("Grupo Lance", price_1=450_000, date_1="2027-03-16 10:00", matricula="8")
     [record], _ = dedupe([today, later], NOW)
-    assert (record["price"], record["rounds"], record["sale"]) == (337_500, [{"n": 1, "min": 337_500}], "venda_direta")
+    assert (record["price"], record["rounds"], record["sale"]) == (
+        450_000, [{"n": 1, "date": "2027-03-16 10:00", "min": 450_000}], "venda_direta")
     assert "preco_divergente" in record["flags"] and len(record["sources"]) == 2
 
 

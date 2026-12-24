@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from bs4 import BeautifulSoup
 
-from .. import fields, geo, text
+from .. import fields, geo, legal, text
 from ..http import Missing
 from ..models import Listing
 from .common import finish, is_closed, keep
@@ -78,6 +78,22 @@ def _dates(t: str) -> list[tuple[str, int]]:
 
 
 _AUCTION = re.compile(r"leilao|praca|\bdia\b|encerr|abertura|pregao|hasta")
+
+
+def misprinted_and_past(body: str, published: str, today: date) -> bool:
+    """"no dia 14.12.202": the year is unreadable, yet every such day since publication has gone by."""
+    t = text.norm(body)
+    days = []
+    for m in re.finditer(r"\b(\d{1,2}) ?[./] ?(\d{1,2}) ?[./] ?20\d?(?!\d)", t):
+        if not (published and _AUCTION.search(t[max(0, m.start() - 90):m.start()])):
+            continue
+        try:
+            start = date.fromisoformat(published)
+            day = date(start.year, int(m.group(2)), int(m.group(1)))
+            days.append(day if day >= start else day.replace(year=start.year + 1))
+        except ValueError:
+            continue
+    return bool(days) and max(days) < today
 
 
 def auction_dates(body: str, published: str) -> list[str]:
@@ -221,6 +237,12 @@ def parse_notice(html: str, post: dict, today: date | None = None) -> list[Listi
             x.kind = text.kind(x.address, segment[:600])
             x.title = f"{x.kind.title()} - {x.neighbourhood or x.city}".strip(" -")
         x.occupancy = text.occupancy(heading, segment)
+        # "a metade ... 1/2 a R$ 90.000,00": the part on sale is appraised for that, not for the whole.
+        share = fields.share_on_sale(segment)
+        part = appraisal * share / 100 if share and appraisal else None
+        if part and any(abs(text.money(m) - part) < 1 for m in re.findall(
+                r"(?i)(?:1/[2-8]|metade)\s*(?:a|em|=)\s*(R\$\s*[\d.]+,\d\d)", segment)):
+            appraisal = part
         x.appraisal = appraisal
         x.price_1, x.price_2, computed = minimums(body if len(parts) == 1 else segment + " " + body[-6000:], appraisal)
         x.origin |= dict.fromkeys(computed, "calculado")
@@ -229,13 +251,16 @@ def parse_notice(html: str, post: dict, today: date | None = None) -> list[Listi
             x.date_2 = days[1] if len(days) > 1 else ""
         elif post["published"] and post["published"] < (today - timedelta(days=UNDATED_DAYS)).isoformat():
             x.closed = True  # an undated notice this old has certainly had its auction
+        x.closed = x.closed or not days and misprinted_and_past(body, post["published"], today)
         if re.search(r"\bju[ií]z", body, re.I):
             x.modality = "judicial"
         x.auctioneer = auctioneer(body)
-        x.closed = x.closed or is_closed(title)
+        x.closed = bool(x.closed or is_closed(title))
         x.edital_url = post["url"]
         # Terms of sale and court data are shared by every property in the notice.
         finish(x, title if len(parts) == 1 else x.address, segment)
+        if pair := legal.restated(text.norm(segment)):
+            legal.restate(x, *pair)
         if len(parts) > 1:
             x.commission = x.commission or fields.commission(body)
             x.case_number = x.case_number or fields.case_number(body)

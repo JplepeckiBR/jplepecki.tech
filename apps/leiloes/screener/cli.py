@@ -174,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
             status[name] = {"ok": False, "count": old["count"], "note": "não executada",
                             "last_ok": old.get("last_ok", ""), "last_ok_count": old.get("last_ok_count", 0)}
 
+    listings, missing_ads = export.confirm_missing(listings, previous)
     unread = set()
     if not args.sem_documentos:
         optional("documents", lambda m: unread.update(m.enrich(listings, client(), CACHE / "documents")))
@@ -183,13 +184,16 @@ def main(argv: list[str] | None = None) -> int:
     optional("market", lambda m: m.attach(opened))
     pictures = {}
     if not args.sem_fotos:
+        for record in opened:  # the register knows streets by the city's exact name
+            export._check_city(record)
         # Extras: they stop in time for the data to be published, whatever the documents took.
         extra("geocode", opened, lambda m, records, seconds: m.attach(records, client(), CACHE / "geo", seconds),
               lambda m: m.limit(CACHE / "geo"), began)
         extra("photos", opened, lambda m, records, seconds: pictures.update(
             m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds)),
             lambda m: m.limit(CACHE / "photos"), began)
-    report = export.write(args.saida, previous, opened, past, status, merged, listed_on, dict(pictures))
+    report = export.write(args.saida, previous, opened, past, status, merged, listed_on,
+                          missing_ads=missing_ads, pictures=dict(pictures))
     print(table(report))
     print(f"Arquivos em {args.saida}")
     return 0

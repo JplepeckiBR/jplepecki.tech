@@ -1,16 +1,18 @@
 ---
+import { LOOPS_PAUSED } from '../../config/settings';
 import { CAL_URL } from '../../config/site';
 
 interface Props {
-  current?: 'projects' | 'posts' | 'loop';
+  current?: 'projects' | 'posts' | 'loop' | 'tools';
 }
 
 const { current } = Astro.props;
 const links = [
   { label: 'projects', href: '/projects', key: 'projects' },
   { label: 'posts', href: '/posts', key: 'posts' },
+  { label: 'tools', href: '/tools', key: 'tools' },
   { label: 'how I work', href: '/loop', key: 'loop' },
-] as const;
+].filter((link) => !(LOOPS_PAUSED && link.key === 'loop'));
 ---
 
 <header class="site-header">

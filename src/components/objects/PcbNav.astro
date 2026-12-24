@@ -9,6 +9,9 @@ interface Props {
   loopDay?: number;
   loopLength?: number;
   nowHref?: string;
+  talariaHref?: string;
+  /** U4: "how I work" while loops run, the tools tray while they are paused. */
+  u4?: { href: string; label: string };
   rotation?: number;
   width?: number;
 }
@@ -19,11 +22,14 @@ const {
   loopDay,
   loopLength,
   nowHref,
+  talariaHref,
+  u4 = { href: '/loop', label: 'HOW I WORK' },
   rotation = 0,
   width = 460,
 } = Astro.props;
 const safeProjectHref = cleanHref(currentProjectHref);
 const safeNowHref = cleanHref(nowHref);
+const safeTalariaHref = cleanHref(talariaHref);
 const rawLoopNumber = cleanText(loopNumber);
 const safeLoopNumber =
   typeof loopNumber === 'number' && Number.isFinite(loopNumber) && loopNumber >= 0
@@ -165,21 +171,37 @@ const safeWidth = clampNumber(width, 320, 760, 460);
       )
     }
 
-    <a class="pcb-nav__link" href="/loop">
+    <a class="pcb-nav__link" href={u4.href}>
       <g data-part>
         <rect class="pcb-nav__chip" x="60" y="390" width="150" height="70" rx="4" />
         <text x="135" y="420" text-anchor="middle">U4</text>
-        <text x="135" y="443" text-anchor="middle">HOW I WORK</text>
+        <text x="135" y="443" text-anchor="middle">{u4.label}</text>
       </g>
     </a>
 
-    <g class="pcb-nav__dnp" role="img" aria-label="Talaria, not populated">
-      <title>Talaria · coming later</title>
-      <rect x="560" y="300" width="150" height="110" rx="4" />
-      <path d="M578 288v12m22-12v12m22-12v12m22-12v12m22-12v12M578 410v12m22-12v12m22-12v12m22-12v12m22-12v12" />
-      <text x="635" y="352" text-anchor="middle">U3</text>
-      <text x="635" y="374" text-anchor="middle">DNP</text>
-    </g>
+    {
+      safeTalariaHref ? (
+        <a class="pcb-nav__link" href={safeTalariaHref}>
+          <g data-part>
+            <rect class="pcb-nav__chip" x="560" y="300" width="150" height="110" rx="4" />
+            <g class="pcb-nav__pins" aria-hidden="true">
+              <path d="M578 288v12m22-12v12m22-12v12m22-12v12m22-12v12M578 410v12m22-12v12m22-12v12m22-12v12m22-12v12" />
+            </g>
+            <circle cx="574" cy="314" r="3.5" class="pcb-nav__pin-one" />
+            <text x="635" y="352" text-anchor="middle">U3</text>
+            <text x="635" y="374" text-anchor="middle">TALARIA</text>
+          </g>
+        </a>
+      ) : (
+        <g class="pcb-nav__dnp" role="img" aria-label="Talaria, not populated">
+          <title>Talaria · coming later</title>
+          <rect x="560" y="300" width="150" height="110" rx="4" />
+          <path d="M578 288v12m22-12v12m22-12v12m22-12v12m22-12v12M578 410v12m22-12v12m22-12v12m22-12v12m22-12v12" />
+          <text x="635" y="352" text-anchor="middle">U3</text>
+          <text x="635" y="374" text-anchor="middle">DNP</text>
+        </g>
+      )
+    }
 
     <g class="pcb-nav__dnp" role="img" aria-label="Music, not populated">
       <title>music · coming later</title>

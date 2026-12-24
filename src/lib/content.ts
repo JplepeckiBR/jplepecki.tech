@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { NOW_PROJECT } from '../config/settings';
 import { deriveBuildLog } from './notion/build-log';
 
 export type Post = CollectionEntry<'posts'>;
@@ -298,6 +299,8 @@ export async function getHomeData() {
 
   return {
     ...loaded,
+    nowProject: project ?? loaded.projects.find((entry) => entry.data.slug === NOW_PROJECT),
+    shipped: shippedWeeks(loaded.posts, loaded.content),
     currentLoop,
     metrics,
     loopNumber: number,
@@ -325,4 +328,36 @@ export function relatedProjectSlugs(post: Post, projects: Project[]): string[] {
   return projects
     .filter((project) => post.data.projectIds.includes(project.data.notionId))
     .map((project) => project.data.slug);
+}
+
+export interface ShippedWeek { start: string; post: boolean; video: boolean; other: boolean; current: boolean }
+
+/** The punch card: one column per week (Monday to Sunday), a hole for each kind of thing that went out. */
+export function shippedWeeks(posts: Post[], content: ShippedContent[], weeks = 26, now = new Date()) {
+  const DAY = 86_400_000;
+  const monday = (ms: number) => ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY;
+  const thisWeek = monday(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const columns: ShippedWeek[] = Array.from({ length: weeks }, (_, index) => ({
+    start: new Date(thisWeek - (weeks - 1 - index) * 7 * DAY).toISOString().slice(0, 10),
+    post: false,
+    video: false,
+    other: false,
+    current: index === weeks - 1,
+  }));
+  let total = 0;
+  const punch = (date: string | undefined, kind: 'post' | 'video' | 'other') => {
+    const ms = date ? Date.parse(`${date}T00:00:00Z`) : NaN;
+    const index = Number.isFinite(ms) ? weeks - 1 - Math.round((thisWeek - monday(ms)) / (7 * DAY)) : -1;
+    if (index < 0 || index >= weeks) return;
+    columns[index][kind] = true;
+    total += 1;
+  };
+  for (const post of posts) punch(post.data.publishedDate, 'post');
+  for (const entry of content) {
+    if (!POSTED_STATUS.test(entry.data.status ?? '') || !entry.data.link) continue;
+    const format = entry.data.format ?? '';
+    if (/^post$/i.test(format)) continue; // already counted as a post on this site
+    punch(entry.data.publishDate, VIDEO_FORMAT.test(format) ? 'video' : 'other');
+  }
+  return { columns, total };
 }

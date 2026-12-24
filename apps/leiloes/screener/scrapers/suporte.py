@@ -151,10 +151,13 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
         if ".pdf" not in a["href"].lower():
             continue
         name = text.norm(a.get_text(" "))
+        x.comprei = x.comprei or "comprei" in name  # the sale's own Comprei guide or ruling
         if "edital" in name and not x.edital_url:
             x.edital_url = urljoin(url, a["href"])
         elif re.search(r"\brgi\b|matricula|onus reais", name) and not x.registry_url:
             x.registry_url = urljoin(url, a["href"])
+        elif "laudo" in name and not x.report_url:
+            x.report_url = urljoin(url, a["href"])
 
     x.city, x.neighbourhood = geo.locate(address, title, description)
     x.kind = text.kind(title, description)

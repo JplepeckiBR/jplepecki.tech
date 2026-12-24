@@ -398,6 +398,13 @@ def _same_headline(a: Item, b: Item) -> bool:
     return len(p) >= 4 and len(p & q) >= 0.9 * len(p)
 
 
+def _one_building(a: Item, b: Item) -> bool:
+    """A house one site calls a flat or a building: one street number, area and minimum, no unit, no other case."""
+    return bool(a.source != b.source and not (a.case and b.case and a.case != b.case) and a.number and a.number == b.number and _same_street(a, b)
+                and not a.units and not b.units and _same_area(a, b, 0.001) and "garagem" not in (a.x.kind, b.x.kind)
+                and {a.x.price_1, a.x.price_2} & {b.x.price_1, b.x.price_2} - {None})
+
+
 def soft_conflict(a: Item, b: Item) -> bool:
     """Enough to distrust a match made from the address or the case number."""
     if a.areas and b.areas and not _same_area(a, b, 0.08):
@@ -405,7 +412,7 @@ def soft_conflict(a: Item, b: Item) -> bool:
     if a.x.appraisal and b.x.appraisal and not _close(a.x.appraisal, b.x.appraisal, 0.3):
         return True
     known = {a.x.kind, b.x.kind} - {"", "outro"}
-    if len(known) == 2 and known != {"casa", "terreno"}:
+    if len(known) == 2 and known != {"casa", "terreno"} and not _one_building(a, b):
         return True
     # One case number, or one street, number and unit, outweighs how a source guessed the neighbourhood.
     same_place = a.case and a.case == b.case or (
@@ -450,6 +457,13 @@ def match(a: Item, b: Item) -> int:
     appraisal = _same(a.x.appraisal, b.x.appraisal)
     price = _same(a.x.price_1, b.x.price_1) or _same(a.x.price_2, b.x.price_2)
     date = bool(a.dates & b.dates)
+    # A notice that gives no street, and the auctioneer's own page of it: one auctioneer, hour, both prices,
+    # appraisal and share.
+    if (not (a.street and b.street) and a.city == b.city and a.x.kind == b.x.kind and a.x.share == b.x.share
+            and bool(NOTICES.search(a.source)) != bool(NOTICES.search(b.source)) and text.norm(a.x.auctioneer)
+            and text.norm(a.x.auctioneer) == text.norm(b.x.auctioneer) and appraisal and a.x.price_2
+            and a.x.price_1 == b.x.price_1 and a.x.price_2 == b.x.price_2 and a.x.date_1 == b.x.date_1):
+        return 1
     # One lot of one parcelling plan, described by sources that may not give its street.
     if a.pal and a.pal == b.pal and a.city == b.city and area and appraisal and a.source != b.source:
         return 1
@@ -497,6 +511,8 @@ def _keys(a: Item):
         yield "mat", a.matricula, a.city
     if a.pal:
         yield "pal", a.pal
+    if a.x.auctioneer and a.x.date_1 and a.x.price_1:
+        yield "auction", text.norm(a.x.auctioneer), a.x.date_1, a.x.price_1
     if a.street:
         yield "addr", a.street.split()[-1], a.number
         if a.case:
@@ -614,6 +630,20 @@ def _agreed_minimums(rounds: list[dict], lead: Listing, peers: list[Listing]) ->
     return differed
 
 
+def _rolls(date: str, days: set[str]) -> bool:
+    """Another site's copy of Comprei's moving "Até" day: that day, with no hour of its own."""
+    return date[:10] in days and date[10:].strip() in ("", "23:59")
+
+
+def phase_price(rounds: list[dict], now: str) -> tuple[float | None, int | None] | None:
+    """A direct sale's two phases follow each other: today's price is the first still open, not the lowest."""
+    if not (len(rounds) == 2 and all(r.get("date") and r.get("min") for r in rounds)
+            and rounds[1]["min"] < rounds[0]["min"] and rounds[0]["date"][:10] <= rounds[1]["date"][:10]):
+        return None
+    current = next((r for r in rounds if not over(r["date"], now)), rounds[-1])
+    return current["min"], current["n"]
+
+
 def _differ(values, tolerance: float) -> bool:
     values = [v for v in values if v]
     return bool(values) and not _close(min(values), max(values), tolerance)
@@ -685,6 +715,15 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         same_sale = [lead] + [x for x in best if x is not lead and (not x.case_number or cases == {_case_number(x)})]
     else:
         same_sale = best
+    # Another court's auction of this matrícula that is over: whether it sold is unknown, and its figures are not
+    # ours. The lead may state no case; the sale's other ads say which one it is.
+    elsewhere = []
+    ours = [i for i in ranked if any(i.x is x for x in same_sale)]
+    mine = {i.case for i in ours if len(i.case) == 20}
+    if lead and len(mine) == 1:
+        deeds = {(i.matricula, i.office, i.city) for i in ours if i.matricula and i.office}
+        elsewhere = [i.x for i in ranked if i not in ours and not is_open(i.x, now) and len(i.case) == 20
+                     and i.case not in mine and (i.matricula, i.office, i.city) in deeds]
 
     def of_sale(name: str, value=None):
         for x in same_sale:
@@ -740,6 +779,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
 
     dates_differ = False
+    opened = comprei = False
     if lead:
         rounds = _rounds(lead)
         # Sources that disagree on a date are flagged, so that the buyer checks.
@@ -750,26 +790,102 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         # An ad with no date at all may be left over from another sale: it does not set a figure.
         if _agreed_minimums(rounds, lead, peers):
             disputed.add("price")
-        # A sale open today at a lower price comes before any round still to come: its price is the minimum now.
-        open_now = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
-        shown = price_of(rounds, now)[0]
-        if open_now and shown and open_now.price_1 < shown and not _close(open_now.price_1, shown, 0.005):
-            lead, rounds = open_now, _rounds(open_now)
-            same_sale = [lead] + [x for x in same_sale if x is not lead]
-            disputed.add("price")
-        put("rounds", rounds)
         price, n = price_of(rounds, now)
+        # The federal platform sells by proposal, in up to two phases. A round's date is when its phase ends:
+        # Grupo Lance says "Encerramento 1ª praça", Silva Leilões' platform "DataHoraEncerramento"; Rafael Coutinho
+        # only "Data do Leilão", taken as published. Its own page's "Até <date>" rolls forward and is never used.
+        group = [x for x in same_sale if x.share == lead.share]
+        comprei = any(x.comprei for x in group)
+        # The platform's own page, as Leiloeiro Público republishes it, gives the floor: the lowest price the sale can
+        # reach, also before it opens. It is no evidence of today's price. Where sources disagree about the phase in
+        # course, the higher price stands until they agree.
+        phased = []
+        if comprei:
+            today = next((x for x in group if x.current_price and x.price_1), None)
+            floor = today.price_1 if today else 0
+            rolling = {x.rolling for x in group if x.rolling}
+            # Every ad of this sale that dates two phases says when they end, whatever share it prices.
+            ended = [x for x in every if x not in same_sale and not x.closed and not is_open(x, now)
+                     and (not x.case_number or _case_number(x) == (_case_number(lead) or _case_number(x)))]
+            dated = [x for x in (*same_sale, *ended)
+                     if not x.current_price and x.date_1 and x.date_2 and not _rolls(x.date_2, rolling)]
+            # Those of the share on sale with a lower second price say what the phases ask.
+            two = [x for x in dated if x.share == lead.share and x.price_1 and x.price_2
+                   and x.price_2 < x.price_1 * 0.999]
+            if two and any(not over(x.date_2, now) for x in two):
+                first_price = max(x.price_1 for x in two)
+                later_price = max(floor, *(x.price_2 for x in two))  # never a drop below the floor
+                if later_price < first_price * 0.999:
+                    phased = two
+        if phased:
+            # An ad that states when the phases open and end says when the first ends, over a bare auction date. With
+            # none, it ends on the latest day any ad gives, the higher price standing until then. The second ends on
+            # the earliest day after it.
+            stated = [x.date_1 for x in dated if x.start_1]
+            end_1 = min(stated) if stated else max(x.date_1 for x in dated)
+            ends_2 = [x.date_2 for x in dated if x.date_2 > end_1]
+            end_2 = min(ends_2) if ends_2 else max(x.date_2 for x in dated)
+            opens_1 = max((x.start_1 for x in dated if x.start_1 and x.start_1 < end_1), default="")
+            opens_2 = min((x.start_2 for x in dated if x.start_2 and x.start_2 >= end_1), default="")
+            rounds = []
+            for n, end, start, ask in ((1, end_1, opens_1, first_price), (2, end_2, opens_2, later_price)):
+                days = [getattr(x, f"date_{n}") for x in dated]  # one ad still in the phase is disagreement too
+                dates_differ |= len({d[:10] for d in days}) > 1 and not all(over(d, now) for d in days)
+                rounds.append({"n": n, "date": end} | ({"start": start} if start else {}) | {"min": ask})
+            price, n = phase_price(rounds, now) or price_of(rounds, now)
+            disputed.discard("price")
+            if (any(_differ([getattr(x, f"price_{k}") for x in phased], 0.005) for k in (1, 2))
+                    or any(x.price_2 < later_price * 0.995 for x in phased)
+                    or today and not any(_close(floor, r["min"], 0.005) for r in rounds)):
+                disputed.add("price")
+            # The ad that agrees with the platform's own figure, else the higher.
+            lead = next((x for x in phased if floor and x.price_1 == first_price and _close(x.price_2, floor, 0.005)),
+                        None) or max(phased, key=lambda x: (x.price_1, x.price_2))
+        elif comprei:
+            # One price: two dates at it are two ads, or two days, of one phase. Open until the earliest of the
+            # days the copies give as their last. The price is the highest an ad of this sale asks now.
+            live = [x for x in group if not x.current_price and is_open(x, now)]
+            ends = [max(days) for x in live if (days := [
+                d for d in (x.date_1, x.date_2) if d and not over(d, now) and not _rolls(d, rolling)])]
+            dates_differ |= len({d[:10] for d in ends}) > 1
+            quoted = [(x, p) for x in live if (p := (phase_price(_rounds(x), now) or price_of(_rounds(x), now))[0])]
+            asked_now = [p for _, p in quoted] + ([floor] if floor else [])
+            price, n = (max(asked_now) if asked_now else price), 1
+            if _differ(asked_now, 0.005):
+                disputed.add("price")
+            rounds = [{"n": 1} | ({"date": min(ends)} if ends else {}) | {"min": price}] if price else []
+            shown = [x for x, p in quoted if _close(p, price, 0.005)]
+            if shown or today:
+                lead = today if today and _close(floor, price, 0.005) else (
+                    next((x for x in shown if x.date_1 or x.date_2), None) or shown[0])
+                opened = True
+        if comprei and lead:
+            same_sale = [lead] + [x for x in same_sale if x is not lead]
+            every = [lead] + [x for x in every if x is not lead]
+        # A direct sale outside the platform has no phases: the appraisal above the opening proposal is no price.
+        elif (len(rounds) == 2 and any(x.sale == "venda_direta" or x.direct_sale for x in same_sale)
+                and rounds[0].get("min") and rounds[1].get("min") and rounds[1]["min"] < rounds[0]["min"]
+                and record.get("appraisal") and _close(rounds[0]["min"], record["appraisal"], 0.005)):
+            rounds = [rounds[1] | {"n": 1}]
+            price, n = rounds[0]["min"], 1
+            disputed.discard("price")
+        direct = comprei or any(x.sale == "venda_direta" or x.direct_sale for x in same_sale[:1])
+        if direct and (current := phase_price(rounds, now)):
+            price, n = current
+        put("rounds", rounds)
         put("price", price)
         put("price_round", n)
         # What each dated ad of this sale asks today, against what is shown.
         asked = [price_of(_rounds(x), now)[0] for x in peers if x.date_1 or x.date_2 or x.direct_sale]
-        if price and any(v and not _close(v, price, 0.005) for v in asked):
+        if not phased and price and any(v and not _close(v, price, 0.005) for v in asked):
             disputed.add("price")
 
-    sale = next((x.sale for x in same_sale if x.sale), "")
+    sale = "venda_direta" if comprei else next((x.sale for x in same_sale if x.sale), "")
     put("sale", sale or ("venda_direta" if any(x.direct_sale for x in same_sale) else "leilao"))
     put("modality", terms("modality", lambda values: len(set(values)) > 1))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
+    if "occupancy" not in record:  # who was said to live there, in another court's auction of this flat
+        put("occupancy", next((x.occupancy for x in elsewhere if x.occupancy == "ocupado"), ""))
     put("debts", {k: v for k, v in (("iptu", of_sale("debt_iptu")), ("condo", of_sale("debt_condo")),
                                     ("iptu_amount", of_sale("debt_iptu_amount")),
                                     ("condo_amount", of_sale("debt_condo_amount"))) if v})
@@ -793,6 +909,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             record[key] = True
 
     flags = [f for x in best for f in x.flags]
+    if elsewhere:
+        flags.append("outro_leilao")
     # A day proposals open is no deadline, yet another ad closing on another day still calls for a check.
     opening = {x.opens for x in best if x.opens}
     if dates_differ or (opening and any(
@@ -808,14 +926,23 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         flags.append("preco_divergente")
     if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):
         flags.append("area_divergente")
+    # A listing must never say "vacant" beside someone else's claim to possess it.
+    if "posse_disputada" in flags and record.get("occupancy") != "ocupado":
+        record.pop("occupancy", None)
+    if "fracao" in flags:  # a share is on sale, and says so: nothing is left to check
+        flags = [f for f in flags if f != "penhora_parcial"]
     put("flags", sorted(set(flags)))
 
     sources = {}
     for x in every:
         url = link(x.url)
         sources.setdefault((x.source, url), {"name": x.source, "url": url} | {
-            k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2") if getattr(x, k)})
+            k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2")
+            if getattr(x, k) and not any(x is old for old in elsewhere)})
+    # The first source is the one whose price is shown.
     record["sources"] = list(sources.values())
+    if opened:
+        record["sources"].sort(key=lambda s: s["url"] != link(lead.url))
     if origin:
         record["origin"] = {{"debt_iptu": "debts", "debt_condo": "debts"}.get(k, k): v for k, v in origin.items()}
     # A suspension at the original source outranks a reprint that still shows the lot.

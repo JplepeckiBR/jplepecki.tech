@@ -1,10 +1,71 @@
 {
-  "portrait": { "left": "3%", "top": "6%", "width": 250, "rotation": -2 },
-  "pcb": { "left": "29%", "top": "7%", "width": 460, "rotation": 0 },
-  "sketch": { "left": "3%", "top": "39%", "width": 210, "rotation": -3 },
-  "project": { "right": "2%", "top": "4%", "width": 290, "rotation": 1.5 },
-  "notebook": { "right": "4%", "top": "55%", "width": 220, "rotation": -2 },
-  "loopCard": { "left": "33%", "top": "63%", "width": 230, "rotation": -1 },
-  "shadowSlot": { "left": "54%", "top": "62%", "width": 110, "height": 230, "rotation": 0 },
-  "callPad": { "right": "calc(4% + 188px)", "top": "61%", "width": 150, "rotation": 2.5 }
+  "portrait": {
+    "left": "3%",
+    "top": "6%",
+    "width": 250,
+    "rotation": -2
+  },
+  "pcb": {
+    "left": "29%",
+    "top": "7%",
+    "width": 460,
+    "rotation": 0
+  },
+  "sketch": {
+    "left": "3%",
+    "top": "39%",
+    "width": 210,
+    "rotation": -3
+  },
+  "project": {
+    "right": "2%",
+    "top": "2.5%",
+    "width": 290,
+    "rotation": 1.5
+  },
+  "notebook": {
+    "right": "4%",
+    "top": "57%",
+    "width": 220,
+    "rotation": -2
+  },
+  "loopCard": {
+    "left": "31.6%",
+    "top": "63%",
+    "width": 230,
+    "rotation": -1
+  },
+  "shadowSlot": {
+    "left": "54%",
+    "top": "62%",
+    "width": 110,
+    "height": 230,
+    "rotation": 0
+  },
+  "callPad": {
+    "right": "calc(4% + 188px)",
+    "top": "62.5%",
+    "width": 150,
+    "rotation": 2.5
+  },
+  "projects": {
+    "talaria": {
+      "left": "53.6%",
+      "top": "61.5%",
+      "width": 168,
+      "rotation": -1.5
+    },
+    "leiloes-screener": {
+      "right": "2.4%",
+      "top": "34.6%",
+      "width": 278,
+      "rotation": -1
+    },
+    "smart-vivarium": {
+      "right": "2%",
+      "top": "2.5%",
+      "width": 290,
+      "rotation": 1.5
+    }
+  }
 }

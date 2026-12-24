@@ -68,7 +68,9 @@ def parse_detail(html: str, card: dict) -> Listing:
     own = re.split(r"\n\s*(?:CONDI[ÇC][ÕO]ES DE VENDA|DA IMPOSSIBILIDADE|Para im[óo]veis DESOCUPADOS|"
                    r"(?:[A-Z]\.\s*)?(?:\d\.\s*)?Posse dos Im[óo]veis)", own, flags=re.I)[0]
     x.description = " ".join(own.split())[:6000]
-    terms = re.search(r"DOS D[ÉE]BITOS:?\s*(.{0,900})", " ".join(tab.get_text(" ").split()) if tab else "")
+    # Who pays what is owed is under the lot's sale terms, a tab of its own.
+    terms = next((m for t in (tab, soup.select_one("#tab-contract")) if t
+                  and (m := re.search(r"DOS D[ÉE]BITOS:?\s*(.{0,900})", " ".join(t.get_text(" ").split())))), None)
 
     instances = card["instances"] or [(card["price"], "")]
     # A lot offered for direct sale shows only a reference value.
@@ -93,6 +95,7 @@ def parse_detail(html: str, card: dict) -> Listing:
     x.parking = int(labelled("Vagas")) or None if labelled("Vagas").isdigit() else None
     x.commission = fields.commission(body)
     x.closed = is_closed(card["status"])
+    x.case_number = fields.case_number(labelled("Processo"))  # the sale's own field, not a case named in the text
     finish(x, x.title, x.description)
     for name, value in (fields.debts(terms.group(1)) if terms else {}).items():
         if getattr(x, name) in (None, ""):

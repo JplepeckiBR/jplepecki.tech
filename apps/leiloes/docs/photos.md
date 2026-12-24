@@ -7,7 +7,7 @@ Item 18 of the brief. Started 24 Dec 2026.
 | Step | State |
 |---|---|
 | Page: a label on every photo, aerial view, map pin, "Ver no Street View" | done: PR 41, merged 24 Dec 2026 |
-| Coordinates, photo checks, photos from other ads | branch `leiloes/photos-pipeline` |
+| Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
 | Photos inside editais; Mapillary | branch `leiloes/photos-documents` |
 
 ## The stages
