@@ -6,10 +6,11 @@ the oldest, so every page is read. Auctions without a date yet ("A MARCAR", "EM 
 import re
 from datetime import date, timedelta
 
+import httpx
 from bs4 import BeautifulSoup
 
 from .. import fields, geo, text
-from ..http import Client, Missing
+from ..http import Blocked, Client, Missing
 from ..models import Listing
 from .auctioneer import complete, is_property, kind, money_br, post
 from .common import PAST_DAYS, is_closed, photos, plain
@@ -42,7 +43,26 @@ def _rounds(body: str) -> list[tuple[str, float | None]]:
     return [(text.date_time(f"{day} {hour}"), money_br(price)) for day, hour, price in found]
 
 
-def parse_detail(html: str, card: dict, source: str, base: str, auctioneer: str) -> list[Listing]:
+def gallery(fetch, base: str, block, body: str) -> list[str]:
+    """The lot's full-size pictures: its page shows one thumbnail, and a window shows the rest one at a time."""
+    opener = block.select_one('[onclick^="abrirModalFoto"]')
+    count = re.search(r"\b(\d+) imagens\b", body)
+    if not (opener and count):
+        return []
+    found, following = [], (re.findall(r"\d+", opener["onclick"]) or [""])[0]
+    for _ in range(min(int(count[1]), 6)):
+        try:
+            m = re.search(r"setaFoto\('([^']+)',\s*\d+,\s*(\d+)\)", fetch(f"{base}/_ModalFoto_cod.asp?n={following}"))
+        except (Blocked, Missing, httpx.HTTPError):  # the thumbnail is still there
+            break
+        if not m:
+            break
+        found.append(m[1].replace("\\", "/"))
+        following = m[2]
+    return photos(found, base + "/")
+
+
+def parse_detail(html: str, card: dict, source: str, base: str, auctioneer: str, fetch=None) -> list[Listing]:
     soup = BeautifulSoup(html, "html.parser")
     url = f"{base}/Leilao.asp?zz={card['id']}"
     notice_id = re.search(r"abrirEdital\((\d+)\)", html.partition('onClick="abrirEdital(')[1] and
@@ -90,6 +110,8 @@ def parse_detail(html: str, card: dict, source: str, base: str, auctioneer: str)
         if notice_id:
             x.edital_url = f"{base}/Edital.asp?na={notice_id.group(1)}"
         x.photos = photos([i.get("src", "").replace("\\", "/") for i in block.select('img[src^="Arquivos"]')], base + "/")
+        if fetch and not x.closed:
+            x.photos = gallery(fetch, base, block, body) or x.photos
         x.kind = kind(title, address, described)
         # The short title names the place; the address may mention landmarks elsewhere.
         x.city, x.neighbourhood = geo.locate(title)
@@ -118,6 +140,17 @@ def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
                 break
     if not listed:
         raise RuntimeError(f"{source}: zero lots found. The site layout probably changed.")
+    refused = []
+
+    def window(url: str) -> str:
+        if refused:
+            raise Missing(url)
+        try:
+            return client.get(url)
+        except Blocked:  # the pages may still be open to us; the pictures' window is not asked for again
+            refused.append(url)
+            raise
+
     found, lots, missing = [], 0, 0
     wanted = [c for c in cards.values() if is_property(c["title"], c["address"])]
     for card in wanted:
@@ -127,7 +160,7 @@ def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
             missing += 1
             continue
         lots += 1
-        found += parse_detail(html, card, source, base, auctioneer)
+        found += parse_detail(html, card, source, base, auctioneer, window)
     if wanted and not found:
         raise RuntimeError(f"{source}: no lot page could be read. The site layout probably changed.")
     return found, lots, f"{missing} leilão(ões) fora do ar" if missing else ""

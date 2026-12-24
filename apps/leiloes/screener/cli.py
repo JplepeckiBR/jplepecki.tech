@@ -1,7 +1,10 @@
 """Run every scraper, merge what they find and write the page's data files."""
 import argparse
+import copy
 import importlib
+import os
 import re
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +14,8 @@ from . import dedupe, export, registry, text
 from .http import Blocked, Client
 
 CACHE = Path("data/cache")
+RUN_SECONDS = 14_400  # env LEILOES_RUN_SECONDS
+OVERRUN = 180  # seconds a stage may need to wind up after its time
 
 
 def report_error(where: str, e: Exception) -> None:
@@ -36,6 +41,40 @@ def optional(name: str, call) -> None:
     except Exception as e:
         report_error(name, e)
     print(f"{name}: {time.monotonic() - started:.0f} s", flush=True)
+
+
+def extra(name: str, records: list, call, wanted, began: float) -> None:
+    """Run a stage the data can do without. It works on copies in a thread of its own, so that one stuck server
+    cannot hold up the publication: a stage that overruns is left behind and changes nothing."""
+    copies: list = []
+
+    def work(module) -> None:
+        seconds = time_left(began, wanted(module))
+        attempt = copy.deepcopy(records)
+        failed: list = []
+
+        def run() -> None:
+            try:
+                call(module, attempt, seconds)
+            except Exception as e:
+                failed.append(e)
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        thread.join(max(0.0, seconds) + OVERRUN)
+        if thread.is_alive():
+            raise TimeoutError("left behind")
+        if failed:
+            raise failed[0]
+        copies.extend(attempt)
+
+    optional(name, work)
+    if copies:
+        records[:] = copies
+
+
+def time_left(began: float, wanted: float) -> float:
+    """What a stage may use: its own limit, or what is left of the run's. Zero or less means no request at all."""
+    return min(wanted, began + float(os.getenv("LEILOES_RUN_SECONDS") or RUN_SECONDS) - time.monotonic())
 
 
 def select(sources: dict, wanted: str) -> dict:
@@ -105,8 +144,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--anterior", type=Path, help="pasta da execução anterior (padrão: a de saída)")
     p.add_argument("--fontes", default="", help="só estas fontes, separadas por vírgula (parte do nome)")
     p.add_argument("--sem-documentos", action="store_true", help="não lê editais e matrículas")
+    p.add_argument("--sem-fotos", action="store_true", help="não localiza endereços nem confere as fotos")
     p.add_argument("--atualizar", action="store_true", help="ignora o cache de páginas")
     args = p.parse_args(argv)
+    began = time.monotonic()
     previous = args.anterior or args.saida
 
     def client() -> Client:
@@ -141,7 +182,18 @@ def main(argv: list[str] | None = None) -> int:
     merged = sum(1 for x in listings if dedupe.link(x.url)) - len(opened) - len(finished)
     opened, past = export.assemble(opened, finished, previous, status, now, unread)
     optional("market", lambda m: m.attach(opened))
-    report = export.write(args.saida, previous, opened, past, status, merged, listed_on, missing_ads)
+    pictures = {}
+    if not args.sem_fotos:
+        for record in opened:  # the register knows streets by the city's exact name
+            export._check_city(record)
+        # Extras: they stop in time for the data to be published, whatever the documents took.
+        extra("geocode", opened, lambda m, records, seconds: m.attach(records, client(), CACHE / "geo", seconds),
+              lambda m: m.limit(CACHE / "geo"), began)
+        extra("photos", opened, lambda m, records, seconds: pictures.update(
+            m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds)),
+            lambda m: m.limit(CACHE / "photos"), began)
+    report = export.write(args.saida, previous, opened, past, status, merged, listed_on,
+                          missing_ads=missing_ads, pictures=dict(pictures))
     print(table(report))
     print(f"Arquivos em {args.saida}")
     return 0

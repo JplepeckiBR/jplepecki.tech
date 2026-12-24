@@ -5,7 +5,8 @@ uv run screener --saida DIR [--anterior DIR] [--fontes a,b] [--sem-documentos] [
 ```
 
 `screener/registry.py` finds the scrapers, one thread per source. The delay between requests is per host and
-shared by all threads. Then documents, `dedupe.py`, `export.py` and market prices run in that order.
+shared by all threads. Then documents, `dedupe.py`, `export.py`, market prices, coordinates (`geocode.py`) and photos (`photos.py`, see
+`photos.md`) run in that order. The last two are extras with a shared deadline: `LEILOES_RUN_SECONDS` after the start.
 
 ## Adding a source
 

@@ -327,7 +327,7 @@ def _check_city(record: dict) -> None:
 
 
 def write(out: Path, previous: Path, opened: list[dict], past: list[dict], status: dict[str, dict], merged: int,
-          caixa_date: str = "", missing_ads: list[str] | None = None) -> dict:
+          caixa_date: str = "", missing_ads: list[str] | None = None, pictures: dict | None = None) -> dict:
     out = Path(out)
     updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
     for record in (*opened, *past):
@@ -339,6 +339,9 @@ def write(out: Path, previous: Path, opened: list[dict], past: list[dict], statu
     caixa_date = caixa_date or read(previous, OPEN).get("caixa_date", "")
     report = coverage(opened, past, status, merged, before, updated)
     report["missing_ads"] = missing_ads or []
+    if pictures:  # photos per stage, docs/photos.md
+        report["photos"] = pictures
+        report["history"][-1]["photos"] = pictures["stages"]
     pairs = leftovers(opened)
     catalogue = [p for p in pairs if p[2].startswith("catálogo")]
     others = [p for p in pairs if p not in catalogue]

@@ -232,6 +232,7 @@ def parse_detail(html: str, url: str, source: str, dates: dict[int, str],
     pictures += [i.get("src", "") for i in soup.select('img[src*="/media/cache/"]')]
     seen = {}
     for u in pictures:
+        u = u.replace("/media/cache/thumb/", "/media/cache/big/")  # the strip under the main picture is 150 px wide
         seen.setdefault(u.rsplit("/", 1)[-1], urljoin(url, u))
     x.photos = photos(seen.values())
     offers = " ".join(str((i.get("offers") or {}).get("availability", "")) for i in linked)
