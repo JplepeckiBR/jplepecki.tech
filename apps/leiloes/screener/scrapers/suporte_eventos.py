@@ -18,9 +18,13 @@ from .suporte import _embedded, _number, next_page
 SITES = {
     "Leilão Brasil": ("http://www.leilaobrasil.com.br", "uf=RJ&"),
     "Façanha Leilões": ("https://www.facanhaleiloes.com.br", ""),  # its state filter finds nothing
+    "Alexandro Leiloeiro": ("https://www.alexandroleiloeiro.com.br", "uf=RJ&"),  # its search is empty: read from the home page
+    "Ricart Leilões": ("https://www.ricartleiloes.com.br", ""),
 }
 MAX_PAGES = 40
 _LOT = re.compile(r'href="((?:https?://[^"/]+)?/eventos/leilao/[^"]*?/lote/\d+/[^"#?]+)"')
+_EVENT = re.compile(r'href="((?:https?://[^"/]+)?/eventos/leilao/\d+/[^"#?]+)"')
+_LOT_PATH = re.compile(r"/eventos/leilao/[^\s\"'/?&]+/lote/\d+/[^\s\"'?&#]+")
 _NOT_PROPERTY = re.compile(r"\b(veiculo|placa|chassi|renavam|motocicleta|caminhao|sucata|bombas?|mobilia|itens|equipamentos?|maquinas?)\b")
 
 
@@ -32,6 +36,14 @@ def discover(client, base: str, query: str) -> list[str]:
         lots.update(dict.fromkeys(new))
         if not new or not next_page(html, page):
             break
+    if not lots:  # the home page shows every auction, and an auction page names its lots
+        events = dict.fromkeys(urljoin(base, h) for h in _EVENT.findall(client.get(f"{base}/")))
+        for url in events:
+            if not _NOT_PROPERTY.search(text.norm(url).replace("-", " ")):
+                try:
+                    lots.update(dict.fromkeys(urljoin(base, p) for p in _LOT_PATH.findall(client.get(url))))
+                except Missing:
+                    continue
     return list(lots)
 
 
@@ -122,6 +134,8 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
     if valuations:
         latest = max(valuations, key=lambda v: (int(v[2]), _month(v[1])))
         x.appraisal = fields.number(latest[0])
+    if x.appraisal and x.price_1 and abs(x.appraisal - 10 * x.price_1) < 0.01:
+        x.appraisal = None  # exactly ten times the minimum: a zero too many, seen on Ricart
     return finish(x, title, description, notes)
 
 

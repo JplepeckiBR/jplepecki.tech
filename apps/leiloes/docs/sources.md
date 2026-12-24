@@ -10,12 +10,12 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | Module (platform) | Sites | How |
 |---|---|---|
 | `suporte` (Suporte Leilões) | Portella, De Paula, Rymer, Fabiano Ayupp, Rodrigo Costa, Leilões JÁ, Sevidanes, Edgar Carvalho | Lot pages embed the record as JSON |
-| `suporte_eventos` (Suporte Leilões, `/buscador`) | Leilão Brasil, Façanha | State search plus lot pages with embedded JSON |
+| `suporte_eventos` (Suporte Leilões, `/buscador`) | Leilão Brasil, Façanha, Alexandro*, Ricart* | State search plus lot pages with embedded JSON |
 | `suporte_next` (Suporte Leilões, newer front end) | Gustavo Lourenço | The auction list embeds one record per card |
 | `degrau` (Degrau Publicidade) | Franco, PW, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
 | `leilaopro` (LeilãoPro) | Rafael Coutinho, NS Leilões | Search and lot pages |
 | `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa | Public list paged by form POST |
-| `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões | Public JSON list from a form POST |
+| `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson* | Public JSON list from a form POST |
 | `grupolance` | Grupo Lance (lancejudicial is the same site) | State page and lot pages |
 | `biasi_frazao` | Biasi, Frazão | Search or sitemap plus lot pages; bank sales |
 | `lance_fidalgo` | Lance no Leilão, Fidalgo | Auction and lot pages |

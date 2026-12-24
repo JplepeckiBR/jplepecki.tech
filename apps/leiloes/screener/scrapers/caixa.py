@@ -16,6 +16,7 @@ from ..models import Listing
 NAME = "Caixa"
 FILE = Path("data/caixa/Lista_imoveis_RJ.csv")
 URL = "https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_RJ.csv"
+PHOTO = "https://venda-imoveis.caixa.gov.br/fotos/F{}21.jpg"  # named after the property number; linked, not fetched
 _SALES = {"licitacao aberta": "licitacao_aberta", "venda online": "venda_online",
           "venda direta online": "venda_direta", "venda direta": "venda_direta"}
 
@@ -71,6 +72,8 @@ def parse(data: str) -> list[Listing]:
         x = Listing(source=NAME, url=r["link de acesso"], title=description.split(",")[0],
                     address=address, complement=complement, description=description,
                     bank_ref=sfi.ref(r["link de acesso"].partition("hdnimovel=")[2]))
+        if x.bank_ref:
+            x.photos = [PHOTO.format(x.bank_ref.zfill(13))]
         x.city = geo.canonical_city(r["cidade"])
         x.neighbourhood = geo.canonical_bairro(r["bairro"])
         x.kind = bank_fields.kind(x.title)

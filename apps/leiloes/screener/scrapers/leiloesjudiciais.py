@@ -13,7 +13,8 @@ from ..models import Listing
 from .auctioneer import complete, kind, post
 from .common import company, is_closed, photos, plain
 
-SITES = {"Rio Leilões": "https://www.rioleiloes.com.br", "HD Leilões": "https://www.hdleiloes.com.br"}
+SITES = {"Rio Leilões": "https://www.rioleiloes.com.br", "HD Leilões": "https://www.hdleiloes.com.br",
+         "Fábio Leilões": "https://www.fabioleiloes.com.br", "Gilson Leilões": "https://www.gilsonleiloes.com.br"}
 MAX_PAGES = 20
 
 
@@ -60,16 +61,22 @@ def parse_item(item: dict, source: str, base: str) -> Listing | None:
     return complete(x, description, notice)
 
 
+def _page(client: Client, base: str, page: int, state: str) -> dict:
+    form = {"pg": page, "tipo": "imoveis", "categoria": "", "estado": state, "cidade": "",
+            "valor_min": 0, "valor_max": 0, "palavra_chave": ""}
+    return json.loads(post(client, f"{base}/core/api/get-lotes", form))
+
+
 def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
     base = SITES[source]
     items: dict[int, dict] = {}
     for page in range(1, MAX_PAGES + 1):
-        form = {"pg": page, "tipo": "imoveis", "categoria": "", "estado": "RJ", "cidade": "",
-                "valor_min": 0, "valor_max": 0, "palavra_chave": ""}
-        data = json.loads(post(client, f"{base}/core/api/get-lotes", form))
+        data = _page(client, base, page, "RJ")
         items.update((i["lote_id"], i) for i in data["items"])
         if page >= int(data.get("totalPages") or 0):
             break
+    if not items and _page(client, base, 1, "")["items"]:
+        return [], 0, "nenhum lote no RJ hoje"
     if not items:
         raise RuntimeError(f"{source}: zero lots found. The site probably changed.")
     # The "tipo" filter is not applied by the server, so vehicles come along.

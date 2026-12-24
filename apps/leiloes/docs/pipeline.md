@@ -12,7 +12,8 @@ shared by all threads. Then documents, `dedupe.py`, `export.py` and market price
 Add `screener/scrapers/<name>.py` with
 `SOURCES = {"Name": scrape}`, where `scrape(client)` returns `(listings, lots_read, warning)`.
 Read pages only through `client.get`, `client.get_bytes` or `client.post`: they rate-limit, cache and raise `Blocked` for
-robots.txt, 403, 429, bot challenges and robots rules that shut out AI crawlers.
+robots.txt, 403, 429 and bot challenges. A robots.txt that shuts out only named AI crawlers is not about this
+scraper: the site is read and noted in `client.names_ai`.
 A bank's own catalogue needs "Banco", "Caixa" or the bank's name in the source name, so that two of its pages
 are never merged by address (see `CATALOGUE` in `dedupe.py`).
 

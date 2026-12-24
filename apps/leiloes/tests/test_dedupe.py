@@ -297,3 +297,11 @@ def test_two_items_of_one_notice_stay_apart():
     a, b = (listing(SIND, "Rua Haddock Lobo, 72", url=url + f"#{n}", date_1="2027-01-24 11:00",
                     case_number="0915759-12.2023.8.19.0001") for n in (1, 2))
     assert sizes(a, b) == [1, 1]
+
+
+def test_an_auctioneers_photos_come_before_the_banks_view_of_the_building():
+    bank, unit = "https://venda-imoveis.caixa.gov.br/fotos/F1.jpg", "https://a.example/sala.jpg"
+    same = dict(bank_ref="1", price_1=100000.0, city="Rio de Janeiro")
+    [record], _ = dedupe([listing("Caixa", "Rua Um, 10", photos=[bank], **same),
+                          listing("PW Leilões", "Rua Um, 10", photos=[unit], **same)], "2026-12-23 12:00")
+    assert record["photos"] == [unit, bank]

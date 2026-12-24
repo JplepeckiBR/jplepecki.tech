@@ -569,7 +569,9 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
     put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
     put("case_number", first("case_number", _case_number))
-    put("photos", list(dict.fromkeys(u for x in best for p in x.photos if (u := link(p))))[:6])
+    # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
+    pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
+    put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])
     put("edital_url", first("edital_url", lambda x: link(x.edital_url)))
     put("registry_url", first("registry_url", lambda x: link(x.registry_url)))
     for key in ("furnished", "luxury"):
