@@ -18,6 +18,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub drops most scheduled runs here, so each one that does start also asks for the leilões refresh,
+  # which decides whether it is due. On its own: it must never hold back or fail the deploy.
+  ask-refresh:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write # start leiloes-refresh.yml
+    steps:
+      - name: Ask for a leilões refresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Not while a refresh is unfinished: only one run can wait, and this would replace a manual one.
+        # If that can't be checked, ask anyway.
+        run: |
+          busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow leiloes-refresh.yml --limit 20 --json status \
+            --jq '[.[] | select(.status != "completed")] | length') || busy=0
+          if [ "$busy" != 0 ]; then echo "A refresh is already queued or running."; exit; fi
+          gh workflow run leiloes-refresh.yml -R "$GITHUB_REPOSITORY" --ref main -f only_if_due=true
+
   build:
     runs-on: ubuntu-latest
     env:

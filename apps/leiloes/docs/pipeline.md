@@ -67,7 +67,8 @@ per source) and the last 60 runs.
 
 ## In GitHub Actions
 
-`leiloes-refresh.yml` runs daily, commits the files to the branch `leiloes-data` and starts `deploy.yml`.
+`leiloes-refresh.yml` runs about once a day, when the data is at least 20 hours old, commits the files to the branch
+`leiloes-data` and starts `deploy.yml`.
 It publishes nothing if the listing count falls below 40% of the previous one. `build.yml` and `deploy.yml`
 copy the branch into `public/data/leiloes/` before building.
 
