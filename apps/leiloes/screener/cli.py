@@ -182,7 +182,11 @@ def main(argv: list[str] | None = None) -> int:
     merged = sum(1 for x in listings if dedupe.link(x.url)) - len(opened) - len(finished)
     opened, past = export.assemble(opened, finished, previous, status, now, unread)
     optional("market", lambda m: m.attach(opened))
-    pictures = {}
+    pictures, guard = {}, []
+    optional("guard", lambda m: guard.append(m.Guard(export.read(previous, export.OPEN).get("listings", []),
+                                                     export.read(previous, export.COVERAGE).get("photos") or {})))
+    if guard:
+        optional("guard", lambda m: guard[0].restore(opened, past))
     if not args.sem_fotos:
         for record in opened:  # the register knows streets by the city's exact name
             export._check_city(record)
@@ -193,6 +197,9 @@ def main(argv: list[str] | None = None) -> int:
             m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds)),
             lambda m: m.limit(CACHE / "photos"), began)
         optional("street", lambda m: m.publish([*opened, *past], CACHE / "photos", args.saida))
+    if guard:
+        answered = {name for name, s in status.items() if s.get("ok")}
+        optional("guard", lambda m: guard[0].finish(opened, CACHE / "photos", pictures, answered))
     report = export.write(args.saida, previous, opened, past, status, merged, listed_on,
                           missing_ads=missing_ads, pictures=dict(pictures))
     print(table(report))

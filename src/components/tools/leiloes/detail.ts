@@ -3,6 +3,7 @@ import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
 import { estimate, HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
+import { counts, facts } from '../../../lib/leiloes/facts';
 import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import {
@@ -16,7 +17,7 @@ import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { picture, pin, ring, safePhotos, verdictNode } from './rows';
+import { firstOf, picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -71,8 +72,10 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
   let found = safePhotos(l);
   let aerial = aerialUrls(l);
   const current = () => (found.length ? found : aerial.slice(0, 1));
+  /** Slow photos that the aerial view stands in for, until they arrive: what is shown there. */
+  const standIns = new Map<string, string>();
   const caption = () => {
-    credit.replaceChildren(...credits(current(), l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
+    credit.replaceChildren(...credits([...new Set([...current(), ...standIns.values()])], l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
       : h('a', { href: part.href, target: '_blank', rel: 'noopener nofollow' }, part.text))))));
     credit.hidden = !credit.childElementCount;
   };
@@ -85,27 +88,40 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
     [...strip.children].forEach((slide, i) => {
       const url = slide.getAttribute('href')!;
       const source = photoSource(url, l);
-      slide.querySelector('img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
-      slide.querySelector('.lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
+      slide.querySelector<HTMLImageElement>(':scope > img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
+      slide.querySelector(':scope > .lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
     });
   };
   const slide = (url: string, i: number) => {
-    const under = h('span', { class: 'lx-under', 'aria-hidden': 'true' }, pin());
+    const under = h('span', { class: 'lx-under' }, waiting());
+    const aerialPhoto = photoSource(url, l) === 'aerea';
     const label = h('span', { class: 'lx-photo__source', title: photoNote(url, l, lang), hidden: true });
     const link: HTMLAnchorElement = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, under,
-      picture({ src: url, loading: i ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer' }, photoSource(url, l) === 'aerea', () => {
+      picture({ src: url, loading: i ? 'lazy' : 'eager' }, () => {
         under.remove();
+        if (standIns.delete(url)) caption();
         label.hidden = false;
         const mark = ring(url, l);
         if (mark) link.insertBefore(mark, label);
-      }, () => drop(url, link)),
+      }, () => drop(url, link), aerialPhoto ? undefined : () => standIn(url, under)),
       label);
     return link;
+  };
+  const standIn = (url: string, under: HTMLElement) => {
+    const [first] = aerialUrls(l);
+    firstOf(under, aerialUrls(l), first ? photoNote(first, l, lang) : '', (src) => {
+      if (!under.isConnected) return; // the photo arrived, or failed, first
+      under.querySelector('.lx-wait')?.remove();
+      under.append(...[ring(src, l), h('span', { class: 'lx-photo__source' }, PHOTO_LABEL.aerea[lang])].filter((node) => !!node));
+      standIns.set(url, src);
+      caption();
+    }, () => {}); // the photo may still arrive
   };
   /** Takes out a picture that failed, leaving the reader on the one in view. */
   const drop = (url: string, failed: HTMLElement) => {
     const strip = box.firstElementChild as HTMLElement;
     if (failed.parentElement !== strip) return;
+    standIns.delete(url);
     found = found.filter((u) => u !== url);
     aerial = aerial.filter((u) => u !== url);
     const focused = strip.contains(document.activeElement);
@@ -160,7 +176,7 @@ function rows(l: Listing, lang: Lang, list: [string, Value, (Node | string)?][])
     out.append(h('div', {},
       h('dt', {}, label ?? t(lang, field as Key)),
       h('dd', {}, value,
-        from && h('span', { class: 'lx-from', title: t(lang, 'provenance', { from: t(lang, `from_${from}`) }) }, t(lang, `from_${from}`))),
+        from && h('span', { class: 'lx-from', title: from === 'predio' ? t(lang, 'provenanceBuilding') : t(lang, 'provenance', { from: t(lang, `from_${from}`) }) }, t(lang, `from_${from}`))),
     ));
   }
   return out.childElementCount > 0 && out;
@@ -186,6 +202,7 @@ function property(item: Item, c: DetailContext): Value[] {
       ['area_total', m2(l.area_total), term('area_total', lang)],
       ['area_land', m2(l.area_land)],
       ['bedrooms', num(l.bedrooms), t(lang, 'f_bedrooms')], ['suites', num(l.suites)], ['parking', num(l.parking)],
+      ...facts(l, lang),
       ['share', l.share !== undefined && l.share < 100 && fmt.percent(l.share, lang, 2), term('fracao', lang, t(lang, 'shareSold'))],
       ['occupancy', l.occupancy && t(lang, `occ_${l.occupancy}`), term('desocupacao', lang, t(lang, 'occupancy'))],
       ['furnished', l.furnished && t(lang, 'yes')], ['luxury', l.luxury && t(lang, 'yes')],
@@ -536,9 +553,9 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       : item.phase ? phaseText(item.phase, lang, true)
       : date && [n !== undefined && t(lang, 'roundShort', { n }), fmt.dayShort(date, lang, true)].filter(Boolean).join(' '),
   ].filter(Boolean).join(' · ');
-  const facts = [
+  const summary = [
     (l.neighbourhood || l.city) && t(lang, `kind_${l.kind}`), item.area && fmt.area(item.area, lang),
-    l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
+    ...counts(l, lang).map((c) => c.label.replace(/ /g, '\u00a0')),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
   const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => warning(f, item, lang))].filter((x): x is string => !!x);
@@ -599,7 +616,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       h('p', { class: 'lx-detail__line' }, icon, h('span', {}, line)),
       h('h1', { tabindex: '-1' }, placeName(l, lang)),
       (l.condo || l.address) && h('p', { class: 'lx-meta' }, l.condo || l.address),
-      !!facts && h('p', { class: 'lx-meta' }, facts),
+      !!summary && h('p', { class: 'lx-meta' }, summary),
       street(l, lang),
       alerts.length > 0 && h('ul', { class: 'lx-tags' }, ...alerts.map((a) => h('li', {}, a)))),
     h('section', { class: 'lx-hero' }, numbers, control),
