@@ -17,7 +17,7 @@ const BUILD = path.join(OUT, 'build');
 const PYTHON = process.env.VIDEO_PYTHON ?? path.join(OUT, '.venv/bin/python');
 const VOICES = process.env.VIDEO_VOICES ?? path.join(OUT, 'voices');
 const FPS = 30;
-const GAP = 0.25; // between two cues
+const GAP = 0.18; // between two cues
 const voiceArg = process.argv.includes('--voice') ? [process.argv[process.argv.indexOf('--voice') + 1]] : [];
 const forced = process.argv.includes('--listing') ? process.argv[process.argv.indexOf('--listing') + 1] : null;
 const run = promisify(execFile);
@@ -317,7 +317,7 @@ const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
 
 class Camera {
   constructor(page, dir, timed) {
-    Object.assign(this, { page, dir, timed, n: 0, last: null, readouts: [] });
+    Object.assign(this, { page, dir, timed, n: 0, last: null, watch: null, states: [] });
   }
   get t() { return this.n / FPS; }
   file(n) { return path.join(this.dir, `${String(n).padStart(5, '0')}.jpg`); }
@@ -336,13 +336,18 @@ class Camera {
     const leak = this.timed && await this.page.evaluate(() => [...document.querySelectorAll('[data-list], [data-pinned]')]
       .map((e) => e.innerText.match(/\b(?:apto?\.?|apartamento|bloco)[ \t]*\d.*/i)?.[0]).find(Boolean));
     if (leak) throw new Error(`a unit number is on screen: "${leak}"`);
+    // Read and pictured while the page's clock stands still, so the two cannot differ.
+    if (this.watch) this.states[this.n] = await this.watch();
     this.last = this.file(this.n);
     await this.page.screenshot({ path: this.last, type: 'jpeg', quality: 94, caret: 'hide' });
     this.n += 1;
     if (this.timed) await this.page.clock.runFor(1000 / FPS);
   }
   async repeat(count) {
-    for (let i = 0; i < count; i++) await link(this.last, this.file(this.n++));
+    for (let i = 0; i < count; i++) {
+      if (this.watch) this.states[this.n] = this.states[this.n - 1];
+      await link(this.last, this.file(this.n++));
+    }
     if (this.timed && count > 0) await this.page.clock.runFor((count * 1000) / FPS);
   }
   /** Stand still until the given second of the scene. */
@@ -487,11 +492,12 @@ const SCENES = {
     const { page } = c;
     const card = page.locator(`[data-pinned] [data-id="${f.example}"]`);
     const box = card.locator('[data-state]').first();
-    const readout = async () => {
-      const months = Number(await page.locator('[data-hold]').inputValue());
-      c.readouts.push({ frame: c.n, months, maximum: `R$ ${br(await maximumOf(card))}`, minimum: `R$ ${br(f.price)}` });
-    };
-    await readout();
+    // From here on every frame records what the page says, and the caption is drawn from that.
+    c.watch = async () => ({
+      months: Number(await page.locator('[data-hold]').inputValue()),
+      maximum: `R$ ${br(await maximumOf(card))}`,
+      minimum: `R$ ${br(f.price)}`,
+    });
     await point(c, at[0] + 0.5, card.locator('[data-row="hurdle"]'));
     await c.until(at[1] - 0.9);
     await point(c, c.t, null);
@@ -515,7 +521,6 @@ const SCENES = {
         if (value !== previous) {
           previous = value;
           await setMonths(page, value);
-          await readout();
         }
         await c.finger(x(value), y);
       });
@@ -581,17 +586,17 @@ const framesOf = (scene, format) => path.join(BUILD, 'frames', scene.drawn ? `${
 async function capture(scene, audio, facts) {
   // Where each cue starts inside the scene.
   const at = [];
-  let t = 0.35;
+  let t = 0.2;
   for (const cue of scene.cues) {
     at.push(t);
     cue.seconds = audio.get(cue.id).seconds;
     t += cue.seconds + GAP;
   }
-  at.end = t + 0.1;
+  at.end = t - GAP + 0.15;
   const browser = await chromium.launch();
   try {
     if (scene.drawn) {
-      const seconds = scene.id === 'close' ? Math.max(at.end + 0.6, 6.5) : at.end + 0.3;
+      const seconds = scene.id === 'close' ? Math.max(at.end + 0.2, 6.5) : at.end + 0.2;
       for (const format of Object.keys(art.FORMATS)) {
         await mkdir(framesOf(scene, format), { recursive: true });
         const camera = new Camera(null, framesOf(scene, format), false);
@@ -610,7 +615,7 @@ async function capture(scene, audio, facts) {
       await SCENES[scene.id](cam, at, facts);
       await camera.until(at.end);
       scene.frames = camera.n;
-      scene.readouts = camera.readouts;
+      scene.states = camera.watch ? camera.states : null;
     }
   } catch (error) {
     error.message = `scene "${scene.id}": ${error.message}`;
@@ -636,9 +641,13 @@ async function still(browser, format, html, file, transparent = true) {
     return spills || (beside && r.right > box.x - 16 && r.bottom > box.y - 16);
   }), [width, height, phone, html.includes('data-beside')]);
   if (bad) throw new Error(`caption does not fit: ${file}`);
+  const box = await page.evaluate(() => {
+    const r = document.querySelector('.paper')?.getBoundingClientRect();
+    return r && { x: Math.ceil(r.left) + 2, y: Math.ceil(r.top) + 2, w: Math.floor(r.width) - 6, h: Math.floor(r.height) - 6 };
+  });
   await page.screenshot({ path: file, omitBackground: transparent });
   await page.close();
-  return file;
+  return { file, box };
 }
 
 /** The sheets of one scene, each with the frames it is on screen. */
@@ -646,18 +655,21 @@ async function sheets(browser, scene, format) {
   const file = (name) => path.join(BUILD, `${scene.id}-${format}-${name}.png`);
   const out = { captions: [] };
   if (!scene.drawn) {
-    out.under = await still(browser, format, art.matHtml(), file('under'), false);
-    out.over = await still(browser, format, art.bezelHtml(format), file('over'));
+    out.under = (await still(browser, format, art.matHtml(), file('under'), false)).file;
+    out.over = (await still(browser, format, art.bezelHtml(format), file('over'))).file;
   }
   if (scene.id === 'close') return out; // its own text is the caption
   const starts = scene.cues.map((cue, i) => (i === 0 && !scene.drawn ? 0 : Math.max(0, Math.round((cue.at - 0.15) * FPS))));
-  const changes = [...new Set([...starts, ...(scene.readouts ?? []).map((r) => r.frame)])].sort((a, b) => a - b);
+  const values = scene.states ?? [];
+  const moved = values.flatMap((v, n) => (n && v.maximum + v.months !== values[n - 1].maximum + values[n - 1].months ? [n] : []));
+  const changes = [...new Set([...starts, ...moved])].sort((a, b) => a - b);
   for (const [i, from] of changes.entries()) {
     const to = changes[i + 1] ?? scene.frames;
     const cue = scene.cues[Math.max(0, starts.findLastIndex((s) => s <= from))];
-    const readout = scene.readouts?.findLast((r) => r.frame <= from) ?? scene.readouts?.[0];
+    const readout = values[from];
     const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout });
-    out.captions.push({ from, to, file: await still(browser, format, html, file(String(i))) });
+    const sheet = await still(browser, format, html, file(String(i)));
+    out.captions.push({ from, to, file: sheet.file, box: sheet.box, months: readout?.months, maximum: readout?.maximum, text: cue.text });
   }
   return out;
 }
@@ -669,12 +681,12 @@ async function segment(scene, format, images, crf) {
   const add = (args) => (inputs.push(args), inputs.length - 1);
   const frames = add(['-framerate', String(FPS), '-i', path.join(framesOf(scene, format), '%05d.jpg')]);
   // Stills are decoded once: overlay keeps showing a one-frame input, and the backdrop is looped in memory.
-  const picture = (file) => add(['-i', file]);
+  const picture = (file) => add(['-framerate', String(FPS), '-i', file]);
   const filters = [];
   let last = 'base';
   if (images.under) {
     const box = art.FORMATS[format].phone;
-    filters.push(`[${frames}]scale=${box.w}:${box.h}:flags=lanczos[s]`, `[${picture(images.under)}]loop=loop=-1:size=1,setpts=N/${FPS}/TB[back]`,
+    filters.push(`[${frames}]scale=${box.w}:${box.h}:flags=lanczos[s]`, `[${picture(images.under)}]loop=loop=-1:size=1,settb=1/${FPS},setpts=N[back]`,
       `[back][s]overlay=${box.x}:${box.y}[base]`, `[base][${picture(images.over)}]overlay=0:0[framed]`);
     last = 'framed';
   } else filters.push(`[${frames}]null[base]`);
@@ -726,6 +738,7 @@ const vtt = `WEBVTT\n\n${timeline.map((c, i) => {
 log('composing');
 const browser = await chromium.launch();
 const sizes = [];
+const checked = {};
 for (const format of Object.keys(art.FORMATS)) {
   const images = [];
   for (const scene of scenes) images.push(await sheets(browser, scene, format));
@@ -745,6 +758,12 @@ for (const format of Object.keys(art.FORMATS)) {
     megabytes = (await stat(final)).size / 1e6;
     if (megabytes < 25) break;
   }
+  const months = scenes.findIndex((s) => s.id === 'months');
+  checked[format] = {
+    segment: path.join(BUILD, `months-${format}.mp4`), frames: framesOf(scenes[months], format), phone: art.FORMATS[format].phone,
+    size: [art.FORMATS[format].width, art.FORMATS[format].height],
+    sheets: images[months].captions,
+  };
   if (megabytes >= 25) throw new Error(`${final} is ${megabytes.toFixed(1)} MB, over 25`);
   await writeFile(`${name}.vtt`, vtt);
   const poster = timeline.find((c) => c.id === 'c2');
@@ -752,6 +771,9 @@ for (const format of Object.keys(art.FORMATS)) {
   sizes.push(`${final} (${megabytes.toFixed(1)} MB)`);
 }
 await browser.close();
+
+await writeFile(path.join(BUILD, 'slider.json'), JSON.stringify({ states: scenes.find((s) => s.id === 'months').states, formats: checked }));
+log((await run(PYTHON, [path.join(HERE, 'check.py'), BUILD])).stdout.trim());
 
 const sound = JSON.parse(await readFile(path.join(BUILD, 'mix.json')));
 log(`done: ${offset.toFixed(1)} s · ${sound.lufs} LUFS, peak ${sound.true_peak_db} dBTP, ${sound.clipped_samples} clipped\n  ${sizes.join('\n  ')}`);

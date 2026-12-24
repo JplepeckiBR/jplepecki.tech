@@ -49,6 +49,11 @@ the "Complemento" row is removed, a matrícula number loses its last three digit
 listings are slightly blurred (some are adverts with the flat number printed in the picture). The example's own photos
 stay sharp: look at them. The run stops if a flat or block number is still on screen as text.
 
+## Slider frames
+
+Each frame of the slider scene records the months and maximum bid the page shows, and its caption is drawn from that.
+`check.py` then decodes both videos and fails the run if any frame's caption or phone picture disagrees.
+
 ## When the run stops
 
 It fails, naming the scene and the step, if something it must show is missing: the preset or neighbourhood chip, a
