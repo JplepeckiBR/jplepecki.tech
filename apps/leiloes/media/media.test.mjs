@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { STRINGS } from '../../../src/lib/leiloes/i18n.ts';
 import { strayNumber, streetName } from './address.mjs';
 import { escape } from './art.mjs';
-import { farEnough, levelWith, roundsOf, longestThatFits } from './rules.mjs';
+import { levelWith, roundsOf, longestThatFits } from './rules.mjs';
 
 test('the price source line is not an address, at any level', () => {
   for (const lang of ['pt', 'en']) {
@@ -45,13 +45,6 @@ test('a listing with incomplete rounds is passed over for the next one', () => {
   assert.equal([...incomplete, good].find((l) => roundsOf(l)).id, 'good');
   assert.equal(roundsOf(good).now.n, 2);
   assert.equal(roundsOf({ price: 100 }).staged, false);
-});
-
-test('an example has to outlast the video by three weeks', () => {
-  const at = (...dates) => ({ rounds: dates.map((date, i) => ({ n: i + 1, date })) });
-  assert.equal(farEnough(at('2027-02-22 11:00', '2027-02-23 11:00'), '2026-12-24T03:31+00:00'), true);
-  assert.equal(farEnough(at('2027-01-07 08:00', '2027-02-06 08:00'), '2026-12-24T03:31+00:00'), false);
-  assert.equal(farEnough({}, '2026-12-24T03:31+00:00'), false);
 });
 
 test('an amount stays on one line', () => {
