@@ -45,19 +45,19 @@ neighbourhoods, apartments, houses and land.
 | Data | Open listings | 2 or more | 1 | None | Profile | Profile, 2 or more |
 |---|---|---|---|---|---|---|
 | Before: refresh of 24 Dec 2026, 15:08 UTC | 5,646 | 3,435 (60.8%) | 2,196 | 15 | 8 | 6 |
-| Trial of this code on the same data, 24 Dec 2026, 22:20 UTC | 5,646 | 3,819 (67.6%) | 1,814 | 13 | 8 | 7 (87.5%) |
+| Trial of this code on the same data, 24 Dec 2026, 22:42 UTC | 5,646 | 3,818 (67.6%) | 1,815 | 13 | 8 | 7 (87.5%) |
 | First refresh with this code | to measure | | | | | |
 
-- 108 of the 3,819 reach two only with a picture the ad marks as illustrative.
-- The street photo reaches 1,087 listings (175 "rua", 912 "rua (próximo)") with 429 pictures, 32 MB. Nearly all of them already
+- 108 of the 3,818 reach two only with a picture the ad marks as illustrative.
+- The street photo reaches 1,087 listings (149 "rua", 938 "rua (próximo)") with 429 pictures, 32 MB. Nearly all of them already
   had the ad's photo and the aerial view, so it adds a third picture more often than a second one.
-- **1,810 of the 1,814 listings left with one picture have no usable position**: the ad names only the neighbourhood, or a number that no
+- **1,811 of the 1,815 listings left with one picture have no usable position**: the ad names only the neighbourhood, or a number that no
   register has. They show the ad's photo and, with an address, the map link. In the profile it is `b6811c509aa4`, Rua Redentor, whose ad and edital give no number.
 
 **The street photo** (`street.py`):
 
 - The camera must stand on the listing's own street: the nearest door to it in the IBGE register is on that street.
-- "rua" needs the exact door in both registers, the IBGE's and the city's (so only in Rio), at most 150 m apart, a camera 4 to 40 m away, turned to
+- "rua" needs the exact door in both registers, the IBGE's and the city's (so only in Rio), at most 150 m apart, a camera 4 to 40 m from both, turned to
   both by at most 28 degrees (45 for a wide lens), and a phone compass that agrees with Mapillary's own reckoning. A car parked in
   front, or a building set back behind trees, can still hide the property.
 - Night pictures (outside 6 to 18 h, or too dark) and 360-degree ones are left out. The date is shown on the page.
