@@ -213,6 +213,11 @@ step('the profile: Hoje keeps to the default range, and Ajustes changes it live 
     assert.deepEqual(await range(), { min: 1000000, max: 3500000 }, `"${wrong}" keeps the last value`);
     assert.equal(await page.locator('[name="budget_min"]').inputValue(), '1');
   }
+  await page.locator('[name="budget_max"]').fill('3');
+  await page.waitForFunction(() => /"max":3000000/.test(localStorage.getItem('leiloes.v2.perfil')));
+  await page.locator('[name="budget_max"]').fill('');
+  await page.locator('[name="budget_max"]').blur();
+  assert.deepEqual(await range(), { min: 1000000, max: 3500000 }, 'a half-deleted number is not the last value');
   await page.evaluate(() => { const el = document.querySelector('[name="budget_max"]'); el.value = '3,250'; el.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-lang="en"]').click(); });
   assert.deepEqual(await range(), { min: 1000000, max: 3250000 }, 'read in the language it was typed in');
   assert.equal(await page.locator('[name="budget_max"]').inputValue(), '3.25');

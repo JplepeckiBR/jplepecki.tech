@@ -857,14 +857,15 @@ function renderSettings() {
     }));
 }
 
-/** The range of the profile, typed in millions. An empty or unreadable end keeps its last value; swapped ends are put in order. */
+/** The range of the profile, typed in millions. An empty or unreadable end goes back to what it was before the typing; swapped ends are put in order. */
 function renderBudget() {
   const MILLION = 1_000_000;
   const input = (key: keyof Budget) => h('input', { name: `budget_${key}`, inputmode: 'decimal', autocomplete: 'off', placeholder: shownNumber(BUDGET[key] / MILLION) });
   const [min, max] = [input('min'), input('max')];
-  const show = () => { min.value = shownNumber(budget.min / MILLION); max.value = shownNumber(budget.max / MILLION); };
+  let held = budget;
+  const show = () => { held = budget; min.value = shownNumber(budget.min / MILLION); max.value = shownNumber(budget.max / MILLION); };
   const save = () => {
-    const value = (node: HTMLInputElement, key: keyof Budget) => { const v = parse(node.value); return v === null ? budget[key] : Math.round(v * MILLION); };
+    const value = (node: HTMLInputElement, key: keyof Budget) => { const v = parse(node.value); return v === null ? held[key] : Math.round(v * MILLION); };
     const [low, high] = [value(min, 'min'), value(max, 'max')].sort((a, b) => a - b);
     applyBudget({ min: low, max: high });
   };
