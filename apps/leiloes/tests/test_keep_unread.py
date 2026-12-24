@@ -53,3 +53,14 @@ def test_a_record_that_joins_two_keeps_the_older_id():
     record = {"sources": old[0]["sources"] + old[1]["sources"]}
     export.identify([record], old, "2027-01-03")
     assert record["id"] == "old0"
+
+
+def test_an_open_record_keeps_its_id_over_an_older_finished_one():
+    old = [{"id": "open", "first_seen": "2027-01-02", "matricula": "5", "city": "Rio de Janeiro",
+            "sources": [{"name": "A", "url": "https://a.example/1"}]},
+           {"id": "done", "first_seen": "2027-01-01", "ended": "2027-01-01", "matricula": "5",
+            "city": "Rio de Janeiro", "sources": [{"name": "B", "url": "https://b.example/2"}]}]
+    record = {"matricula": "5", "city": "Rio de Janeiro", "sources": [{"name": "A", "url": "https://a.example/1"},
+                                                                      {"name": "B", "url": "https://b.example/2"}]}
+    export.identify([record], old, "2027-01-03")
+    assert record["id"] == "open"

@@ -333,8 +333,8 @@ def test_terms_of_sale_all_come_from_the_offer_with_the_soonest_round():
                 date_1="2026-12-28 08:00", date_2="2027-01-27 08:00")
     [record], _ = dedupe([a, b], NOW)
     assert record["rounds"] == [{"n": 1, "date": "2026-12-28 08:00", "min": 600_000},
-                                {"n": 2, "date": "2027-01-27 08:00", "min": 300_000}]
-    assert (record["price"], record["price_round"]) == (300_000, 2)
+                                {"n": 2, "date": "2027-01-27 08:00", "min": 450_000}]
+    assert (record["price"], record["price_round"]) == (450_000, 2)
     assert "appraisal" not in record and "modality" not in record  # the leading offer states neither
     assert record["sources"][0]["name"] == "Grupo Lance"
     assert "data_divergente" in record["flags"]
@@ -401,7 +401,7 @@ def test_of_ads_for_the_very_same_sale_the_one_with_the_valuation_is_shown():
     terms = dict(price_1=130_000, price_2=65_000, date_1="2027-02-16 13:00", date_2="2027-02-18 13:00", matricula="3000")
     [record], _ = dedupe([listing("Silas e Antunes", "Rua das Amostras, 740", **terms),
                           listing("Sindicato", "Rua das Amostras, 740", appraisal=130_000, **terms)], NOW)
-    assert record["appraisal"] == 130_000 and record["sources"][0]["name"] == "Sindicato"
+    assert record["appraisal"] == 130_000
 
 
 def _broker(source, number="1", **kw):
@@ -444,3 +444,37 @@ def test_a_cent_apart_is_another_sale():
     a, b = _pgfn(complement="Sala 1"), _other(complement="Sala 1")
     b.price_2 = 27_500.51
     assert len(dedupe([a, b], NOW)[0]) == 2
+
+
+@pytest.mark.parametrize("one, two", [
+    ("Vaga 12", "Vaga 13"), ("Grupo 301", "Grupo 302"), ("Sobreloja 201", "Sobreloja 202"), ("Box 5", "Box 6"),
+    ("Salas 301", "Salas 302"), ("Sala 101", "Loja 101"), ("Fundos", "Frente"), ("Sobreloja A", "Sobreloja B"),
+    ("Quiosque 1", "Quiosque 2"), ("Loja I", "Loja J"), ("Galpão 1", "Galpão 2"), ("Salas 301 e 302", ""),
+])
+def test_an_address_joins_direct_sales_only_when_both_name_the_same_units(one, two):
+    assert len(dedupe([_pgfn(complement=one), _other(complement=two)], NOW)[0]) == 2
+
+
+def test_a_building_name_and_neighbourhood_are_understood():
+    a = _pgfn(complement="Sala 1322, Condomínio Edifício Rio Paraná", neighbourhood="Centro")
+    assert len(dedupe([a, _other(complement="Sala 1322", neighbourhood="Centro")], NOW)[0]) == 1
+
+
+def test_the_higher_minimum_stands_when_ads_of_one_sale_differ():
+    stated = listing("Rafael Coutinho", "Rua das Amostras, 1", price_1=600_000, price_2=450_000,
+                     date_1="2027-02-01 10:00", date_2="2027-03-01 10:00", matricula="7")
+    computed = listing("Grupo Lance", "Rua das Amostras, 1", price_1=600_000, price_2=300_000,
+                       date_1="2027-01-28 08:00", date_2="2027-02-27 08:00", matricula="7", modality="judicial")
+    [record], _ = dedupe([stated, computed], NOW)
+    assert [r["min"] for r in record["rounds"]] == [600_000, 450_000] and record["price"] == 450_000
+    assert "preco_divergente" in record["flags"] and record["modality"] == "judicial"
+    assert record["sources"][0]["price_2"] == 300_000  # each ad still shows its own figure
+
+
+def test_modality_and_appraisal_come_from_the_same_sale_only():
+    terms = dict(price_1=100_000, date_1="2027-02-01 10:00", matricula="7")
+    lead = listing("Silas e Antunes", "Rua das Amostras, 1", case_number="0101631-25.2017.5.01.0038", **terms)
+    other = listing("Sindicato", "Rua das Amostras, 1", case_number="0100513-88.2023.5.01.0010", matricula="7",
+                    price_1=100_000, date_1="2027-03-01 10:00", appraisal=200_000, modality="judicial")
+    [record], _ = dedupe([lead, other], NOW)
+    assert "appraisal" not in record and "modality" not in record
