@@ -7,7 +7,7 @@ import { CAIXA_TYPES, HOW_TYPES, POINTS, POINT_LABELS, WHO_TYPES, type Bi } from
 
 const groups = [
   {
-    title: { pt: 'Como é vendido (desenho grande)', en: 'How it is sold (large icon)' },
+    title: { pt: 'Como é vendido', en: 'How it is sold' },
     items: HOWS.map((how) => ({ icon: iconSvg(how, 'desconhecido'), type: HOW_TYPES[how] })),
   },
   {
@@ -15,10 +15,29 @@ const groups = [
     items: HOWS.flatMap((how) => (CAIXA_TYPES[how] ? [{ icon: iconSvg(how, 'caixa'), type: CAIXA_TYPES[how] }] : [])),
   },
 ];
+const marks = [
+  { mark: 'lx-mark--room', name: { pt: 'Folga', en: 'To spare' }, text: { pt: 'O mínimo cabe no máximo que vale a pena pagar.', en: 'The minimum fits under the most it is worth paying.' } },
+  { mark: 'lx-mark--vacant', name: { pt: 'Cabe se vazio', en: 'Fits if vacant' }, text: { pt: 'O anúncio não diz se está ocupado. Se estiver, o mínimo passa do máximo.', en: 'The listing does not say whether it is occupied. If it is, the minimum is above the maximum.' } },
+  { mark: 'lx-mark--tight', name: { pt: 'Folga curta', en: 'Thin margin' }, text: { pt: 'Cabe, mas a folga é menor que o erro comum da estimativa de valor.', en: 'It fits, but by less than the usual error of the value estimate.' } },
+  { mark: 'lx-mark--near', name: { pt: 'Perto', en: 'Close' }, text: { pt: 'Até 10% acima do máximo.', en: 'Up to 10% above the maximum.' } },
+  { mark: 'lx-mark--over', name: { pt: 'Acima', en: 'Above' }, text: { pt: 'O mínimo passa do máximo.', en: 'The minimum is above the maximum.' } },
+  { mark: 'lx-mark--room lx-mark--weak', name: { pt: 'Incerto', en: 'Uncertain' }, text: { pt: 'Sinal vazado: o valor de mercado é um palpite fraco.', en: 'Hollow mark: the market value is a weak guess.' } },
+];
 const both = (text: Bi) => `<span data-l="pt" lang="pt-BR">${text.pt}</span><span data-l="en" lang="en">${text.en}</span>`;
 ---
 
 <div class="lx-legend">
+  <section>
+    <h3 set:html={both({ pt: 'Lance mínimo contra lance máximo', en: 'Minimum bid against maximum bid' })} />
+    <ul>
+      {marks.map(({ mark, name, text }) => (
+        <li>
+          <span class="lx-legend__icon"><span class={`lx-mark ${mark}`} /></span>
+          <div><strong set:html={both(name)} /><p set:html={both(text)} /></div>
+        </li>
+      ))}
+    </ul>
+  </section>
   {groups.map((group) => (
     <section>
       <h3 set:html={both(group.title)} />
@@ -49,14 +68,14 @@ const both = (text: Bi) => `<span data-l="pt" lang="pt-BR">${text.pt}</span><spa
     </section>
   ))}
   <section>
-    <h3 set:html={both({ pt: 'Quem vende (marca no canto)', en: 'Who sells (corner mark)' })} />
+    <h3 set:html={both({ pt: 'Quem vende', en: 'Who sells' })} />
     <ul>
       {WHOS.map((who) => (
         <li>
           <span class="lx-legend__icon" set:html={markSvg(who)} />
           <div>
             <strong set:html={both(WHO_TYPES[who].name)} />
-            <p set:html={both(who === 'desconhecido' ? { pt: 'Sem marca: o anúncio não diz quem vende.', en: 'No mark: the advert does not say who sells.' } : WHO_TYPES[who].line)} />
+            <p set:html={both(who === 'desconhecido' ? { pt: 'O anúncio não diz quem vende.', en: 'The advert does not say who sells.' } : WHO_TYPES[who].line)} />
           </div>
         </li>
       ))}

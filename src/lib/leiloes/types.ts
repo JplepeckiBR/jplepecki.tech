@@ -2,7 +2,7 @@
 export type Kind = 'apartamento' | 'casa' | 'terreno' | 'comercial' | 'rural' | 'garagem' | 'outro';
 export type Sale = 'leilao' | 'licitacao_aberta' | 'venda_online' | 'venda_direta';
 export type DebtPayer = 'comprador' | 'vendedor' | 'parcial';
-export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
+export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'recurso_pendente' | 'inalienabilidade' | 'posse_disputada' | 'avaliacao_atualizada' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
 export type Confidence = 'alta' | 'media' | 'baixa';
 
 export interface Market {
@@ -19,11 +19,13 @@ export interface Market {
   basis: 'asking' | 'transaction';
   /** Page the figure comes from. */
   url?: string;
-  area?: number; // typical m² in the reference sample
-  p25?: number; // quartiles of R$/m² in the reference sample
-  p75?: number;
-  ppm2_hood?: number; // the neighbourhood's median, when a narrower figure replaced it
-  dominated?: boolean; // one building has more than half of the sales of the group
+  area?: number; // typical m² in the neighbourhood
+  ppm2_hood?: number; // the neighbourhood's price at this size, before the street and the building
+  x_street?: number; // what the street multiplies it by
+  x_building?: number; // what the building multiplies it by
+  hood?: string; // the neighbourhood priced, when the registry places the address in another one
+  err?: number; // median error of figures like this one, in %, measured on sales they had not seen
+  err80?: number; // 4 in 5 stay within this
   units?: number; // lots on sale at the same street number
 }
 
@@ -129,6 +131,8 @@ export interface MaxBidParts {
 
 export interface Estimate {
   marketValue: number;
+  /** Where marketValue comes from. low to high holds the price paid 4 times in 5. */
+  valuation: { reference: number; appraisalWeight: number; gap: number; err: number; err80: number; low: number; high: number };
   costs: CostLine[];
   totalCost: number;
   profit: number;
@@ -142,6 +146,8 @@ export interface Estimate {
   maxBid: number;
   maxBidParts: MaxBidParts;
   room: number; // maxBid − price
+  /** The maximum bid if someone lives there. Only when the listing does not say and the minimum fits. */
+  maxBidOccupied?: number;
   redFlags: string[];
   confidence: Confidence;
   confidenceReasons: string[];

@@ -1,0 +1,14 @@
+// Which listings the script can tell the truth about.
+
+/**
+ * How a listing's bidding rounds are to be told: `staged` when their minimums differ, `now` the round the current price
+ * belongs to. Null when the minimums differ but the rounds cannot explain that price: such a listing is passed over.
+ */
+export function roundsOf(listing) {
+  const rounds = listing.rounds ?? [];
+  if (new Set(rounds.map((r) => r.min)).size <= 1) return { rounds, staged: false };
+  // The script has words for three rounds, counted from the first.
+  const complete = rounds.length <= 3 && rounds.every((r, i) => r.n === i + 1 && r.min && r.date);
+  const now = rounds.find((r) => r.n === listing.price_round);
+  return complete && now?.min === listing.price ? { rounds, staged: true, now } : null;
+}

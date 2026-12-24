@@ -19,7 +19,7 @@ export const PRESETS: Record<PresetId, Filters> = {
   top: filters({ room: true, sort: 'ajustado' }),
   // Most sources do not say whether anyone lives there: only the stated occupied ones are left out.
   flip: filters({ marginMin: 30, returnMin: 0, occupancy: ['livre', 'desconhecido'], fewDebts: true, quick: true, sort: 'ajustado' }),
-  alto: filters({ hoods: HIGH_END_HOODS, kinds: ['apartamento', 'casa'], sort: 'preco_desc' }),
+  alto: filters({ hoods: HIGH_END_HOODS, kinds: ['apartamento', 'casa'], sort: 'ajustado' }),
   terrenos: filters({ kinds: ['terreno'] }),
   retorno2: filters({ returnMin: 30, horizon: 24, sort: 'retorno' }),
   luxo: filters({ luxury: true }),
