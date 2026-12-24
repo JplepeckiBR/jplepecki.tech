@@ -14,6 +14,13 @@ export const HIGH_END_HOODS = [
   'Jardim Botânico', 'Copacabana', 'Leme', 'Urca', 'Botafogo', 'Flamengo',
 ];
 
+/** What Hoje and Resumo look for: the minimum bid's range, in reais. The person changes it in Ajustes. */
+export interface Budget { min: number; max: number }
+export const BUDGET: Readonly<Budget> = Object.freeze({ min: 4_000_000, max: 15_000_000 });
+
+export const profileSearch = (budget: Budget): Filters =>
+  filters({ hoods: HIGH_END_HOODS, kinds: ['apartamento', 'casa', 'terreno'], priceMin: budget.min, priceMax: budget.max, sort: 'ajustado' });
+
 export const PRESETS: Record<PresetId, Filters> = {
   // The minimum fits under the maximum bid. Low confidence is held back, as in every search about the estimate.
   top: filters({ room: true, sort: 'ajustado' }),

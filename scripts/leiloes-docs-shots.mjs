@@ -84,7 +84,11 @@ await mkdir(OUT, { recursive: true });
 async function open(url, height, ready) {
   const context = await browser.newContext({ viewport: { width: 390, height }, deviceScaleFactor: 2, hasTouch: true, locale: 'pt-BR', reducedMotion: 'reduce' });
   // The hint for a first visit is not part of the screens explained here.
-  await context.addInitScript(() => localStorage.setItem('leiloes.v2.dica', 'true'));
+  await context.addInitScript(() => {
+    localStorage.setItem('leiloes.v2.dica', 'true');
+    // The invented properties are cheap, so the pictures use a range of their own.
+    if (!location.search.includes('ajustes')) localStorage.setItem('leiloes.v2.perfil', '{"min":300000,"max":2000000}');
+  });
   const page = await context.newPage();
   await page.route('**/data/leiloes/*.json', (route) => (route.request().url().endsWith('/leiloes.json')
     ? route.fulfill({ contentType: 'application/json', body: data }) : route.fulfill({ status: 404 })));
