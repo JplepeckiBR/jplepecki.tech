@@ -50,6 +50,7 @@ test('a listing with incomplete rounds is passed over for the next one', () => {
 test('an amount stays on one line', () => {
   assert.equal(escape('de R$ 700 mil. Ela'), 'de R$\u00a0700\u00a0mil. Ela');
   assert.equal(escape('R$ 2,43 milhões; na 2ª, R$ 1.000 agora'), 'R$\u00a02,43\u00a0milhões; na 2ª, R$\u00a01.000 agora');
+  assert.equal(escape('de R$ 4 a 15 milhões. 5 ficaram'), 'de R$\u00a04 a 15\u00a0milhões. 5\u00a0ficaram');
 });
 
 test('the longest time to sell that still fits', () => {

@@ -17,6 +17,8 @@ million, 15 neighbourhoods) and shows a home from it, even though none fits.
   fits). The narration says the seizure covers only a part and that the estimate has low confidence.
 - **"Por proposta":** the notice describes a direct sale by offers, never below the minimum a court or authority set. So the
   narration says neither "auction" nor "fixed price".
+- **The minimum isn't enough at first:** the notice says that in the first 30 days only an offer at the full appraisal
+  (R$ 6 million) closes the sale; after that the best offer wins, from R$ 4.5 million up. The narration says it (`--early 30`).
 - **The house number** in the first photo is blurred in the recording (`--cover`). The page itself is unchanged.
 
 Other profile homes looked at: the Leblon flat `7beb76759e97` has a dead ad; the 313 m² Barra penthouse
@@ -25,4 +27,4 @@ Other profile homes looked at: the Leblon flat `7beb76759e97` has a dead ad; the
 ## Record again
 
 `source /home/joaol/work/tools/env.sh`, then
-`node apps/leiloes/media/make-video.mjs --voice faber --listing 3cb8777d1b85 --cover 0.505,0.78,0.09,0.12`. Details in `media/README.md`.
+`node apps/leiloes/media/make-video.mjs --voice faber --listing 3cb8777d1b85 --cover 0.505,0.78,0.09,0.12 --early 30`. Details in `media/README.md`.

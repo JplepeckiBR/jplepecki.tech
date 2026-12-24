@@ -31,7 +31,7 @@ run downloads the Whisper `small` model (free, MIT).
 From the repo root (about 3 minutes on 24 cores):
 
 ```sh
-node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID, --cover X,Y,W,H
+node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID, --cover X,Y,W,H, --early DAYS
 ```
 
 | Variable | Default |
@@ -65,7 +65,10 @@ In the recording only, by editing the page at capture time: every address is cut
 block or lot number), the complement, condominium, CEP and court case rows are removed, a matrícula number loses its last three
 digits, the floating explanation boxes stay shut, and the thumbnails of the other listings are slightly blurred (some
 are adverts with the flat number printed in the picture). The example's own photos stay sharp: look at them. If the first
-one shows a house number, `--cover X,Y,W,H` (fractions of the picture) blurs that part. Before
+one shows a house number, `--cover X,Y,W,H` (fractions of the picture) blurs that part.
+
+`--early DAYS`: use it when the notice says that in the first DAYS days only an offer at the full appraisal closes the
+sale. Without that sentence the minimum price alone would mislead. Before
 each frame the run stops if a number follows a street name on screen (names such as "Rua 24 de Maio" pass) or if a
 box is open. The rules are in `address.mjs`.
 

@@ -1,5 +1,5 @@
 // Records the live auction tool and builds the demo video. See README.md.
-//   node apps/leiloes/media/make-video.mjs [--voice cadu|faber|jeff] [--listing ID] [--appraised YEAR] [--cover X,Y,W,H]
+//   node apps/leiloes/media/make-video.mjs [--voice cadu|faber|jeff] [--listing ID] [--appraised YEAR] [--cover X,Y,W,H] [--early DAYS]
 // Writes a 16:9 and a 9:16 video.
 import { execFile } from 'node:child_process';
 import { link, mkdir, rm, stat, writeFile, readFile } from 'node:fs/promises';
@@ -29,6 +29,9 @@ const appraised = process.argv.includes('--appraised') ? Number(process.argv[pro
 if (appraised !== null && !(appraised > 2000 && appraised < 2100)) throw new Error('--appraised needs a year');
 if (appraised && !forced) throw new Error('--appraised is about one listing: give --listing too');
 // Seen by a person in the example's first photo: the part that shows a house or flat number, in fractions of the picture.
+// From the notice: in the first DAYS days, only an offer at the full appraisal closes a direct sale.
+const EARLY = process.argv.includes('--early') ? Number(process.argv[process.argv.indexOf('--early') + 1]) : null;
+if (EARLY !== null && !(Number.isInteger(EARLY) && EARLY > 0 && forced)) throw new Error('--early needs whole days, read in the notice of the --listing');
 const cover = process.argv.includes('--cover') ? process.argv[process.argv.indexOf('--cover') + 1].split(',').map(Number) : null;
 if (cover && !(cover.length === 4 && cover.every((n) => n >= 0 && n <= 1))) throw new Error('--cover needs X,Y,W,H between 0 and 1');
 if (cover && !forced) throw new Error('--cover is about one photo: give --listing too');
@@ -203,7 +206,7 @@ async function photoOf(card) {
 
 /** What the narration has words for. Its warnings are told; one it cannot explain rules the listing out. */
 const ALERTS = {
-  penhora_parcial: 'Atenção: a penhora, bloqueio da Justiça, só atinge parte do imóvel.',
+  penhora_parcial: 'Atenção: a penhora, bloqueio da Justiça, só atinge parte. Confirme o que está à venda.',
   fracao: 'Atenção: está à venda só uma parte do imóvel.',
   direitos: 'Atenção: vendem-se direitos, não a propriedade.',
   acao_judicial: 'Atenção: há uma ação judicial sobre o imóvel.',
@@ -395,7 +398,7 @@ function script(f) {
   const cue = (id, text, say = text) => ({ id, text, say });
   // The listing's alerts raise the target.
   const alert = f.totalRate === f.baseRate ? { text: '', say: '' }
-    : { text: `; com ${f.alerts === 1 ? 'um alerta' : `${f.alerts} alertas`}, ${f.totalRate}`, say: `; com ${f.alerts === 1 ? 'um alerta' : `${words(f.alerts)} alertas`}, ${rate(f.totalRate)}` };
+    : { text: `; pelos riscos deste imóvel, ${f.totalRate}`, say: `; pelos riscos deste imóvel, ${rate(f.totalRate)}` };
   const floor = f.direct ? 'preço' : 'mínimo';
   const minimumLabel = f.direct ? 'preço mínimo' : staged ? `lance mínimo na ${now.n}ª data` : 'lance mínimo';
   const alarm = (l.flags ?? []).map((flag) => ALERTS[flag]).find(Boolean);
@@ -413,18 +416,19 @@ function script(f) {
     { id: 'hoje', kicker: 'Hoje', cues: [
       cue('h1', `Esta ferramenta faz boa parte disso ${f.morning ? 'toda manhã' : 'todo dia'}.`),
       cue('h2', `Este perfil: ${range(br)}, em ${hoods} bairros de alto padrão.`, `Este perfil: de ${words(from)} a ${words(to)} milhões de reais, em ${words(hoods)} bairros de alto padrão.`),
-      cue('h3', `${n(f.followed, 'Um imóvel aberto', `${br(f.followed)} imóveis abertos`)}. ${f.fitting ? `${br(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo.'}${left}`,
-        `${n(f.followed, 'Um imóvel aberto', `${words(f.followed)} imóveis abertos`)}. ${f.fitting ? `${words(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo.'}${sayLeft}`),
+      cue('h3', `${n(f.followed, 'Um imóvel aberto', `${br(f.followed)} imóveis abertos`)}. ${f.fitting ? `${br(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo, o teto da conta.'}${left}`,
+        `${n(f.followed, 'Um imóvel aberto', `${words(f.followed)} imóveis abertos`)}. ${f.fitting ? `${words(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo, o teto da conta.'}${sayLeft}`),
     ] },
     { id: 'example', kicker: f.hood, cues: [
       cue('b1', `${f.fitting ? 'Entre os melhores' : 'Entre os mais próximos'} está ${house ? 'esta casa' : 'este apartamento'} ${place}.`),
       staged ? cue('b2', `São ${br(area)} m². ${told.map((r) => r.text).join('; ')}.`, `São ${words(area)} metros quadrados. ${told.map((r) => r.say).join('; ')}.`)
-        : cue('b2', `São ${br(area)} m². ${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.text}.`, `São ${words(area)} metros quadrados. ${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.say}.`),
+        : cue('b2', `${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.text}.`, `${f.direct ? 'Preço mínimo' : 'Lance mínimo, o menor aceito'}: ${min.say}.`),
     ] },
     { id: 'listing', kicker: 'O anúncio por dentro', cues: [
       cue('c1', sale),
       appraised ? cue('c2', `Avaliação de ${appraised}: ${appraisal.text}. Ela será atualizada, e o mínimo pode subir.`,
         `Avaliação de ${words(appraised)}: ${appraisal.say}. Ela será atualizada, e o mínimo pode subir.`)
+        : EARLY ? cue('c2', `Nos primeiros ${EARLY} dias, só fecha pela avaliação: ${appraisal.text}.`, `Nos primeiros ${words(EARLY)} dias, só fecha pela avaliação: ${appraisal.say}.`)
         : cue('c2', `${court}: ${appraisal.text}.`, `${court}: ${appraisal.say}.`),
       cue('c3', occupancy),
       ...(alarm ? [cue('c4', alarm)] : []),
@@ -626,7 +630,7 @@ const SCENES = {
     if (byId.get(f.example).occupancy) await c.scroll(0, 0.7);
     else {
       const summary = summaryOf(screen, 'return');
-      await toElement(c, summary, 330, 0.5);
+      await toElement(c, summary, 480, 0.5);
       await c.tap(summary);
       await toElement(c, occupancy, 420, 0.9);
     }
