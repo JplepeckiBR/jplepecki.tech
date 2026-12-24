@@ -214,6 +214,11 @@ async function probe() {
   const name = await (await need('Alto padrão', page.locator('[data-preset-name]'))).innerText();
   if (!/^alto padrão/i.test(name)) throw new Error(`Explorar opens on "${name}", not on Alto padrão`);
   const high = await countOf(page);
+  await loadAll(page);
+  const cities = [...new Set(await page.$$eval(ROWS, (rows) => rows.map((row) => row.dataset.id)).then((ids) => ids.map((id) => byId.get(id)?.city)))].sort();
+  const where = { 'Rio de Janeiro': ', no Rio', 'Niterói,Rio de Janeiro': ', no Rio e em Niterói' }[cities.join()];
+  if (where === undefined) throw new Error(`Alto padrão lists homes in ${cities.join(', ')}: its count is not one of Rio and Niterói`);
+  await page.evaluate(() => scrollTo(0, 0));
   // A listing forced with --listing brings its own neighbourhood.
   const wanted = forced && byId.get(forced);
   if (wanted && !roundsOf(wanted)) throw new Error(`--listing ${forced}: its bidding rounds are incomplete`);
@@ -229,6 +234,8 @@ async function probe() {
   const inHood = await countOf(page);
   const query = new URL(page.url()).search;
   await loadAll(page);
+  const strays = (await page.$$eval(ROWS, (rows) => rows.map((row) => row.dataset.id))).map((id) => byId.get(id)).filter((l) => !['Rio de Janeiro', 'Niterói'].includes(l?.city));
+  if (strays.length) throw new Error(`the ${hood} list has a home in ${strays[0]?.city}`);
   // Good and medium confidence only: the page marks the rest as uncertain.
   const listed = await page.$$eval(ROWS, (rows) => rows.map((row) => {
     const mark = row.querySelector('.lx-verdict');
@@ -272,12 +279,16 @@ async function probe() {
   // "Meta ao mês: 1,1% + 2 alertas × 0,2%"
   const alerts = Number(label.match(/(\d+) alertas?/)?.[1] ?? 0);
   if (!!alerts !== (baseRate !== total)) throw new Error(`cannot read how many alerts raise the target in "${label}"`);
+  // What the maximum rests on: the resale value and the renovation the page assumes.
+  const amount = async (row) => Number(plain(await (await need(`"${row}" in the calculation`, screen.locator(`.lx-math [data-row="${row}"] td`))).innerText()).replace(/\D/g, ''));
+  const resale = await amount('market');
+  const renovation = await amount('renovation');
   const slider = await need('months slider', sliderOf(screen));
   const months = Number(await slider.inputValue());
   const maximum = [(await maximumOf(screen)).exact];
   let later = LATER;
   let fitsUntil = null;
-  if (levelWith(maximum[0], l.price)) later = [LATER[0], 12]; // one step each way from the minimum
+  if (levelWith(maximum[0], l.price)) later = [12, LATER[0]]; // one step each way from the minimum, the worse one last
   else if (maximum[0] < l.price) {
     const range = await slider.evaluate((e) => ({ min: Number(e.min), max: Number(e.max), step: Number(e.step) || 1 }));
     const all = [];
@@ -295,7 +306,7 @@ async function probe() {
   await browser.close();
   if (!maximum.every((m) => m > 0)) throw new Error(`${l.id}: no bid reaches the target at some period, and the script has no sentence for that`);
   return {
-    high, hood, inHood, query, example: l.id, price: l.price, months: [months, ...later], fitsUntil, maximum, baseRate, totalRate: total, alerts,
+    high, where, resale, renovation, hood, inHood, query, example: l.id, price: l.price, months: [months, ...later], fitsUntil, maximum, baseRate, totalRate: total, alerts,
     inRange: inRange(l), lasts: lasts(l), fitting: fits.length, updated: data.updated, morning: Number(hour) < 12,
   };
 }
@@ -334,6 +345,8 @@ function reais(n) {
   return { text: hedge + short, say: `${hedge}${words(near)}${whole} reais` };
 }
 
+const bare = (n) => { const { text, say } = reais(n); return { text: text.replace('cerca de ', ''), say: say.replace('cerca de ', '') }; };
+
 const rate = (text) => {
   const [whole, part] = text.replace('%', '').split(',').map(Number);
   return `${words(whole)}${part === undefined ? '' : ` vírgula ${words(part)}`} por cento`;
@@ -343,7 +356,9 @@ function script(f) {
   const l = byId.get(f.example);
   const min = reais(l.price);
   const appraisal = reais(l.appraisal);
-  const max = f.maximum.map(reais);
+  // The card says "estimado" and "≈" beside these, and the sentence before them says they are an estimate.
+  const max = f.maximum.map(bare);
+  const resale = reais(f.resale);
   const area = Math.round(l.area_private || l.area_total);
   const house = l.kind === 'casa';
   const thing = `${house ? 'uma casa' : 'um apartamento'} de ${br(area)} m²`;
@@ -384,11 +399,11 @@ function script(f) {
   return [
     { id: 'problem', drawn: true, cues: [
       cue('p1', 'Antes de um lance, é preciso juntar anúncios, ler documentos e fazer contas.'),
-      cue('p2', 'É a lição de casa de um intermediário.'),
+      cue('p2', 'É o trabalho que um intermediário faria.'),
     ] },
     { id: 'alto', kicker: 'Alto padrão', cues: [
-      cue('a1', `Esta ferramenta faz boa parte dessa lição ${f.morning ? 'toda manhã' : 'todo dia'}.`),
-      cue('a2', `Alto padrão, no Rio: ${br(f.high)} apartamentos e casas.`, `Alto padrão, no Rio: ${words(f.high)} apartamentos e casas.`),
+      cue('a1', `Esta ferramenta faz boa parte dele ${f.morning ? 'toda manhã' : 'todo dia'}.`),
+      cue('a2', `Alto padrão${f.where}: ${br(f.high)} apartamentos e casas.`, `Alto padrão${f.where}: ${words(f.high)} apartamentos e casas.`),
     ] },
     { id: 'barra', kicker: f.hood, cues: [
       cue('b1', `${hood}, são ${br(f.inHood)}.`, `${hood}, são ${words(f.inHood)}.`),
@@ -406,21 +421,25 @@ function script(f) {
     { id: 'months', kicker: 'Lance máximo', cues: [
       cue('s1', `O lance máximo é o teto para render ${f.baseRate} ao mês${alert.text}.`,
         `O lance máximo é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
-      level ? cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}, praticamente o lance mínimo. Não há folga para disputar.`,
-        `Vendendo em ${words(f.months[0])} meses: ${max[0].say}, praticamente o lance mínimo. Não há folga para disputar.`)
+      cue('s2', `É uma estimativa: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.text}.`,
+        `É uma estimativa: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.say}.`),
+      level ? cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}, praticamente o mínimo. Não há folga para disputar.`,
+        `Vendendo em ${words(f.months[0])} meses: ${max[0].say}, praticamente o mínimo. Não há folga para disputar.`)
         : short ? cue('s3', `Parece barato, mas em ${f.months[0]} meses o teto é de ${max[0].text}, abaixo do mínimo.`,
         `Parece barato, mas em ${words(f.months[0])} meses o teto é de ${max[0].say}, abaixo do mínimo.`)
         : cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}.`, `Vendendo em ${words(f.months[0])} meses: ${max[0].say}.`),
-      { ...cue('s4', `Em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}${under(1)}.`,
+      level ? { ...cue('s4', `Se vender em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}.`,
+        `Se vender em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}.`), arrives: f.months[1] }
+        : { ...cue('s4', `Em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}${under(1)}.`,
         `Em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}${under(1, true)}.`), arrives: f.months[1] },
-      level ? { ...cue('s5', `Se vender em ${f.months[2]} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].text}.`,
-        `Se vender em ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}.`), arrives: f.months[2] }
+      level ? { ...cue('s5', `Se levar ${f.months[2]} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].text}${first === 2 ? ', abaixo do mínimo' : ''}.`,
+        `Se levar ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}${first === 2 ? ', abaixo do mínimo' : ''}.`), arrives: f.months[2] }
         : f.fitsUntil ? { ...cue('s5', `A conta só fecha vendendo em até ${f.fitsUntil} meses: ${max[2].text}.`,
         `A conta só fecha vendendo em até ${words(f.fitsUntil)} meses: ${max[2].say}.`), arrives: f.fitsUntil }
         : { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
     ] },
     { id: 'registry', kicker: 'Matrícula', cues: [
-      cue('m1', 'A matrícula é o registro do imóvel no cartório. O número está aqui.'),
+      cue('m1', 'A matrícula é o registro do imóvel no cartório. O número fica aqui, coberto neste vídeo.'),
       cue('m2', 'O botão Pedir matrícula leva ao site oficial dos cartórios.'),
     ] },
     { id: 'close', drawn: true, cues: [
@@ -617,7 +636,10 @@ const SCENES = {
       return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel, level: levelWith(exact, f.price), short: exact < f.price };
     };
     await point(c, at[0] + 0.5, screen.locator('.lx-hero p').filter({ hasText: /^Para render/ }));
-    await c.until(at[1] - 0.5);
+    const cues = f.cues.months;
+    const told = cues.length - f.months.length; // the first sentence that gives a period and its maximum
+    await point(c, at[1] + 0.3, screen.locator('.lx-hero p').filter({ hasText: /^Confiança/ }));
+    await c.until(at[told] - 0.5);
     await point(c, c.t, null);
     // The figures are redrawn at every month, so the ring round the maximum bid is a style, not a mark on one element.
     await page.addStyleTag({ content: `.lx-hero__max{box-shadow:${RING};border-radius:4px}` });
@@ -645,20 +667,23 @@ const SCENES = {
       await c.shot();
     };
     // Each drag ends as its sentence is due; the sentence and its caption start on the frame the value is reached.
-    const cues = f.cues.months;
     for (const i of [1, 2]) {
-      await c.until(at[i + 1] - DRAG - 0.15);
+      await c.until(at[told + i] - DRAG - 0.15);
       const before = c.n;
       await drag(f.months[i - 1], f.months[i], DRAG);
       const arrived = c.states.findIndex((s, n) => n >= before && s.months === f.months[i]);
-      at[i + 1] = arrived / FPS + 0.15;
+      at[told + i] = arrived / FPS + 0.15;
     }
-    at.end = Math.max(at.end, at[3] + cues[3].seconds + TAIL);
+    at.end = Math.max(at.end, at.at(-1) + cues.at(-1).seconds + TAIL);
     await c.until(Math.max(at.end, c.t + 0.5));
   },
 
   async registry(cam, at, f) {
-    const c = await cam(`${f.query}#${f.example}`, async (page) => jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90)));
+    const c = await cam(`${f.query}#${f.example}`, async (page) => {
+      const slider = sliderOf(screenOf(page, f.example));
+      await setMonths(page, slider, f.months.at(-1)); // as the scene before left it
+      await jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90));
+    });
     const screen = screenOf(c.page, f.example);
     await c.until(0.3);
     await c.tap(await need('Pedir matrícula', screen.locator('[data-registry]')));
@@ -746,10 +771,11 @@ async function capture(scene, audio, facts) {
   }
   if (scene.id === 'months') {
     // The maximum bids the narration says must be the ones the slider was recorded showing.
+    const told = scene.cues.length - facts.maximum.length;
     facts.maximum.forEach((maximum, i) => {
-      const frame = Math.round((at[i + 1] - 0.15) * FPS);
+      const frame = Math.round((at[told + i] - 0.15) * FPS);
       const shown = scene.states[frame];
-      if (shown?.months !== facts.months[i] || shown.exact !== maximum || !agrees(shown.maximum, reais(maximum).text) || !scene.cues[i + 1].text.includes(reais(maximum).text)) {
+      if (shown?.months !== facts.months[i] || shown.exact !== maximum || !agrees(shown.maximum, reais(maximum).text) || !scene.cues[told + i].text.includes(bare(maximum).text)) {
         throw new Error(`the narration says ${br(maximum)} at ${facts.months[i]} months; the recorded page shows ${shown?.maximum} at ${shown?.months}`);
       }
     });
@@ -797,7 +823,7 @@ async function sheets(browser, scene, format) {
     const to = changes[i + 1] ?? scene.frames;
     const cue = scene.cues[Math.max(0, starts.findLastIndex((s) => s <= from))];
     const readout = values[from];
-    const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout });
+    const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout, moving: readout && readout.months !== (cue.arrives ?? values[0].months) });
     const sheet = await still(browser, format, html, file(String(i)));
     out.captions.push({ from, to, file: sheet.file, box: sheet.box, months: readout?.months, maximum: readout?.maximum, text: cue.text });
   }
@@ -897,8 +923,8 @@ for (const format of Object.keys(art.FORMATS)) {
   };
   if (megabytes >= 25) throw new Error(`${final} is ${megabytes.toFixed(1)} MB, over 25`);
   await writeFile(`${name}.vtt`, vtt);
-  const poster = timeline.find((c) => c.id === 'c2');
-  await ffmpeg(['-ss', String(poster.start + 0.3), '-i', final, '-frames:v', '1', '-q:v', '2', `${name}-poster.jpg`]);
+  const poster = timeline.find((c) => c.id === 'b2');
+  await ffmpeg(['-ss', String(poster.start + poster.seconds - 1), '-i', final, '-frames:v', '1', '-q:v', '2', `${name}-poster.jpg`]);
   sizes.push(`${final} (${megabytes.toFixed(1)} MB)`);
 }
 await browser.close();

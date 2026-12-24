@@ -42,8 +42,8 @@ export function bezelHtml(format) {
   const { width, height, phone: { x, y, w, h } } = FORMATS[format];
   const b = 16;
   return page(`<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-    <path fill="#0e1110" fill-rule="evenodd" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 66)} ${round(x, y, w, h, 50)}"/>
-    <path fill="none" stroke="#4a524e" stroke-width="2" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 66)}"/>
+    <path fill="#0e1110" fill-rule="evenodd" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 54)} ${round(x, y, w, h, 38)}"/>
+    <path fill="none" stroke="#4a524e" stroke-width="2" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 54)}"/>
   </svg>`);
 }
 const round = (x, y, w, h, r) =>
@@ -53,7 +53,8 @@ const round = (x, y, w, h, r) =>
 /** The end card shows what the voice says. */
 export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, que traz as regras do leilão.';
 
-export function caption(format, { kicker, text, readout }) {
+/** `moving`: the slider is between two periods, so the sentence about one of them makes way for the figures. */
+export function caption(format, { kicker, text, readout, moving }) {
   const tall = format === '9x16';
   const figures = readout ? `
     <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · lance máximo estimado</div>
@@ -66,7 +67,7 @@ export function caption(format, { kicker, text, readout }) {
     <div class="paper" ${tall ? '' : 'data-beside'} style="${box}">
       <div class="mono" style="font-size:${tall ? 30 : 30}px;color:#1d5a3c;font-weight:600;margin-bottom:${tall ? 16 : 28}px">${escape(kicker)}</div>
       ${figures}
-      <div style="font-size:${size}px;line-height:1.22;font-weight:600;text-wrap:balance">${escape(text)}</div>
+      <div style="font-size:${size}px;line-height:1.22;font-weight:600;text-wrap:balance${moving ? ';visibility:hidden' : ''}">${escape(text)}</div>
     </div>
     ${tall ? '' : '<div class="mono" style="position:absolute;left:130px;bottom:46px;font-size:26px;color:#f4f3ee">jplepecki.tech/tools/leiloes</div>'}`);
 }
