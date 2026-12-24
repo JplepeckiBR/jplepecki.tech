@@ -2,7 +2,7 @@
 export type Kind = 'apartamento' | 'casa' | 'terreno' | 'comercial' | 'rural' | 'garagem' | 'outro';
 export type Sale = 'leilao' | 'licitacao_aberta' | 'venda_online' | 'venda_direta';
 export type DebtPayer = 'comprador' | 'vendedor' | 'parcial';
-export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'recurso_pendente' | 'inalienabilidade' | 'posse_disputada' | 'outro_leilao' | 'penhora_parcial' | 'avaliacao_atualizada' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
+export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'recurso_pendente' | 'inalienabilidade' | 'indisponibilidade' | 'sujeito_aprovacao' | 'posse_disputada' | 'outro_leilao' | 'penhora_parcial' | 'avaliacao_atualizada' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
 export type Confidence = 'alta' | 'media' | 'baixa';
 
 export interface Market {
@@ -51,6 +51,7 @@ export interface Listing {
   rounds?: { n: number; date?: string; start?: string; min?: number }[];
   price?: number;
   price_round?: number;
+  price_suggested?: number; // the suggested or buy-now value, when offers are accepted from the lower `price`
   sale?: Sale;
   modality?: 'judicial' | 'extrajudicial';
   seller?: string;

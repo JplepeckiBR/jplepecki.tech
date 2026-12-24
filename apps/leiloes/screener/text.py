@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from . import legal
+
 NEIGHBOURHOODS = ("Barra da Tijuca", "Leblon", "Ipanema")
 
 
@@ -67,7 +69,7 @@ def kind(*texts: str) -> str:
         ("terreno", r"\b(terrenos?|lote de terreno|gleba|area de terra)\b"),
         ("rural", r"\b(sitios?|fazendas?(?! (publica|nacional|municipal|estadual))|chacaras?|(imovel|area) rural)\b"),
         ("garagem", r"\b(vagas?|box)( \w+){0,2} (de |na )?garagem\b|^vagas?\b"),
-        ("comercial", r"\b(salas? comercia(l|is)|salas?|lojas?|predios?|galpao|galpoes|conjunto comercial|"
+        ("comercial", r"\b(unidade bancaria|agencia bancaria|salas? comercia(l|is)|salas?|lojas?|predios?|galpao|galpoes|conjunto comercial|"
                       r"andar comercial|ponto comercial|sobrelojas?|imovel comercial|hotel|pousada)\b"),
         ("outro", r"\bfracao\b"),
     )
@@ -86,6 +88,7 @@ _FREE = re.compile(r"\b(imovel|apartamento|casa|unidade)?\s*(esta |encontra-se |
                    r"|\b(esta|encontra-se|se encontra) vag[oa]\b")
 _BUSY = re.compile(r"(\b(imovel|apartamento|casa|unidade|bem)\s+(esta |encontra-se |se encontra )?ocupad[oa]\b"
                    r"|\bocupad[oa] (por|pelo|pela)\b|\bsituacao[: ]+ocupad[oa]\b|^ocupad[oa]$"
+                   r"|\brecusa d[oa]s? ocupantes? d[oa] (imovel|apartamento|casa)\b"
                    r"|[-(|]\s*ocupad[oa]\b|\bobrigatoriamente locad[oa]\b|(?:^|[.,;|]\s*)ocupado(?=\s*(?:[.;,|]|$)))")
 
 
@@ -136,6 +139,8 @@ _TO_COME = re.compile(r"\b(?:sera|seja|devera ser|devendo ser|a ser|para ser|sen
 
 
 def occupancy(*texts: str) -> str:
+    if any(legal.invaded(norm(t)) for t in texts):
+        return "ocupado"
     lived = {residence(t) for t in texts} - {""}
     if lived == {"ocupado"}:  # against a statement that it is empty, the matter is unknown
         return "desconhecido" if any(_FREE.search(_TO_COME.sub(" ", _CONDITIONAL.sub(" ", norm(t)))) for t in texts) else "ocupado"

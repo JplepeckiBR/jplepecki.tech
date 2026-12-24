@@ -146,6 +146,9 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
     street = plain(soup.select_one(".dg-lote-local-endereco"))
     x.address = street or title
     x.city = geo.canonical_city(entry["city"]) if entry["city"] else ""
+    # "Belford Roxo/RJ - ..." heads the lot; the city field beside the map is sometimes left at Rio de Janeiro.
+    if (headed := re.match(r"\s*([^/|]+?)\s*/\s*RJ\b", title)) and (named := geo.canonical_city(headed[1])):
+        x.city = named
     x.neighbourhood = geo.canonical_bairro(entry["neighbourhood"]) if entry["neighbourhood"] else ""
     x.cep = entry["cep"] if len(entry["cep"]) == 8 and not entry["cep"].endswith("000000") else ""  # city-wide code
     stated = re.search(r"ENDEREÇO (.*?)(?: DESCRIÇÃO|$)", head)

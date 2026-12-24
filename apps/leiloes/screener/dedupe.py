@@ -918,6 +918,13 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         flags.append("data_divergente")
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")
+    # That the seller may refuse the minimum is said of one offer: of the one whose price is shown, or of none.
+    refusable = "sujeito_aprovacao" in flags and lead and record.get("price") and lead.price_1 == record["price"]
+    flags = [f for f in flags if f != "sujeito_aprovacao"]
+    if refusable and "sujeito_aprovacao" in lead.flags:
+        flags.append("sujeito_aprovacao")
+        if lead.price_suggested and lead.price_suggested > record["price"]:
+            record["price_suggested"] = lead.price_suggested
     if (disputed
             or _differ([x.appraisal for x in best], 0.01)
             or any(_differ([getattr(x, f"price_{n}") for x in best
