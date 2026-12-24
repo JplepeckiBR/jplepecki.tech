@@ -16,8 +16,8 @@
 | | Daily refresh | works by hand; first scheduled start seen 24 Dec, 15:54 UTC, skipped as the data was fresh; a full automatic refresh not yet seen | this one |
 | 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
 | 22 | Renovation presets R$ 1,000 / 2,000 / 3,000, default 2,000 | live (PR 70); "Melhores negócios" goes from 6 to 1 and Flip rápido from 382 to 11 (`apps/leiloes/docs/estimate.md`) | items 22 and 23 |
-| 22, 23 | Matrícula: the seller's free copy first, then the portal with number and office copied | PR 71; paid routes only documented (`apps/leiloes/docs/matricula.md`) | items 22 and 23 |
-| 23 | RJ source inventory, coverage, 16 more auctioneers, "Fontes não lidas" | PR 72; `apps/leiloes/docs/sources.md` | items 22 and 23 |
+| 22, 23 | Matrícula: the seller's free copy first, then the portal with number and office copied | merged (PR 71); paid routes only documented (`apps/leiloes/docs/matricula.md`) | items 22 and 23 |
+| 23 | RJ source inventory, coverage, 16 more auctioneers, "Fontes não lidas" | PR 74; `apps/leiloes/docs/sources.md` | items 22 and 23 |
 | 7 | Everything on GitHub | done with this PR (68) | all |
 
 ## Numbers (24 Dec, 15:08 UTC)

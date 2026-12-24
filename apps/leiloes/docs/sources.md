@@ -4,7 +4,7 @@
 
 | Part | State |
 |---|---|
-| Matrícula, free copy first | PR 71. See `matricula.md` |
+| Matrícula, free copy first | merged (PR 71). See `matricula.md` |
 | Source inventory | done: `sources-register.md` (JUCERJA, name by name) and the tables below |
 | Coverage against two aggregators | measured, below |
 | New readable sources | 16 auctioneers added |
