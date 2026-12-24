@@ -1,7 +1,7 @@
 """Snippets follow real ad wording. Names and registry numbers are invented."""
 import pytest
 
-from screener import fields, geo, text
+from screener import documents, fields, geo, text
 from screener.models import Listing
 
 
@@ -331,3 +331,19 @@ def test_a_bare_plot_keeps_its_area_and_a_measured_exclusive_area_is_the_lot():
 ])
 def test_a_registry_name_is_tidied_and_one_from_another_state_is_dropped(raw, city, name):
     assert fields.tidy_cartorio(raw, city) == name
+
+
+@pytest.mark.parametrize("text,condo", [
+    ("Eventuais dívidas relativas a cotas condominiais não se sub-rogam no preço.", "comprador"),
+    ("Os débitos de condomínio não serão quitados pelo vendedor.", "comprador"),
+    ("O imóvel é vendido sem sub-rogação dos débitos de condomínio no preço.", "comprador"),
+    ("Os débitos de condomínio não são de responsabilidade do vendedor.", "comprador"),
+    ("Os débitos se sub-rogam no preço, exceto os débitos de condomínio.", None),
+    ("O arrematante não arcará com débitos de condomínio.", None),
+    ("Os débitos de condomínio se sub-rogam no preço, não respondendo o arrematante.", "vendedor"),
+    ("A arrematação se dará livre de débitos de condomínio.", "vendedor"),
+])
+def test_negation_is_read_in_every_debt_rule(text, condo):
+    assert fields.debts(text).get("debt_condo") == condo
+    found = documents.debts(documents.fold(text)).get("debt_condo")
+    assert found in (condo, None)  # the notice reader may stay silent, never say the opposite

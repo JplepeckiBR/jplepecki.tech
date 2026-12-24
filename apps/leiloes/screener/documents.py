@@ -27,7 +27,7 @@ from .models import Listing
 
 log = logging.getLogger(__name__)
 
-VERSION = 5  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 6  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -337,13 +337,25 @@ _FROM_PRICE = re.compile(r"\bpreco tem o condao de satisfazer\b[^.;]{0,120}\bdeb
 _LATER = re.compile(r"transferencia|apos a|a partir d|posteriores|futur|itbi|imissao")
 
 
+# "não se sub-rogam no preço", "sem quitação pelo vendedor": the clause says the opposite of a clearance.
+NOT_CLEARED = re.compile(
+    r"\b(?:nao|nem|sem)\s+(?:(?:se|serao|sera|sao|e|estao|estarao|havera|ha|ocorre|ocorrera|a)\s+){0,3}"
+    r"(?:sub-?\s?rog\w+|livres?\b|desembaracad\w+|quitad\w+|abatid\w+|(?:por conta|de responsabilidade)\s+d[oe]\s+"
+    r"(?:vendedor|comitente))|\bsub-?\s?rogacao\b[^,.;]{0,20}\bnao\s+(?:se aplica|ocorr|havera)")
+_EXCEPT = re.compile(r"\b(?:excecao|exceto|salvo|com excecao)\b")
+
+
 def debts(folded: str) -> dict:
     who = {"debt_iptu": set(), "debt_condo": set()}
     for s in sentences(folded):
         tax, condo = bool(_TAX.search(s)), bool(_CONDO.search(s))
         if re.search(r"\b(?:excecao|exceto|salvo|ressalvad\w+)\b[^.;]{0,60}\b130\b", s):
             tax = False
-        if _SUBROGATED.search(s) and re.search(r"preco|valor|produto|lanco|lance|arremata", s):
+        if NOT_CLEARED.search(s):
+            if _REMAINDER.search(s):  # "what the price does not cover": a condition, not a statement
+                continue
+            value, general = "comprador", False
+        elif _SUBROGATED.search(s) and re.search(r"preco|valor|produto|lanco|lance|arremata", s):
             value = "parcial" if _REMAINDER.search(s) else "vendedor"
             # "créditos que recaem sobre o bem, inclusive propter rem" covers taxes and condo fees alike
             general = "propter rem" in s or "recaem sobre" in s
@@ -354,6 +366,11 @@ def debts(folded: str) -> dict:
             value, general = "vendedor", False
         else:
             continue
+        # What an exception names is not cleared by the rest of the sentence.
+        excepted = _EXCEPT.split(s, maxsplit=1)[1:]
+        if excepted and value == "vendedor":
+            tax, condo = tax and not _TAX.search(excepted[0]), condo and not _CONDO.search(excepted[0])
+            general = False
         if tax or general:
             who["debt_iptu"].add(value)
         if condo:

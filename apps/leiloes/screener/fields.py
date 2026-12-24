@@ -4,6 +4,7 @@
 """
 import re
 
+from .documents import NOT_CLEARED
 from . import geo
 from .models import Listing
 from .text import norm as text_norm
@@ -292,15 +293,17 @@ _COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[
                               r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)
 
 
+_TOPIC = {"iptu": r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)",
+          "condo": r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom|cotas\s+condom|"
+                   r"\bIPTU\b[^.;]{0,30}\be\s+(?:d[eo]\s+|o\s+)?condom[íi]nio\b"}
+
+
 def debts(text: str) -> dict:
     """Who pays IPTU and condominium arrears, and how much they are, when the text says."""
     out: dict = {}
     who: dict[str, set] = {"iptu": set(), "condo": set()}
     for s in _sentences(text):
-        topics = [k for k, p in (("iptu", r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)"),
-                                 ("condo", r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom|"
-                                           r"\bIPTU\b[^.;]{0,30}\be\s+(?:d[eo]\s+|o\s+)?condom[íi]nio\b"))
-                  if re.search(p, s, re.I)]
+        topics = [k for k, p in _TOPIC.items() if re.search(p, s, re.I)]
         if not topics:
             continue
         # "the buyer pays the charges, except IPTU, which comes out of the price"
@@ -308,20 +311,29 @@ def debts(text: str) -> dict:
         if len(exception) > 1 and re.search(_NOT_BUYER, exception[1], re.I):
             for k in topics:
                 who[k].add("vendedor")
+        elif NOT_CLEARED.search(text_norm(s)):
+            for k in topics:
+                who[k].add("comprador")
+        # "the buyer will not pay" is no burden on the buyer.
+        elif re.search(r"\b(?:arrematante|comprador|adquirente)\s+n[ãa]o\s+(?:\w+\s+){0,2}?(?:arcar|respond|pagar|"
+                       r"ser[áa]\s+respons|[ée]\s+respons)", s, re.I):
+            continue
         # "from the auction date on, the buyer pays" says nothing about arrears.
         elif re.search(_BUYER, s, re.I) and not re.search(r"a\s+partir\s+d[aeo]|posterior", s, re.I):
             for k in topics:
                 who[k].add("comprador")
         elif re.search(_NOT_BUYER, s, re.I):
             for k in topics:
-                who[k].add("vendedor")
+                # what an exception names is not cleared by the rest of the sentence
+                if not (len(exception) > 1 and re.search(_TOPIC[k], exception[1], re.I)):
+                    who[k].add("vendedor")
         elif len(topics) == 1 and not re.search(r"n[ãa]o\s+h[áa]", s, re.I):
             if m := re.search(r"(?:total\s+de|valor\s+de|:)\s*R\$\s*([\d.]+,\d{2})", s, re.I):
                 if re.search(r"d[ée]bito|d[íi]vida", s, re.I):
                     out.setdefault(f"debt_{topics[0]}_amount", number(m.group(1)))
     cleared = any(_COMPREI_CLEARED.search(s) or
                   (_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I))
-                  for s in re.split(r"(?<=\.)\s+(?=[A-ZÀ-Ü])", text))
+                  for s in re.split(r"(?<=\.)\s+(?=[A-ZÀ-Ü])", text) if not NOT_CLEARED.search(text_norm(s)))
     for k, values in who.items():
         if values:
             out[f"debt_{k}"] = "parcial" if len(values) > 1 else values.pop()
