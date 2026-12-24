@@ -65,7 +65,7 @@ class Guard:
             return "posição"  # the aerial view went with the position
         lent = old.get("photo_sources") or {}
         if all(u in lent for u in old["photos"]):
-            return "rua" if "rua" in lent.values() else "emprestada"
+            return "rua" if {"rua", "rua_proxima"} & set(lent.values()) else "emprestada"
         own = self._own(old)
         if not own:
             return "filtro"  # a rule of ours now refuses the file by its name
