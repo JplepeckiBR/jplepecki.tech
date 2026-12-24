@@ -58,6 +58,10 @@ puts on a photo stays.
 `--listing ID` forces one listing (same requirements, any neighbourhood with a chip; it may be occupied). If its
 maximum bid is below the minimum at the first period, the narration says so before anything else.
 
+**Read the court notice of the chosen listing before the final take:** people living there, a share, seizures, appeals. The
+data misses some of these. `--appraised YEAR` makes the narration say that the appraisal is from that year and will be
+updated, so the minimum may rise; use it when the notice says so.
+
 ## Hidden on purpose
 
 In the recording only, by editing the page at capture time: every address is cut to its street name (no house, flat,

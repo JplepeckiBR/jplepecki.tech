@@ -1,5 +1,5 @@
 // Records the live auction tool and builds the demo video. See README.md.
-//   node apps/leiloes/media/make-video.mjs [--voice cadu|faber|jeff] [--listing ID]
+//   node apps/leiloes/media/make-video.mjs [--voice cadu|faber|jeff] [--listing ID] [--appraised YEAR]
 // Writes a 16:9 and a 9:16 video.
 import { execFile } from 'node:child_process';
 import { link, mkdir, rm, stat, writeFile, readFile } from 'node:fs/promises';
@@ -24,6 +24,10 @@ const LEAD = 0.08; // before a scene's first
 const TAIL = 0.05; // after its last
 const voiceArg = process.argv.includes('--voice') ? [process.argv[process.argv.indexOf('--voice') + 1]] : [];
 const forced = process.argv.includes('--listing') ? process.argv[process.argv.indexOf('--listing') + 1] : null;
+// Read by a person in the notice: the year of an appraisal that will be updated before the auction.
+const appraised = process.argv.includes('--appraised') ? Number(process.argv[process.argv.indexOf('--appraised') + 1]) : null;
+if (appraised !== null && !(appraised > 2000 && appraised < 2100)) throw new Error('--appraised needs a year');
+if (appraised && !forced) throw new Error('--appraised is about one listing: give --listing too');
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const started = Date.now();
@@ -336,7 +340,8 @@ function script(f) {
   const court = l.modality === 'judicial' ? 'o valor fixado no processo' : 'o valor dado pelo vendedor';
   const occupancy = l.occupancy === 'livre' ? 'O anúncio informa que o imóvel está desocupado.'
     : l.occupancy === 'ocupado' ? 'O anúncio informa que o imóvel está ocupado.'
-      : 'O anúncio não diz se está ocupado: é preciso confirmar.';
+      // More months to sell, for getting someone out, is what lowers the maximum bid.
+      : `O anúncio não diz se está ocupado.${f.maximum[1] < f.maximum[0] ? ' Se houver alguém morando, o lance máximo cai.' : ' É preciso confirmar.'}`;
   const hood = `${/^(Barra|Gávea|Lagoa)/.test(f.hood) ? 'Na' : /^(Flamengo|Leblon|Recreio|Joá|Leme|Itanhangá)/.test(f.hood) ? 'No' : 'Em'} ${f.hood}`;
   const trend = (a, b) => (b < a ? 'cai para' : b > a ? 'sobe para' : 'fica em');
   // Said once, at the first period whose maximum does not reach the minimum.
@@ -379,7 +384,9 @@ function script(f) {
     ] },
     { id: 'listing', kicker: 'O anúncio por dentro', cues: [
       cue('c1', sale),
-      cue('c2', `Avaliação, ${court}: ${appraisal.text}.`, `Avaliação, ${court}: ${appraisal.say}.`),
+      appraised ? cue('c2', `Avaliação de ${appraised}: ${appraisal.text}. Ela será atualizada, e o mínimo pode subir.`,
+        `Avaliação de ${words(appraised)}: ${appraisal.say}. Ela será atualizada, e o mínimo pode subir.`)
+        : cue('c2', `Avaliação, ${court}: ${appraisal.text}.`, `Avaliação, ${court}: ${appraisal.say}.`),
       cue('c3', occupancy),
     ] },
     { id: 'months', kicker: 'Lance máximo', cues: [
