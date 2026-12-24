@@ -1,15 +1,20 @@
 ---
 import { HOWS, WHOS } from '../../../lib/leiloes/classify';
+import { DEFAULTS, HOLD_RANGE } from '../../../lib/leiloes/estimate';
+import { iconSvg, markSvg } from '../../../lib/leiloes/icons';
 import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
 import T from './T.astro';
-import Term from './Term.astro';
 
 const pt = STRINGS.pt;
 const kinds = ['apartamento', 'casa', 'terreno', 'comercial', 'rural', 'garagem', 'outro'];
 const occupancy = ['livre', 'ocupado', 'desconhecido'];
 const flags = [
-  ['saved', 'f_saved'], ['room', 'f_room'], ['luxury', 'f_luxury'], ['fewDebts', 'f_fewDebts'], ['quick', 'f_quick'], ['includeLow', 'f_includeLow'],
+  ['room', 'f_room'], ['luxury', 'f_luxury'], ['fewDebts', 'f_fewDebts'], ['quick', 'f_quick'], ['includeLow', 'f_includeLow'],
 ] as const;
+const toggles = [
+  { field: 'hows', label: 'f_how' as Key, items: HOWS.map((v) => ({ v, name: `how_${v}` as Key, icon: iconSvg(v, 'desconhecido') })) },
+  { field: 'whos', label: 'f_who' as Key, items: WHOS.map((v) => ({ v, name: `who_${v}` as Key, icon: markSvg(v) })) },
+];
 const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f_area', 'areaMin', 'areaMax']];
 ---
 
@@ -19,6 +24,36 @@ const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f
     <button type="button" class="lx-btn" data-close><T k="close" /></button>
   </div>
   <form class="lx-dialog__body" data-form novalidate>
+    <label class="lx-check"><input type="checkbox" name="saved" /><T k="f_saved" /></label>
+    <fieldset>
+      <legend><T k="view" /></legend>
+      <div class="lx-seg" role="group" data-i18n-label="view" aria-label={pt.view}>
+        <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
+        <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend><T k="hoods" /></legend>
+      <div class="lx-chips" data-hoods></div>
+    </fieldset>
+    {toggles.map((group) => (
+      <fieldset>
+        <legend><T k={group.label} /></legend>
+        <div class="lx-toggles">
+          {group.items.map(({ v, name, icon }) => (
+            <button type="button" class="lx-toggle" data-toggle={group.field} data-value={v} aria-pressed="false">
+              <span class="lx-toggle__icon" set:html={icon} />
+              <T k={name} />
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    ))}
+    <fieldset>
+      <legend><label for="lx-hold"><T k="holdLabel" /></label>: <output for="lx-hold" data-hold-out></output></legend>
+      <input id="lx-hold" type="range" min={HOLD_RANGE[0]} max={HOLD_RANGE[1]} step="1" value={DEFAULTS.holdMonths} data-hold />
+      <p class="lx-meta" data-hold-note hidden></p>
+    </fieldset>
     <fieldset>
       <legend><T k="f_kind" /></legend>
       <div class="lx-checks">
@@ -40,19 +75,6 @@ const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f
         {[1, 2, 3, 4, 5].map((n) => <option value={n}>{n}+</option>)}
       </select>
     </label>
-    <fieldset>
-      <legend><T k="f_how" /></legend>
-      <div class="lx-checks">
-        {HOWS.map((v) => <label class="lx-check"><input type="checkbox" name="hows" value={v} /><T k={`how_${v}` as Key} /></label>)}
-      </div>
-      <p class="lx-terms"><Term id="judicial" /> <Term id="extrajudicial" /> <Term id="licitacao" /> <Term id="venda_online" /> <Term id="venda_direta" /></p>
-    </fieldset>
-    <fieldset>
-      <legend><T k="f_who" /></legend>
-      <div class="lx-checks">
-        {WHOS.map((v) => <label class="lx-check"><input type="checkbox" name="whos" value={v} /><T k={`who_${v}` as Key} /></label>)}
-      </div>
-    </fieldset>
     <fieldset>
       <legend><T k="f_occupancy" /></legend>
       <div class="lx-checks">

@@ -1,0 +1,116 @@
+// The daily and weekly recap: what changed, what comes next, what fits. The same content as text to send. No DOM here.
+import { applyFilters, sortItems, type Context, type Item } from './filter.ts';
+import { filters } from './filter.ts';
+import { dayShort, daysAfter, number, short, type Lang } from './format.ts';
+import { t } from './i18n.ts';
+import { PRESETS } from './presets.ts';
+import { verdict, verdictText } from './verdict.ts';
+
+/** Written by the pipeline: screener/history.py. */
+export interface Change {
+  id: string;
+  /** Day it was noticed. */
+  date: string;
+  /** 'preco': the minimum fell. 'segunda': the first date passed unsold. 'rodada': a new date was set. */
+  kind: 'preco' | 'segunda' | 'rodada';
+  from?: number;
+  to?: number;
+}
+export interface ChangesFile { since: string; changes: Change[] }
+
+export type Period = 'dia' | 'semana';
+
+export interface Recap {
+  period: Period;
+  /** The day of the data. */
+  today: string;
+  /** null: the data does not go back that far yet, so nobody can say what is new. */
+  fresh: Item[] | null;
+  /** New in the whole state, followed neighbourhoods or not. */
+  freshAll: number;
+  changes: { item: Item; change: Change }[];
+  /** Followed listings with a date in the next 7 days, soonest first. */
+  next: Item[];
+  /** Whole state: the minimum fits under the maximum bid, medium or high confidence. */
+  best: Item[];
+  followed: number;
+}
+
+/** First day of the data: everything carries it, so it does not mean "new". */
+const START = '2026-12-23';
+
+export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dataDay: string, now: string, period: Period): Recap {
+  const open = items.filter((i) => !i.past);
+  const by = filters({ sort: 'ajustado' });
+  const alto = new Set(applyFilters([...open], PRESETS.alto, ctx).matches);
+  const from = period === 'dia' ? dataDay : daysAfter(dataDay, -6);
+  const isNew = (i: Item) => !!i.listing.first_seen && i.listing.first_seen > START && i.listing.first_seen >= from;
+  const allNew = open.filter(isNew);
+
+  const at = new Map(open.map((i) => [i.listing.id, i]));
+  const seen = new Set<string>();
+  const changes = (file?.changes ?? [])
+    .filter((c) => c.date >= from)
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .flatMap((change) => {
+      const item = at.get(change.id);
+      if (!item || !alto.has(item) || seen.has(change.id)) return [];
+      seen.add(change.id);
+      return [{ item, change }];
+    });
+
+  const until = daysAfter(now.slice(0, 10), 7);
+  return {
+    period,
+    today: dataDay,
+    fresh: dataDay > START ? sortItems(allNew.filter((i) => alto.has(i)), by, ctx) : null,
+    freshAll: allNew.length,
+    changes,
+    next: [...alto].filter((i) => i.next && i.next.slice(0, 10) <= until).sort((a, b) => (a.next! < b.next! ? -1 : 1)),
+    best: applyFilters([...open], PRESETS.top, ctx).matches,
+    followed: alto.size,
+  };
+}
+
+/** "Recreio · 176 m²" */
+export const headline = (item: Item, lang: Lang): string =>
+  [shortPlace(item.listing.neighbourhood) || item.listing.city || t(lang, 'neighbourhoodUnknown'), item.area && `${number(item.area, lang)} m²`].filter(Boolean).join(' · ');
+
+/** Neighbourhood names as people say them. */
+export const shortPlace = (name: string | undefined): string | undefined =>
+  name?.replace(/^Recreio dos Bandeirantes$/i, 'Recreio').replace(/^Barra da Tijuca$/i, 'Barra');
+
+export function changeText(change: Change, lang: Lang): string {
+  if (change.kind === 'preco' && change.from && change.to) return t(lang, 'change_preco', { from: short(change.from, lang), to: short(change.to, lang) });
+  return t(lang, change.kind === 'segunda' ? 'change_segunda' : 'change_rodada');
+}
+
+/** The recap as a message: plain text, short lines, one link a listing. */
+export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): string {
+  const line = (item: Item, extra?: string) => {
+    const l = item.listing;
+    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), item.next && dayShort(item.next, lang)];
+    return `• ${parts.filter(Boolean).join(' · ')}\n${page}#${l.id}`;
+  };
+  const block = (title: string, lines: string[]) => (lines.length ? [`*${title}*`, ...lines, ''] : []);
+  return [
+    `*${t(lang, r.period === 'dia' ? 'recap_titleDay' : 'recap_titleWeek', { date: dayShort(r.today, lang) })}*`,
+    recapLead(r, lang), '',
+    ...block(t(lang, 'recap_best'), r.best.slice(0, 5).map((i) => line(i))),
+    ...block(t(lang, 'recap_new'), (r.fresh ?? []).slice(0, 5).map((i) => line(i))),
+    ...block(t(lang, 'recap_changes'), r.changes.slice(0, 5).map(({ item, change }) => line(item, changeText(change, lang)))),
+    ...block(t(lang, 'recap_next'), r.next.slice(0, 5).map((i) => line(i))),
+    t(lang, 'recap_foot'),
+  ].join('\n').trim();
+}
+
+/** One or two sentences, the way a person would say it. */
+export function recapLead(r: Recap, lang: Lang): string {
+  const n = (count: number, key: string) => t(lang, (count === 1 ? `${key}_one` : key) as Parameters<typeof t>[1], { n: number(count, lang) });
+  return [
+    r.best.length ? n(r.best.length, 'lead_best') : t(lang, 'lead_bestNone'),
+    r.fresh && (r.fresh.length ? n(r.fresh.length, r.period === 'dia' ? 'lead_newDay' : 'lead_newWeek') : t(lang, r.period === 'dia' ? 'lead_newDayNone' : 'lead_newWeekNone')),
+    r.changes.length > 0 && n(r.changes.length, 'lead_changes'),
+    r.next.length ? n(r.next.length, 'lead_next') : t(lang, 'lead_nextNone'),
+  ].filter(Boolean).join(' ');
+}
