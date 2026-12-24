@@ -14,3 +14,5 @@ __pycache__/
 apps/*/data/cache/
 apps/*/data/*.db
 apps/*/output/
+# Written by the leilões refresh; the data lives on the branch leiloes-data.
+public/data/leiloes/

@@ -1,29 +1,261 @@
-"""Public JSON for the web page.
+"""Write leiloes.json, leiloes-passados.json and cobertura.json (docs/data-contract.md, docs/pipeline.md).
 
-Holds listing facts and links only: no descriptions, and nothing about who is buying or their budget.
+There is no database: the files of the previous run are the state. They give each property a stable id and
+first_seen date, keep finished listings, and stand in for a source that fails today. No description text is
+ever written.
 """
+import hashlib
 import json
-from datetime import datetime, timezone
+import re
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .models import Listing
-from .report import same_building, short_address
+from .dedupe import leftovers, over, price_of
 
-FIELDS = ("source", "url", "city", "neighbourhood", "kind", "appraisal", "price_1", "price_2", "date_1", "date_2",
-          "occupancy", "edital_url", "registry_url", "direct_sale")
+OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
+PAST_DAYS, PAST_MAX = 120, 3000  # finished listings kept
+KEEP_DAYS = 14  # how long a failing source's old listings stand in for it
+UNDATED_DAYS = 45  # an auction that never states a date is taken to have happened by then
+HISTORY = 60
+COLLAPSE = 0.4  # fewer lots than this share of the last run means the scraper broke
+
+FILL = {
+    "area": lambda r: any(r.get(k) for k in ("area_private", "area_total", "area_land")),
+    "kind": lambda r: r.get("kind", "outro") != "outro",
+    "price": lambda r: bool(r.get("price")),
+    "dates": lambda r: any(x.get("date") for x in r.get("rounds", [])),
+    "occupancy": lambda r: "occupancy" in r,
+    "bedrooms": lambda r: "bedrooms" in r,
+    "neighbourhood": lambda r: "neighbourhood" in r,
+    "photo": lambda r: bool(r.get("photos")),
+}
 
 
-def write(path: Path, listings: list[Listing], sources_ok: int, sources_total: int, caixa_date: str = "") -> None:
-    twins = same_building(listings)
-    rows = []
-    for x in sorted(listings, key=lambda x: (x.date_1 or x.date_2 or "9999", x.url)):
-        row = {f: getattr(x, f) for f in FIELDS}
-        for key in ("url", "edital_url", "registry_url"):  # links are scraped input
-            if not row[key].startswith(("https://", "http://")):
-                row[key] = ""
-        row |= {"address": short_address(x), "also_in": twins.get(x.url, "")}
-        rows.append({k: v for k, v in row.items() if v})  # empty fields are left out to keep it small
-    path.write_text(json.dumps({
-        "updated": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-        "sources_ok": sources_ok, "sources_total": sources_total, "caixa_date": caixa_date, "listings": rows,
-    }, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+def read(folder: Path, name: str) -> dict:
+    try:
+        data = json.loads((Path(folder) / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def judge(status: dict[str, dict], before: dict, today: str) -> None:
+    """A source that suddenly returns nothing, or a fraction of what it did, has failed. Sets ok and note."""
+    known = {s["name"]: s for s in before.get("sources", [])}
+    for name, s in status.items():
+        old = known.get(name, {})
+        if s["ok"] and not s["count"] and old.get("last_ok_count"):
+            s["ok"], s["note"] = False, f"nenhum lote hoje; antes eram {old['last_ok_count']}"
+        elif s["ok"] and old.get("count", 0) >= 10 and s["count"] < COLLAPSE * old["count"]:
+            s["ok"], s["note"] = False, f"só {s['count']} lotes hoje; antes eram {old['count']}"
+        s["last_ok"] = today if s["ok"] else old.get("last_ok", "")
+        s["last_ok_count"] = s["count"] if s["ok"] else old.get("last_ok_count", 0)
+
+
+def _names(record: dict) -> set[str]:
+    return {s["name"] for s in record.get("sources", [])}
+
+
+def _keys(record: dict, shared: set[str]) -> list[str]:
+    """What identifies a property between runs. A URL that serves several lots needs the address too."""
+    where = f"{record.get('address', '')}|{record.get('complement', '')}".lower()
+    keys = [f"{s['url']}|{where}" if s["url"] in shared else s["url"] for s in record.get("sources", [])]
+    if record.get("matricula"):
+        keys.append(f"mat|{record.get('city', '')}|{record.get('cartorio', '')}|{record['matricula']}|"
+                    f"{record.get('complement', '')}")
+    return keys
+
+
+def _shared_urls(*collections: list[dict]) -> set[str]:
+    shared = set()
+    for records in collections:
+        seen = Counter(u for r in records for u in {s["url"] for s in r.get("sources", [])})
+        shared |= {u for u, n in seen.items() if n > 1}
+    return shared
+
+
+def _new_id(record: dict, shared: set[str], taken: set[str]) -> str:
+    seed = next(iter(_keys(record, shared)), json.dumps(record, sort_keys=True))
+    n = 0
+    while (new := hashlib.sha256(f"{seed}|{n}".encode()).hexdigest()[:12]) in taken:
+        n += 1
+    return new
+
+
+def identify(records: list[dict], previous: list[dict], today: str) -> dict[str, dict]:
+    """Give each record the id and first_seen it had. Returns {id: previous record} for those found."""
+    shared = _shared_urls(records, previous)
+    index = {}
+    for old in previous:
+        for key in _keys(old, shared):
+            index.setdefault(key, []).append(old)
+    scores = []
+    for i, record in enumerate(records):
+        hits = Counter(old["id"] for key in _keys(record, shared) for old in index.get(key, []))
+        scores += [(-n, i, old_id) for old_id, n in hits.items()]
+    by_id = {old["id"]: old for old in previous}
+    found, taken, done = {}, set(by_id), set()
+    for _, i, old_id in sorted(scores):
+        if i not in done and old_id not in found:
+            done.add(i)
+            old = by_id[old_id]
+            records[i]["id"] = old_id
+            records[i]["first_seen"] = old.get("first_seen", today)
+            found[old_id] = old
+    for i, record in enumerate(records):
+        if i not in done:
+            record["id"] = _new_id(record, shared, taken)
+            record["first_seen"] = today
+            taken.add(record["id"])
+    return found
+
+
+def _still_on(record: dict, now: str) -> bool:
+    dates = [r["date"] for r in record.get("rounds", []) if r.get("date")]
+    return not dates or any(not over(d, now) for d in dates)
+
+
+# Boards that keep old notices up after the auction.
+NOTICES = {"Sindicato dos Leiloeiros RJ"}
+
+
+def _stale(record: dict, today: str, listed: bool = False) -> bool:
+    """Undated for too long. A lot still on its seller's own site is open; an old notice proves nothing."""
+    if listed and any(s["name"] not in NOTICES for s in record.get("sources", [])):
+        return False
+    if record.get("sale") != "leilao" or any(r.get("date") for r in record.get("rounds", [])):
+        return False
+    return record.get("first_seen", today) < (date.fromisoformat(today) - timedelta(days=UNDATED_DAYS)).isoformat()
+
+
+def _reprice(record: dict, now: str) -> None:
+    if record.get("rounds"):
+        price, n = price_of(record["rounds"], now)
+        if price:
+            record["price"], record["price_round"] = price, n
+
+
+def _ended(record: dict, today: str) -> str:
+    dates = [r["date"][:10] for r in record.get("rounds", []) if r.get("date")]
+    return max(dates) if dates and max(dates) < today else today
+
+
+def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dict[str, dict],
+             now: str) -> tuple[list[dict], list[dict]]:
+    """Join today's records with the previous run's. status is {source: {ok, count, note}}, already judged."""
+    today = now[:10]
+    was_open, was_past = read(folder, OPEN).get("listings", []), read(folder, PAST).get("listings", [])
+    before = {s["name"]: s for s in read(folder, COVERAGE).get("sources", [])}
+    cutoff = (date.fromisoformat(today) - timedelta(days=KEEP_DAYS)).isoformat()
+
+    def standing_in(name: str) -> bool:
+        s = status.get(name, {})
+        if s.get("ok") or s.get("suspended"):  # sales the seller itself suspended are not on offer
+            return False
+        if s.get("held"):  # our copy of the list is older than what is already published
+            return True
+        return before.get(name, {}).get("last_ok", today) >= cutoff
+
+    fresh = opened + finished
+    found = identify(fresh, was_open + [r for r in was_past if r["id"] not in {o["id"] for o in was_open}], today)
+    open_ids = {r["id"] for r in was_open}
+    for record in opened:
+        old = found.get(record["id"])
+        if not old or record["id"] not in open_ids:
+            continue
+        lost = [s for s in old["sources"] if standing_in(s["name"]) and s["name"] not in _names(record)]
+        if lost:  # keep what the failing source had told us
+            record["sources"] += lost
+            for key, value in old.items():
+                if key not in ("market", "ended"):
+                    record.setdefault(key, value)
+            _reprice(record, now)
+
+    shared = _shared_urls(fresh, was_open + was_past)
+    taken_in = {key for r in fresh for key in _keys(r, shared)}
+
+    def absorbed(old: dict) -> bool:
+        """Its page is now part of another record, so it did not finish."""
+        return any(key in taken_in for key in _keys(old, shared))
+
+    past = [dict(r) for r in finished] + [r for r in opened if _stale(r, today, listed=True)]
+    opened = [r for r in opened if not _stale(r, today, listed=True)]
+    for old in was_open:
+        if old["id"] in found or absorbed(old):
+            continue
+        record = {k: v for k, v in old.items() if k != "market"}
+        if any(standing_in(n) for n in _names(record)) and _still_on(record, now) and not _stale(record, today):
+            _reprice(record, now)
+            opened.append(record)
+        else:
+            past.append(record)
+    for record in past:
+        record.setdefault("ended", found.get(record["id"], {}).get("ended") or _ended(record, today))
+    here = {r["id"] for r in opened} | {r["id"] for r in past}
+    past += [r for r in was_past if r["id"] not in here and r["id"] not in found and not absorbed(r)]
+    oldest = (date.fromisoformat(today) - timedelta(days=PAST_DAYS)).isoformat()
+    listed = {r["id"] for r in fresh}  # kept while still listed, or it would come back as new
+    past = [r for r in past if r.get("ended", today) >= oldest or r["id"] in listed]
+    past = sorted(past, key=lambda r: (r.get("ended", ""), r["id"]), reverse=True)[:PAST_MAX]
+    return opened, past
+
+
+def fill_rates(records: list[dict]) -> dict[str, float]:
+    return {name: round(100 * sum(map(has, records)) / len(records), 1) if records else 0.0
+            for name, has in FILL.items()}
+
+
+def coverage(opened: list[dict], past: list[dict], status: dict[str, dict], merged: int, before: dict,
+             updated: str) -> dict:
+    sources = []
+    for name, s in sorted(status.items()):
+        own = [r for r in opened if name in _names(r)]
+        sources.append({"name": name, "ok": s["ok"], "count": s["count"], "open": len(own), "note": s["note"],
+                        "last_ok": s.get("last_ok", ""), "last_ok_count": s.get("last_ok_count", 0),
+                        "fill": fill_rates(own)})
+    run = {"updated": updated, "listings": len(opened), "past": len(past), "merged": merged,
+           "sources": {s["name"]: s["count"] for s in sources}, "fill": fill_rates(opened)}
+    return {"updated": updated, "listings": len(opened), "past": len(past), "merged": merged,
+            "fill": run["fill"], "sources": sources,
+            "history": (before.get("history", []) + [run])[-HISTORY:]}
+
+
+def _dump(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _write_listings(path: Path, head: dict, records: list[dict]) -> None:
+    """One listing per line, in id order, so the daily commit stores only what changed."""
+    lines = ",\n".join(_dump(r) for r in sorted(records, key=lambda r: r["id"]))
+    text = _dump(head)[:-1] + ',"listings":[\n' + lines + ("\n" if lines else "") + "]}\n"
+    _replace(path, text)
+
+
+def _replace(path: Path, text: str) -> None:
+    temp = path.with_suffix(".tmp")
+    temp.write_text(text, encoding="utf-8")
+    temp.replace(path)
+
+
+def write(out: Path, previous: Path, opened: list[dict], past: list[dict], status: dict[str, dict], merged: int,
+          caixa_date: str = "") -> dict:
+    out = Path(out)
+    updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    before = read(previous, COVERAGE)
+    caixa_date = caixa_date or read(previous, OPEN).get("caixa_date", "")
+    report = coverage(opened, past, status, merged, before, updated)
+    pairs = leftovers(opened)
+    catalogue = [p for p in pairs if p[2].startswith("catálogo")]
+    others = [p for p in pairs if p not in catalogue]
+    report["possible_duplicates"] = report["history"][-1]["possible_duplicates"] = len(others)
+    report["possible_duplicates_in_catalogues"] = len(catalogue)  # distinct seller numbers, same address
+    report["possible_duplicate_pairs"] = (others + catalogue)[:200]
+    head = {"updated": updated} | ({"caixa_date": caixa_date} if caixa_date else {}) | {
+        "sources": [{"name": s["name"], "ok": s["ok"], "count": s["open"]} | ({"note": s["note"]} if s["note"] else {})
+                    for s in report["sources"]]}
+    out.mkdir(parents=True, exist_ok=True)
+    _write_listings(out / OPEN, head, opened)
+    _write_listings(out / PAST, head, past)
+    _replace(out / COVERAGE, json.dumps(report, ensure_ascii=False, indent=1) + "\n")
+    return report

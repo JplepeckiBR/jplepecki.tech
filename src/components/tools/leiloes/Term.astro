@@ -1,0 +1,8 @@
+---
+import { byId } from '../../../lib/leiloes/glossary';
+
+interface Props { id: string }
+const term = byId.get(Astro.props.id)!;
+---
+
+<button type="button" class="lx-term" data-term={term.id}><slot>{term.pt}</slot></button>

@@ -1,0 +1,476 @@
+"""Extract listing fields from Portuguese ad text with rules and regex.
+
+`fill` only writes fields that are still empty, and leaves a field empty when the text is unclear.
+"""
+import re
+
+from .models import Listing
+
+_NUMBER_WORDS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "três": 3, "quatro": 4, "cinco": 5,
+                 "seis": 6, "sete": 7, "oito": 8}
+_COUNT = r"(?<![\d.,/])\b(\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")\b(?:\s*\([^)]{1,20}\))?\s*"
+
+
+def number(s: str) -> float:
+    """'1.200' -> 1200, '54,6837' -> 54.6837, '45.754,00' -> 45754, '62.5' -> 62.5."""
+    if "," in s:
+        return float(s.replace(".", "").replace(",", "."))
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+        return float(s.replace(".", ""))
+    head, dot, tail = s.rpartition(".")  # "4.501.52": a typo where the last dot is the decimal one
+    return float(head.replace(".", "") + dot + tail)
+
+
+def _count(s: str) -> int:
+    return _NUMBER_WORDS.get(s.lower()) or int(s)
+
+
+# ---- areas -----------------------------------------------------------------
+
+_AREA = re.compile(r"(?<![\d.,])(\d[\d.]*(?:,\d+)?)\s*(m²|m2\b|mts²|mts2\b|metros\s+quadrados|hectares?\b)", re.I)
+# Where one statement ends: a full stop that is not an abbreviation or thousands separator, ";" or "|".
+_BREAK = re.compile(r"(?<![\s.][A-Za-z])(?<!\bmatr)(?<!\bapto)\.(?=\s+[A-ZÀ-Ü0-9])|[;|•]")
+_NOT_AN_AREA = re.compile(r"comum|piscina|equivalente|fra[çc][ãa]o|por\s+m|valor\s+d[oe]\s+m|pre[çc]o|"
+                          r"descoberta|varanda|terra[çc]o|quintal|[aá]rea\s+livre|m[ée]dia|amostra|homogeneiz", re.I)
+_LABELS = (
+    ("private", re.compile(r"privativ[ao](?:\s+(?:edificad|constru[ií]d)[ao]\s*)?|[aá]rea\s+[uú]til|metragem\s+[uú]til", re.I)),
+    ("land", re.compile(r"terreno|[aá]rea\s+d[oe]\s+lote|lote\s+(?:[uú]nico\s+)?(?:de|com)\b", re.I)),
+    ("total", re.compile(r"constru[ií]d[ao]|edificad[ao]|[aá]rea\s+total|total\s+de|constru[çc][ãa]o", re.I)),
+)
+
+
+def _label(before: str, after: str) -> str:
+    """Which area the number is: private, total, land, plain (not labelled) or "" (not the property's)."""
+    if re.match(r"\s*\(\s*privativa\s*\+\s*comum", after, re.I):
+        return "total"
+    head = before[-60:]
+    if re.search(r"n[º°]\s*\d+\s+que\b[^.;]{0,60}$", head):
+        return ""  # "o nº 20 que ... tem 61 m²" is one of several plots
+    if re.search(r"R\$\s*[\d.,]+\s*/?\s*$", head) or after.startswith("/"):
+        return ""
+    # "81,09m² de área privativa": the label may follow the number.
+    tail = re.match(r"\s*(?:\([^)]{0,80}\)\s*)?(?:de\s+)?(?:[aá]rea\s+)?(privativ[ao]s?|[uú]til|constru[ií]d[ao]s?|"
+                    r"edificada|de\s+terreno|total|comum)\b(?!\s*(?:d[eo]\s+\w+\s*)?:\s*\d)", after, re.I)
+    if tail:
+        word = tail.group(1).lower()
+        if word == "comum":
+            return ""
+        if word.startswith(("privativ", "útil", "util")):
+            return "private"
+        return "land" if "terreno" in word else "total"
+    if re.search(r"terreno\s+com\s+(?:uma\s+)?[aá]rea(?:\s+total)?(?:\s+de)?\s*(?:aproximadamente\s*)?$", head, re.I):
+        return "land"
+    # The label closest to the number wins.
+    hits = [(m.end(), name) for name, p in _LABELS for m in p.finditer(head)]
+    best = max(hits, default=None)
+    near = head[-35:]
+    spoiler = max((m.end() + len(head) - len(near) for m in _NOT_AN_AREA.finditer(near)), default=None)
+    if spoiler is not None and (best is None or spoiler > best[0]):
+        return ""
+    if best and best[1] == "land" and re.search(r"fra[çc][ãa]o", head, re.I):
+        return ""  # "fração de 1/680 do terreno, com 45 m²" is ambiguous
+    return best[1] if best else "plain"
+
+
+def areas(text: str) -> dict[str, list[float]]:
+    found: dict[str, list[float]] = {}
+    end = 0
+    for m in _AREA.finditer(text):
+        clause = _BREAK.split(text[max(end, m.start() - 90):m.start()])[-1]
+        end = m.end()
+        value = number(m.group(1).rstrip("."))
+        hectare = m.group(2).lower().startswith("hectare")
+        label = "land" if hectare else _label(clause, text[m.end():m.end() + 100])
+        value = value * 10_000 if hectare else value
+        if label and 8 <= value <= 5e8:
+            found.setdefault(label, []).append(round(value, 2))
+    return found
+
+
+def _distinct(values: list[float]) -> int:
+    kept: list[float] = []
+    for v in values:
+        if all(abs(v - k) > 0.05 * k for k in kept):
+            kept.append(v)
+    return len(kept)
+
+
+def _fill_areas(x: Listing, texts: list[str]) -> None:
+    for t in texts:
+        found = areas(t)
+        if x.kind == "apartamento":  # bigger figures belong to the whole building's land
+            found = {k: [v for v in values if v <= 2000 or k == "land"] for k, values in found.items()}
+        # Three different figures under one label usually means a notice with several properties.
+        for label, attr in (("private", "area_private"), ("total", "area_total"), ("land", "area_land")):
+            values = found.get(label, [])
+            if getattr(x, attr) is None and values and _distinct(values) < 3:
+                setattr(x, attr, values[0])
+        plain = found.get("plain", [])
+        if plain and _distinct(plain) == 1:
+            attr = "area_land" if x.kind in ("terreno", "rural") else "area_total"
+            if x.area_private is None and x.area_total is None and getattr(x, attr) is None:
+                setattr(x, attr, plain[0])
+
+
+# ---- rooms -----------------------------------------------------------------
+
+_BEDROOM = r"(?:quartos?|qtos?\.?|qts?\b\.?|dormit[óo]rios?|dorms?\.?)(?!\w)(?!\s+de\s+(?:empregad|servi[çc]))"
+_SUITE = r"su[íi]tes?\b"
+
+
+def rooms(text: str) -> tuple[int | None, int | None]:
+    """(bedrooms, suites)."""
+    suite = re.search(_COUNT + _SUITE, text, re.I)
+    suites = _count(suite.group(1)) if suite else None
+    bed = re.search(_COUNT + _BEDROOM, text, re.I)
+    bedrooms = _count(bed.group(1)) if bed else None
+    if not bed and (m := re.search(r"\bquartos\s*:\s*(\d)\b", text, re.I)):
+        bedrooms = int(m.group(1))
+    # "uma suíte, dois quartos" adds up; "3 quartos, sendo 1 suíte" does not.
+    if bed and suite and suite.end() <= bed.start() and re.fullmatch(r"\s*(,|e|\+|mais)\s*", text[suite.end():bed.start()]):
+        bedrooms += suites
+    if bedrooms is None and re.search(r"\b(quarto e sala|sala e quarto)\b", text, re.I):
+        bedrooms = 1
+    if suites and bedrooms and suites > bedrooms:
+        suites = None
+    return bedrooms or None, suites or None
+
+
+def parking(text: str) -> int | None:
+    for m in re.finditer(_COUNT + r"vagas?\b", text, re.I):
+        # "das 84 vagas que o empreendimento possui" counts the whole building's.
+        if not re.match(r"(?:\s+de\s+garagem)?\s+que\s+o\s+(?:empreendimento|edif|condom|pr[ée]dio)", text[m.end():], re.I):
+            return _count(m.group(1)) or None
+    if re.search(r"(?<!n[ãa]o tem )(?<!sem )\b(?:com|possui|direito (?:ao uso de |[aà] ))\s*(?:uma\s+)?vaga\b", text, re.I):
+        return 1
+    return None
+
+
+# ---- what is being sold ----------------------------------------------------
+
+_SHARE = re.compile(
+    r"(?<![\d.,])(\d{1,2}(?:[.,]\d+)?)\s*%\s*(?:\([^)]{1,40}\)\s*)?(?:d[oae]s?\s+)"
+    r"(?:direitos?(?:\s+e\s+a[çc][ãa]o)?\s+(?:sobre|ao|à|do|da)\s+(?:o\s+|a\s+)?)?(?:im[óo]vel|apartamento|casa\b|"
+    r"propriedade|bem\b|lote\b|terreno\s+(?:situad|localizad)|direitos\s+(?:aquisitivos|e\s+a[çc])|nua[- ]propriedade)", re.I)
+_FRACTION = re.compile(
+    r"(?<![\d./,])\b(?P<f>1/[2-9]|2/3|3/4|um\s+ter[çc]o|dois\s+ter[çc]os|um\s+meio)(?![\d/])\s*(?:\([^)]{1,30}\)\s*)?"
+    r"(?:d[oae]s?\s+|sobre\s+(?:o\s+|a\s+)?)(?P<of>direitos|im[óo]vel|apartamento|casa\b|loja\b|sala\b|propriedade|"
+    r"bem\b|pr[ée]dio|lote\b|terreno\s+(?:situad|localizad)|nua[- ]propriedade)", re.I)
+_FRACTION_WORDS = {"um terco": 33.33, "dois tercos": 66.67, "um meio": 50.0}
+_HALF = re.compile(r"(?:\bmetade|\b1/2)\s+(?:\([^)]{1,20}\)\s*)?d[oa]\s+(?:im[óo]vel|apartamento|casa\b|lote\b|terreno\b)", re.I)
+
+
+def _shares(text: str):
+    """(position, percent) of every part of a property the text mentions."""
+    for m in _SHARE.finditer(text):
+        value = number(m.group(1))
+        if 0 < value < 100:
+            yield m.start(), value
+    for m in _FRACTION.finditer(text):
+        # "fração de 1/4 do lote" is a flat's part of the ground, not a part of the property.
+        if m.group("of").lower().startswith(("lote", "terreno")) and re.search(r"fra[çc][ãa]o[^.;]{0,20}$", text[:m.start()], re.I):
+            continue
+        f = " ".join(m.group("f").lower().replace("ç", "c").split())
+        if "/" in f:
+            top, bottom = f.split("/")
+            yield m.start(), round(100 * int(top) / int(bottom), 2)
+        else:
+            yield m.start(), _FRACTION_WORDS[f]
+    for m in _HALF.finditer(text):
+        yield m.start(), 50.0
+
+
+def share(text: str) -> float | None:
+    """The part a title or headline names."""
+    return next((value for _, value in _shares(text)), None)
+
+
+# Wording that says the part named next is what is being sold, and wording of the property's history.
+_ON_SALE = re.compile(
+    r"(?:\bleil[ãa]o\s+(?:(?:d[eao]s?|sobre)\s+)?|\b(?:venda|aliena[çc][ãa]o)\s+(?:judicial\s+)?(?:d[eao]s?\s+)?|"
+    r"\b(?:ser[áa]|vai\s+ser)\s+(?:levad|vendid|leiload|alienad|apregoad|ofertad)\w*[^.;]{0,60}|"
+    r"\b(?:objeto|bem|lote(?:\s+\d+)?)\s*:\s*[^.;]{0,30}|"
+    r"\bdireitos?(?:\s+e\s+a[çc](?:[ãa]o|[õo]es))?\s+(?:(?:correspondentes?|relativos?|referentes?)\s+)?"
+    r"(?:a|à|ao|sobre|de)\s+(?:a\s+)?)[(“\"']?$", re.I)
+_HISTORY = re.compile(r"\bR[-.\s]?\d+\b|\bAV[-.\s]?\d+|registrad|averb|\bconsta\b|cess[ãa]o|doa[çc][ãa]o|partilha|"
+                      r"heran[çc]a|transmi|adquiri|compra\s+e\s+venda|penhora\s+(?:d[aeo]|sobre)|arrolamento|usufruto|"
+                      r"hipoteca|formal\s+de", re.I)
+
+
+# "Valor da fração ideal de 1/8 (12,5%) objeto do leilão"
+_SHARE_SOLD = re.compile(r"(?:fra[çc][ãa]o|parte)\s+ideal\s+de\s+(?:(1)/(\d{1,2})|(\d{1,2}(?:,\d+)?)\s*%)\s*(?:\([^)]{1,30}\))?\s*,?\s*"
+                         r"(?=objeto\s+d[oa]\s+(?:leil[ãa]o|venda|aliena|hasta|praceamento))", re.I)
+
+
+def share_on_sale(text: str) -> float | None:
+    """The part on sale in running text; a wrong one is worse than none."""
+    if m := _SHARE_SOLD.search(text):
+        value = 100 / int(m.group(2)) if m.group(2) else number(m.group(3))
+        if 0 < value < 100:
+            return round(value, 2)
+    for at, value in _shares(text):
+        before = _BREAK.split(text[max(0, at - 150):at])[-1]
+        if not _HISTORY.search(before) and (at < 20 or _ON_SALE.search(before)):
+            return value
+    return None
+
+
+_FLAGS = (
+    ("direitos", r"direitos?\s+e\s+a[çc](?:[ãa]o|[õo]es)\b|direitos?\s+aquisitivos|\bnua[- ]propriedade|"
+                 r"\bdireitos\s+(?:sobre|ao\s+im[óo]vel|do\s+im[óo]vel|heredit[áa]rios|possess[óo]rios)|"
+                 r"\bdireitos\s+d[oa]s?\s+(?:devedora?\s+fiduci|fiduciante|promitente\s+comprador|compromiss[áa]ri)"),
+    ("uso_e_posse", r"\buso\s+e\s+(?:da\s+)?posse\b|\bdireitos?\s+(?:de|à)\s+posse\b|\bapenas\s+a\s+posse\b"),
+    ("acao_judicial", r"ci[êe]ncia\s+d[ae]\s+a[çc][ãa]o\s+judicial|a[çc][ãa]o\s+anulat[óo]ria|"
+                      r"exist[êe]ncia\s+de\s+a[çc][ãa]o\s+judicial"),
+    ("acao_judicial", r"\bconsta\s+(?:a\s+)?a[çc][ãa]o\s+n[º°o.]"),
+    ("area_divergente", r"diverg[êe]ncia\s+(?:de|na|em|entre\s+as)\s+[áa]reas?|[áa]rea\s+divergente"),
+)
+
+
+def flags(text: str) -> list[str]:
+    return list(dict.fromkeys(name for name, p in _FLAGS if re.search(p, text, re.I)))
+
+
+# ---- money matters ---------------------------------------------------------
+
+def commission(text: str) -> float | None:
+    pct = r"(\d{1,2}(?:,\d+)?)\s*%"
+    for p in (pct + r"\s*(?:\([^)]{1,30}\)\s*)?(?:de|a\s+t[íi]tulo\s+de)\s+comiss[ãa]o",
+              r"comiss[ãa]o(?:(?!custas)[^;%]){0,90}?" + pct,
+              pct + r"[^.;%]{0,20}?comiss[ãa]o\s+(?:d[oa]|ao|à)\s+leiloeir"):
+        for m in re.finditer(p, text, re.I):
+            value = number(m.group(1))
+            if 0 < value <= 10 and re.search(r"leiloeir|arremat", text[max(0, m.start() - 120):m.end() + 120], re.I):
+                return value
+    return None
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in _BREAK.split(text) if s]
+
+
+_BUYER = (r"(?:por\s+conta|responsabilidade|a\s+cargo)\s+(?:(?:[úu]nica\s+e\s+)?exclusiva\s+)?d[oe]\s+"
+          r"(?:arrematante|comprador|adquirente)|(?:arrematante|comprador|adquirente)\s+(?:arcar[áa]|"
+          r"dever[áa]\s+(?:arcar|pagar|quitar)|(?:ser[áa]\s+)?respons[áa]ve)|"
+          r"quitad[oa]s\s+(?:\w+\s+)?pel[oa]\s+(?:arrematante|comprador|adquirente)")
+_NOT_BUYER = (r"sub-?rog|livres?\s+(?:e\s+desembara[çc]ad[oa]s?\s+)?d[eo]s?\s+(?:quaisquer\s+)?(?:d[ée]bitos|d[íi]vidas)|"
+              r"(?:por\s+conta|responsabilidade)\s+d[oe]\s+(?:vendedor|comitente)|quitad[oa]s\s+pel[oa]\s+(?:vendedor|comitente)")
+
+
+def debts(text: str) -> dict:
+    """Who pays IPTU and condominium arrears, and how much they are, when the text says."""
+    out: dict = {}
+    who: dict[str, set] = {"iptu": set(), "condo": set()}
+    for s in _sentences(text):
+        topics = [k for k, p in (("iptu", r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)"),
+                                 ("condo", r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom"))
+                  if re.search(p, s, re.I)]
+        if not topics:
+            continue
+        # "the buyer pays the charges, except IPTU, which comes out of the price"
+        exception = re.split(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, maxsplit=1, flags=re.I)
+        if len(exception) > 1 and re.search(_NOT_BUYER, exception[1], re.I):
+            for k in topics:
+                who[k].add("vendedor")
+        # "from the auction date on, the buyer pays" says nothing about arrears.
+        elif re.search(_BUYER, s, re.I) and not re.search(r"a\s+partir\s+d[aeo]|posterior", s, re.I):
+            for k in topics:
+                who[k].add("comprador")
+        elif re.search(_NOT_BUYER, s, re.I):
+            for k in topics:
+                who[k].add("vendedor")
+        elif len(topics) == 1 and not re.search(r"n[ãa]o\s+h[áa]", s, re.I):
+            if m := re.search(r"(?:total\s+de|valor\s+de|:)\s*R\$\s*([\d.]+,\d{2})", s, re.I):
+                if re.search(r"d[ée]bito|d[íi]vida", s, re.I):
+                    out.setdefault(f"debt_{topics[0]}_amount", number(m.group(1)))
+    for k, values in who.items():
+        if values:
+            out[f"debt_{k}"] = "parcial" if len(values) > 1 else values.pop()
+    return out
+
+
+def _stated(text: str, subject: str, yes: str) -> bool | None:
+    no = (rf"n[ãa]o\s+(?:\w+\s+){{0,3}}?(?:{subject})|(?:{subject})\s*:\s*n[ãa]o\b|\bsem\s+(?:possibilidade\s+de\s+)?"
+          rf"(?:utiliza[çc][ãa]o\s+de\s+)?(?:{subject})\b(?!\s*,\s*com)")
+    if re.search(no, text, re.I):
+        return False
+    yes += rf"|(?:aceita|permite|admite|pode\s+(?:ser\s+)?(?:utilizar|usar)o?)\s+(?:\w+\s+){{0,3}}?(?:{subject})|(?:{subject})\s*:\s*sim\b"
+    return True if re.search(yes, text, re.I) else None
+
+
+def financing(text: str) -> bool | None:
+    return _stated(text, r"financiamentos?(?!\s+ao\s+terrorismo)", r"\bfinanci[áa]vel\b")
+
+
+def fgts(text: str) -> bool | None:
+    return _stated(text, "FGTS", r"possibilidade\s+de\s+(?:uso|utiliza[çc][ãa]o)\s+d[oe]\s+FGTS")
+
+
+# ---- registry and court ----------------------------------------------------
+
+def matricula(text: str) -> str:
+    for m in re.finditer(r"\bmatr(?:[íi]cula(?:d[oa]|s)?|\.)\s*(?:imobili[áa]ria\s*)?(?:do\s+im[óo]vel\s*:\s*)?(?:(?:de|sob)\s+)?(?:o\s+)?(?::\s*)?(?:n[º°o]?\.?[\s:]*)?"
+                         r"(\d[\d.]{1,8}\d)(?![\d/]|-\d\d)", text, re.I):
+        if not re.search(r"leiloeir|jucer|juces|servidor|oficial\s+de\s+justi|avaliador|serventia|escriv",
+                         text[max(0, m.start() - 70):m.start()], re.I):
+            digits = m.group(1).replace(".", "")
+            if len(digits) <= 7:
+                return digits
+    return ""
+
+
+_REGISTRY = re.compile(
+    r"(?<![\d.,])\b\d{1,2}\s*[º°ªo]?\s*(?:(?:[Oo]f[íi]cio|OF[ÍI]CIO|Servi[çc]o|SERVI[ÇC]O|Zona|Circunscri[çc][ãa]o)?\s*"
+    r"(?:d[oe]\s+|D[OE]\s+)?)(?:RGI\b|CRI\b|RI\b|SRI\b|(?i:registro\s+(?:geral\s+)?(?:de\s+)?im[óo]veis|registro\s+imobili[áa]rio))"
+    r"(?:\s*(?:/|-|d[aeo]\s+(?:Comarca\s+de\s+)?)\s*(?!RJ\b)(?:[A-ZÀ-Ü][\wÀ-ü]+)(?:\s+(?:de\s+|da\s+|do\s+)?[A-ZÀ-Ü][\wÀ-ü]+){0,2})?"
+    r"(?:\s*[/-]\s*RJ\b)?")
+
+
+def cartorio(text: str) -> str:
+    m = _REGISTRY.search(text)
+    return " ".join(m.group(0).split()) if m else ""
+
+
+def case_number(text: str) -> str:
+    if m := re.search(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
+        return m.group(0)
+    m = re.search(r"processo\s*(?:n[º°o]?\.?\s*)?:?\s*(\d{4}\.\d{3}\.\d{6}-\d)", text, re.I)
+    return m.group(1) if m else ""
+
+
+# ---- address parts ---------------------------------------------------------
+
+_VENUE = re.compile(r"f[óo]rum|\bvara\b|leiloeir|escrit[óo]rio|erasmo\s+braga|comparecer|preg[ãa]o", re.I)
+_UNITS = (("Apto", r"(?:apartamento(?:\s+residencial)?|apto\.?|apt\.?)"), ("Sala", r"sala(?:\s+comercial)?"),
+          ("Loja", r"loja(?:\s+comercial)?"), ("Casa", r"casa(?:\s+residencial)?"), ("Bloco", r"(?:bloco|bl\.?)"),
+          ("Quadra", r"(?:quadra|qd\.)"), ("Lote", r"(?:lote|lt\.)"))
+
+
+def complement(text: str, venue_check: bool = False) -> str:
+    parts = []
+    for label, p in _UNITS:
+        for m in re.finditer(rf"\b{p}\s*(?:de\s+)?(?:n(?:r\b|o\b|[º°])?\.?\s*:?\s*)?[“\"']?"
+                             rf"(\d{{1,2}}\.\d{{3}}(?![\d,]|\s*m)|\d{{1,5}}[A-Za-z]?\b(?![.,]\d|\s*(?:m²|m2\b|quartos|vagas|pavimentos|andares|su[íi]tes|dormit))|"
+                             rf"(?-i:[A-H])\b(?![\wÀ-ü]))", text, re.I):
+            # "APARTAMENTO C/ 01 VAGA", "apartamento A venda": a lone letter there is not a unit.
+            if m.group(1).isalpha() and label in ("Apto", "Sala", "Loja", "Casa") and not re.match(
+                    r"\s*(?:[,;.)–-]|$)", text[m.end():]):
+                continue
+            if venue_check and _VENUE.search(text[max(0, m.start() - 80):m.end() + 60]):
+                continue
+            parts.append(f"{label} {m.group(1).replace('.', '')}")
+            break
+    return ", ".join(parts)
+
+
+_OWN_UNIT = {"apartamento": ("Apto",), "casa": ("Casa",), "comercial": ("Sala", "Loja")}
+
+
+def unit(current: str, kind: str, *texts: str) -> str:
+    """`current`, completed with the unit a description states near its start ("sala comercial nº 606")."""
+    own = _OWN_UNIT.get(kind)
+    if not own or re.search(r"\b(Apto|Sala|Loja|Casa)\b", current):
+        return current
+    for t in texts:
+        found = complement(t[:700], venue_check=True).split(", ")
+        mine = [p for p in found if p.split(" ")[0] in own]
+        if mine:
+            block = [p for p in found if p.startswith("Bloco") and "Bloco" not in current]
+            return ", ".join(p for p in (mine[0], *block, current) if p)
+    # Further down, only a unit written with "nº" is surely the property's own.
+    for t in texts:
+        for label, p in _UNITS[:4]:
+            m = label in own and re.search(rf"\b{p}\s+(?:n[º°]|n\.|no\b|nr\.?)\s*\.?\s*(\d{{1,2}}\.\d{{3}}|\d{{1,5}})\b", t, re.I)
+            if m and not _VENUE.search(t[max(0, m.start() - 80):m.end() + 60]):
+                return ", ".join(p for p in (f"{label} {m.group(1).replace('.', '')}", current) if p)
+    return current
+
+
+def cep(address: str, text: str) -> str:
+    """Only the property's own postcode: the one in its address or right after its street name."""
+    if m := re.search(r"(?<!\d)(\d{5})-?(\d{3})(?!\d)", address):
+        return m.group(1) + m.group(2)
+    street = re.match(r"\s*(?:Rua|Avenida|Av\.?|Estrada|Praça|Travessa|Alameda)\s+([^,;\d–-]{5,40})", address, re.I)
+    if street:
+        p = re.escape(street.group(1).strip()) + r".{0,120}?CEP\s*:?\s*(\d{2})\.?(\d{3})-?(\d{3})(?!\d)"
+        if m := re.search(p, text, re.I):
+            return "".join(m.groups())
+    return ""
+
+
+_SELLERS = {"ita[úu]": "Itaú", "santander": "Santander", "bradesco": "Bradesco", "banco do brasil": "Banco do Brasil",
+            "caixa econ[ôo]mica": "Caixa", "banco inter": "Banco Inter", "banco pan": "Banco Pan",
+            "daycoval": "Daycoval", "sicoob": "Sicoob", "sicredi": "Sicredi", "emgea": "Emgea", "banco safra": "Safra",
+            "creditas": "Creditas", "btg pactual": "BTG Pactual", "petrobras": "Petrobras"}
+
+
+def seller(text: str) -> str:
+    """A bank or company named as the party selling."""
+    for m in re.finditer(r"(?:comitente|vendedora?|credora?\s+fiduci[áa]ri[oa])\s*:?\s*(.{0,60})", text, re.I):
+        for pattern, name in _SELLERS.items():
+            if re.search(rf"\b(?:{pattern})\b", m.group(1), re.I):
+                return name
+    return ""
+
+
+# ---- personal data ---------------------------------------------------------
+
+_CPF = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-\d{2}(?!\d)")
+_PARTIES = re.compile(
+    r"\b(exequente|executad|autora?\b|r[ée]u\b|r[ée]\b|requer(?:ente|id)|devedor|credor|fiduciante|mutu[áa]ri|"
+    r"esp[óo]lio|inventari|c[ôo]njuge|casad[oa]|solteir|divorciad|vi[úu]v|propriet[áa]ri|em\s+favor\s+de|"
+    r"movid[ao]\s+p|em\s+face|ju[íi]z|dra?\.|sra?\.|cpf|herdeir|penhora|hipoteca|intimad|advogad|promitente|"
+    r"em\s+nome\s+de|outorgad|adquirid[oa]\s+por|vs\.?\b|confronta|confina|sucessores|quem\s+de\s+direito|pertencente)", re.I)
+_PHYSICAL = re.compile(r"m²|m2\b|metros|quartos?|su[íi]te|sala|cozinha|banheiro|vaga|varanda|andar|terreno|"
+                       r"pavimento|elevador|pr[ée]dio|constru|frente|fundos|piscina|mobiliad", re.I)
+
+
+def names_people(text: str) -> bool:
+    return bool(_PARTIES.search(text) or _CPF.search(text))
+
+
+def public_description(text: str, limit: int = 1500) -> str:
+    """Only the sentences that describe the building, never ones that may name a person."""
+    kept = [s.strip() for s in _sentences(" ".join(text.split()))
+            if _PHYSICAL.search(s) and not _PARTIES.search(s) and not _CPF.search(s)
+            and " x " not in s.lower() and len(s) < 500]
+    return ". ".join(kept)[:limit]
+
+
+# ---- everything ------------------------------------------------------------
+
+def fill(x: Listing, *texts: str) -> Listing:
+    """Fill the empty fields of `x` from the texts, most reliable first."""
+    texts = [" ".join(t.split()) for t in texts if t]
+    joined = " . ".join(texts)
+    _fill_areas(x, texts)
+
+    if x.kind not in ("terreno", "rural", "garagem", "comercial"):  # a former clinic has no bedrooms
+        for t in texts:
+            bedrooms, suites = rooms(t)
+            if x.bedrooms is None and x.suites is None and (bedrooms or suites):
+                x.bedrooms, x.suites = bedrooms, suites
+    for attr, fn in (("parking", parking), ("commission", commission), ("matricula", matricula),
+                     ("cartorio", cartorio), ("case_number", case_number), ("seller", seller),
+                     ("financing", financing), ("fgts", fgts)):
+        if getattr(x, attr) in (None, ""):
+            value = next((v for t in texts if (v := fn(t)) not in (None, "")), None)
+            # More than these is the building's count, not what comes with the lot.
+            if attr == "parking" and value and value > (10 if x.kind in ("apartamento", "casa") else 20):
+                value = None
+            if value is not None:
+                setattr(x, attr, value)
+    if x.share is None:
+        headline = share(x.title) or share(x.address)
+        x.share = headline or next((v for t in texts if (v := share_on_sale(t))), None)
+    for attr, value in debts(joined).items():
+        if getattr(x, attr) in (None, ""):
+            setattr(x, attr, value)
+    for flag in flags(joined) + (["fracao"] if x.share else []):
+        if flag not in x.flags:
+            x.flags.append(flag)
+    x.complement = unit(x.complement or complement(x.address) or complement(x.title), x.kind, *texts)
+    x.cep = x.cep or cep(x.address, joined)
+    x.furnished = x.furnished or bool(re.search(r"(?<!não )(?<!não está )\bmobiliad[oa]s?\b", joined, re.I))
+    x.luxury = x.luxury or bool(re.search(r"\balto\s+padr[ãa]o\b|\bde\s+luxo\b|\bluxuos[oa]", joined, re.I))
+    return x

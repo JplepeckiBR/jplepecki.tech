@@ -1,0 +1,67 @@
+# How the pipeline runs
+
+```
+uv run screener --saida DIR [--anterior DIR] [--fontes a,b] [--sem-documentos] [--atualizar]
+```
+
+`screener/registry.py` finds the scrapers, one thread per source. The delay between requests is per host and
+shared by all threads. Then documents, `dedupe.py`, `export.py` and market prices run in that order.
+
+## Adding a source
+
+Add `screener/scrapers/<name>.py` with
+`SOURCES = {"Name": scrape}`, where `scrape(client)` returns `(listings, lots_read, warning)`.
+Read pages only through `client.get`, `client.get_bytes` or `client.post`: they rate-limit, cache and raise `Blocked` for
+robots.txt, 403, 429, bot challenges and robots rules that shut out AI crawlers.
+A bank's own catalogue needs "Banco", "Caixa" or the bank's name in the source name, so that two of its pages
+are never merged by address (see `CATALOGUE` in `dedupe.py`).
+
+## Merging duplicates
+
+Caixa's own property number (`bank_ref`, the `hdnimovel` of the CSV's link) settles it: the same number always
+merges and two numbers never do. Auctioneers selling Caixa's flats print it on the lot page (PW) or in the
+"Leilão SFI" notice (`sfi.py`, which also gives Nakakogue lots their address, areas and second round).
+
+Without a number, two listings are one property when they share:
+
+1. the same link, or the same matrícula in the same city (and registry office, when both say it);
+2. the same case number, street and unit, area, appraisal or price;
+3. the same street, number and unit, plus a matching area, appraisal, price or auction time;
+4. with no unit: the same street and number, and both area and appraisal. Or, outside the bank catalogues, the same price to the cent on the same day (for two houses, one side may lack the date). A listing that names no unit and
+   fits two different units joins neither.
+
+A different unit, block, lot, matrícula or area keeps them apart, and so does another case number unless the
+unit or matrícula is the same. A different city does too, unless case number, address and unit all agree. One auctioneer's two pages at another valuation, or
+under another case at another price, are two offers. A finished lot supplies nothing to one still on sale, and a
+stated share's price wins over another source's price for the property. When sources disagree on a round's date,
+the earliest still to come is shown and the record is flagged `data_divergente`.
+
+Where sources disagree, the bank or auctioneer
+wins over the Sindicato's notice, which wins over an aggregator, and the record is flagged.
+
+Each run checks its own output for leftover pairs (same street, number and unit; same matrícula and city;
+same case number and address) and writes the count to `cobertura.json` as `possible_duplicates`. Pairs inside
+one seller's catalogue, which the seller numbers as two properties, are counted apart.
+
+## State and failures
+
+There is no database: the previous run's three files are the state (`--anterior`). They keep `id` and
+`first_seen` stable and hold finished listings (120 days). A listing that leaves its sources moves there.
+So does an auction with no date 45 days after `first_seen`; direct sales have no such limit.
+
+A source has failed when it raises, is blocked, returns nothing after having had lots, or returns less than
+40% of the previous run. Its still-open listings are kept for up to 14 days and `sources[].ok` is false.
+A smaller fall is taken as real: what left a working source leaves the open list.
+When the seller itself has suspended sales (`Blocked` saying so), nothing is kept. A Caixa list older than the
+one already published is ignored and the published rows stay.
+
+## cobertura.json
+
+Lots and open listings per source, duplicates merged, the share of records with each key field (overall and
+per source) and the last 60 runs.
+
+## In GitHub Actions
+
+`leiloes-refresh.yml` runs daily, commits the files to the branch `leiloes-data` and starts `deploy.yml`.
+It publishes nothing if the listing count falls below 40% of the previous one. `build.yml` and `deploy.yml`
+copy the branch into `public/data/leiloes/` before building.

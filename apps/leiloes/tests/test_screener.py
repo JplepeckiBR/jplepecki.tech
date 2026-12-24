@@ -4,10 +4,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from screener import filters, geo, report, text
+from screener import geo, text
 from screener.http import Blocked, Client, Missing
 from screener.models import Listing
-from screener.scrapers import caixa, mega, sindicato, suporte, zuk
+from screener.scrapers import caixa, common, mega, sindicato, suporte, suporte_eventos, zuk
 
 FIXTURES = Path(__file__).parent / "fixtures"
 URL = "https://www.portellaleiloes.com.br/oferta/leilao/imoveis/apartamentos/3831/id-3831/x"
@@ -60,18 +60,6 @@ def test_kind_uses_first_word():
     assert text.kind("Terreno com casa") == "terreno"
 
 
-def test_filters():
-    today = date(2026, 12, 22)
-    c = filters.Criteria()
-    x = Listing("s", "u", "t", city="Rio de Janeiro", neighbourhood="Leblon", kind="casa", appraisal=6_000_000,
-                price_2=3_000_000, date_1="2027-01-10 12:00")
-    assert filters.is_candidate(x, c, today) and filters.in_price_range(x, c)
-    x.occupancy = "ocupado"
-    assert not filters.is_candidate(x, c, today)
-    x.occupancy, x.date_1 = "desconhecido", "2026-12-01 12:00"
-    assert not filters.is_candidate(x, c, today)
-
-
 def test_mega_search_and_lot():
     cards = mega.parse_cards(read("mega_search.html"))
     assert len(cards) == 36
@@ -98,9 +86,12 @@ def test_sindicato_search_and_notice():
     posts = sindicato.parse_search(read("sindicato_search.html"))
     assert len(posts) == 10 and posts[0]["published"] == "2026-12-01"
     post = {"url": "u", "title": "SALA E APARTAMENTO NA BARRA DA TIJUCA", "published": "2026-12-01"}
-    x = sindicato.parse_notice(read("sindicato_notice.html"), post)
-    assert (x.neighbourhood, x.kind, x.modality) == ("Barra da Tijuca", "apartamento", "judicial")
-    assert (x.date_1[:10], x.date_2[:10]) == ("2027-02-22", "2027-02-24")
+    home, office = sindicato.parse_notice(read("sindicato_notice.html"), post)
+    assert (home.neighbourhood, home.kind, home.modality) == ("Barra da Tijuca", "apartamento", "judicial")
+    assert (home.date_1[:10], home.date_2[:10]) == ("2027-02-22", "2027-02-24")
+    assert (home.appraisal, home.price_1, home.price_2) == (700_000, 700_000, 350_000)
+    assert (office.appraisal, office.kind) == (128_000, "comercial")
+    assert home.area_total == 60 and home.url != office.url and home.edital_url == office.edital_url
 
 
 def test_dead_link_skips_only_that_lot():
@@ -163,6 +154,84 @@ def test_city_with_apostrophe():
     assert geo.locate("Rua Topázio, 19", "Apartamento em São Pedro D`Aldeia")[0] == "São Pedro da Aldeia"
 
 
-def test_short_address_with_odd_neighbourhood_names():
-    x = Listing("s", "u", "t", address="Rua A, 1, Vila (Nova", neighbourhood="Vila (Nova")
-    assert report.short_address(x) == "Rua A, 1"
+def test_suporte_lot_structured_fields():
+    x = suporte.parse_detail(read("suporte_lot.html"), URL, "Portella")
+    assert x.sale == "leilao" and x.commission == 5 and x.auctioneer
+    assert not x.closed
+
+
+def test_keep_marks_past_lots():
+    today = date(2026, 12, 23)
+    recent, old = Listing("s", "u", "t", date_1="2026-12-01"), Listing("s", "u", "t", date_1="2026-08-01")
+    assert common.keep(recent, today) and recent.closed
+    assert not common.keep(old, today)
+    assert common.keep(x := Listing("s", "u", "t", date_1="2027-01-01"), today) and not x.closed
+
+
+def test_every_module_exposes_sources():
+    names = [n for m in (suporte, mega, zuk, sindicato) for n in m.SOURCES]
+    assert len(names) == len(set(names)) >= 11
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("no dia 22.02.2027 às 12hs:20min", ["2027-02-22 12:20"]),
+    ("no dia 25 /01/2027, às 12:00 horas", ["2027-01-25 12:00"]),
+    ("encerrando-se o leilão no dia 09/12/ 2026, a partir das 12,00h", ["2026-12-09 12:00"]),
+    ("o 1º leilão será em 5 de março de 2027", ["2027-03-05"]),
+    ("débitos inscritos até 31/03/2027", []),
+])
+def test_sindicato_dates(body, expected):
+    assert sindicato.auction_dates(body, "2026-11-01") == expected
+
+
+def test_undated_old_notice_is_closed():
+    post = {"url": "u", "title": "CASA EM NITERÓI", "published": "2026-10-01"}
+    (x,) = sindicato.parse_notice('<div class="post-content">Casa.</div>', post, today=date(2026, 12, 23))
+    assert x.closed
+
+
+def test_mega_direct_sale_occupied_with_vacant_boilerplate():
+    html = """<div>\nValor de Referência:\n<span>R$ 713.527,05</span></div>
+    <div id="tab-description"><p>GALPAO, Padrão, OCUPADO. Área: 598,6 m² de área de terreno.</p>
+    <p>Para imóveis DESOCUPADOS, as visitas serão agendadas.</p></div><p>IMÓVEL DESOCUPADO</p>"""
+    x = mega.parse_detail(html, {"url": "u", "title": "Galpão - Nova Friburgo - RJ", "instances": [], "price": None,
+                                 "modality": "", "status": "Imóvel à Venda"})
+    assert (x.occupancy, x.price_1, x.sale, x.closed) == ("ocupado", 713_527.05, "venda_direta", False)
+
+
+def test_zuk_appraisal():
+    x = Listing("s", "u", "t")
+    zuk.add_detail(x, "<p><b>* Valor da avaliação:</b> <span>R$1.850.000,00</span></p>")
+    assert x.appraisal == 1_850_000
+
+
+def test_suporte_eventos_lot():
+    x = suporte_eventos.parse_detail(read("suporte_eventos_lot.html"), "https://e.com/l", "Leilão Brasil")
+    assert (x.city, x.neighbourhood, x.kind, x.modality) == (
+        "Rio de Janeiro", "Copacabana", "apartamento", "judicial")
+    assert (x.appraisal, x.cep, x.parking, x.matricula, x.commission) == (2_200_000, "22081010", 1, "44461", 5)
+    assert x.case_number == "0802044-11.2022.8.19.0251" and x.debt_condo_amount == 191_803.59
+    assert x.photos and x.edital_url.endswith("edital.pdf") and x.auctioneer == "Irani Flores" and not x.seller
+
+
+def test_suporte_eventos_skips_vehicles():
+    html = '<script>var lote = {"bem": {"siteTitulo": "Ford Fusion placa ABC1234"}};</script>'
+    assert suporte_eventos.parse_detail(html, "u", "s") is None
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("quem mais der a partir do valor de avaliação ou, no dia 2, desde que não seja preço vil (ou seja, 50% do valor)",
+     (100_000, 50_000)),
+    ("a quem mais der a partir de 80% do valor de avaliação, ou no dia 26/02, desde que não represente preço vil "
+     "(ou seja, 60% do valor da avaliação)", (80_000, 60_000)),
+    ("no dia 17/12, a partir de 75% do valor da avaliação do imóvel", (None, 75_000)),
+    ("a quem mais der acima da avaliação, ou no dia 2, a partir de 60% do valor da avaliação", (100_000, 60_000)),
+])
+def test_sindicato_minimums(body, expected):
+    assert sindicato.minimums(body, 100_000)[:2] == expected
+
+
+def test_zuk_failed_auction_still_takes_proposals():
+    x = Listing("s", "u", "t", price_1=50_000)
+    zuk.add_detail(x, "<p>Encerra em 21/12/26 às 13h05</p><p>Este leilão já foi encerrado, mas ainda aceita propostas</p>")
+    assert (x.sale, x.date_1) == ("venda_direta", "") and common.keep(x) and not x.closed

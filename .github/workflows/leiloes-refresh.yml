@@ -1,0 +1,100 @@
+name: Refresh leilões data
+
+# Scrapes every source, commits the data files to the branch `leiloes-data` and redeploys the site.
+on:
+  schedule:
+    - cron: '40 8 * * *' # 05:40 in São Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: write # push to leiloes-data
+  actions: write # start deploy.yml
+
+concurrency:
+  group: leiloes-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the PDF and OCR tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-por
+
+      # Only hashes and extracted fields. Raw pages name private people, and forks can read this cache.
+      - name: Restore the document cache
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/leiloes/data/cache/documents
+          key: leiloes-documents-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: leiloes-documents-
+
+      - name: Check out the previous data
+        run: |
+          status=0
+          git ls-remote --exit-code --heads origin leiloes-data >/dev/null || status=$?
+          if [ "$status" = 0 ]; then
+            git fetch --depth=1 origin leiloes-data
+            git worktree add --detach "$RUNNER_TEMP/data" FETCH_HEAD
+          elif [ "$status" = 2 ]; then
+            git worktree add --orphan -b leiloes-data "$RUNNER_TEMP/data"
+          else
+            exit "$status"
+          fi
+
+      - name: Run the screener
+        working-directory: apps/leiloes
+        timeout-minutes: 270 # leaves time to save the cache
+        env: # the document cache makes later runs much shorter than this
+          LEILOES_DOC_OCR_PAGES: 800
+          LEILOES_DOC_SECONDS: 7200
+        run: uv run --no-dev screener --saida "$RUNNER_TEMP/out" --anterior "$RUNNER_TEMP/data"
+
+      - name: Drop old cache entries
+        if: always()
+        run: find apps/leiloes/data/cache/documents -type f -mtime +45 -delete 2>/dev/null || true
+
+      - name: Save the document cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: apps/leiloes/data/cache/documents
+          key: leiloes-documents-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Refuse to publish a collapsed list
+        run: |
+          python3 - "$RUNNER_TEMP/data/leiloes.json" "$RUNNER_TEMP/out/leiloes.json" <<'PY'
+          import json, os, sys
+          old, new = sys.argv[1:]
+          before = len(json.load(open(old, encoding="utf-8"))["listings"]) if os.path.exists(old) else 0
+          after = len(json.load(open(new, encoding="utf-8"))["listings"])
+          print(f"listings: {before} -> {after}")
+          if not after or after < 0.4 * before:
+              sys.exit("::error::The listing count collapsed; the previous data stays published.")
+          PY
+
+      - name: Commit the data
+        run: |
+          cp "$RUNNER_TEMP"/out/{leiloes,leiloes-passados,cobertura}.json "$RUNNER_TEMP/data/"
+          cd "$RUNNER_TEMP/data"
+          git add leiloes.json leiloes-passados.json cobertura.json
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "data: $(date -u +%F)"
+          git push origin HEAD:refs/heads/leiloes-data
+
+      - name: Redeploy the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main

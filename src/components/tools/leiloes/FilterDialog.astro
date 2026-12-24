@@ -1,0 +1,84 @@
+---
+import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
+import T from './T.astro';
+import Term from './Term.astro';
+
+const pt = STRINGS.pt;
+const kinds = ['apartamento', 'casa', 'terreno', 'comercial', 'rural', 'garagem', 'outro'];
+const sales = ['leilao', 'licitacao_aberta', 'venda_online', 'venda_direta'];
+const modalities = ['judicial', 'extrajudicial'];
+const occupancy = ['livre', 'ocupado', 'desconhecido'];
+const flags = [
+  ['saved', 'f_saved'], ['luxury', 'f_luxury'], ['fewDebts', 'f_fewDebts'], ['quick', 'f_quick'], ['includeLow', 'f_includeLow'],
+] as const;
+const pairs: [Key, string, string][] = [['f_price', 'priceMin', 'priceMax'], ['f_area', 'areaMin', 'areaMax']];
+---
+
+<dialog class="lx-dialog" data-dialog="filters" aria-labelledby="lx-filters-title">
+  <div class="lx-dialog__head">
+    <h2 id="lx-filters-title"><T k="filters" /></h2>
+    <button type="button" class="lx-btn" data-close><T k="close" /></button>
+  </div>
+  <form class="lx-dialog__body" data-form novalidate>
+    <fieldset>
+      <legend><T k="f_kind" /></legend>
+      <div class="lx-checks">
+        {kinds.map((v) => <label class="lx-check"><input type="checkbox" name="kinds" value={v} /><T k={`kind_${v}` as Key} /></label>)}
+      </div>
+    </fieldset>
+    {pairs.map(([title, min, max]) => (
+      <fieldset>
+        <legend><T k={title} /></legend>
+        <div class="lx-pair">
+          <label><T k="f_min" /><input name={min} inputmode="decimal" autocomplete="off" /></label>
+          <label><T k="f_max" /><input name={max} inputmode="decimal" autocomplete="off" /></label>
+        </div>
+      </fieldset>
+    ))}
+    <label class="lx-field"><T k="f_bedrooms" />
+      <select name="bedrooms">
+        <option value="" data-i18n="f_any">{pt.f_any}</option>
+        {[1, 2, 3, 4, 5].map((n) => <option value={n}>{n}+</option>)}
+      </select>
+    </label>
+    <fieldset>
+      <legend><T k="f_sale" /></legend>
+      <div class="lx-checks">
+        {sales.map((v) => <label class="lx-check"><input type="checkbox" name="sales" value={v} /><T k={`sale_${v}` as Key} /></label>)}
+      </div>
+      <p class="lx-terms"><Term id="licitacao" /> <Term id="venda_online" /> <Term id="venda_direta" /></p>
+    </fieldset>
+    <fieldset>
+      <legend><T k="f_modality" /></legend>
+      <div class="lx-checks">
+        {modalities.map((v) => <label class="lx-check"><input type="checkbox" name="modalities" value={v} /><T k={`modality_${v}` as Key} /></label>)}
+      </div>
+      <p class="lx-terms"><Term id="judicial" /> <Term id="extrajudicial" /></p>
+    </fieldset>
+    <fieldset>
+      <legend><T k="f_occupancy" /></legend>
+      <div class="lx-checks">
+        {occupancy.map((v) => <label class="lx-check"><input type="checkbox" name="occupancy" value={v} /><T k={`occ_${v}` as Key} /></label>)}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend><T k="f_date" /></legend>
+      <div class="lx-pair">
+        <label><T k="f_from" /><input type="date" name="from" /></label>
+        <label><T k="f_to" /><input type="date" name="to" /></label>
+      </div>
+    </fieldset>
+    <label class="lx-field"><T k="f_discount" /><input name="discountMin" inputmode="decimal" autocomplete="off" /></label>
+    <label class="lx-field"><T k="f_return" /><input name="returnMin" inputmode="decimal" autocomplete="off" /></label>
+    <fieldset>
+      <legend><T k="f_more" /></legend>
+      <div class="lx-checks lx-checks--stack">
+        {flags.map(([name, key]) => <label class="lx-check"><input type="checkbox" name={name} /><T k={key} /></label>)}
+      </div>
+    </fieldset>
+  </form>
+  <div class="lx-dialog__foot">
+    <button type="button" class="lx-btn" data-clear><T k="clear" /></button>
+    <button type="button" class="lx-btn lx-btn--solid" data-close data-see></button>
+  </div>
+</dialog>

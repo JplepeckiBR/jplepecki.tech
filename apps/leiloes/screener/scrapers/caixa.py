@@ -1,18 +1,51 @@
 """Caixa's official list of properties for sale in Rio de Janeiro state.
 
-Caixa answers automated downloads with a CAPTCHA, so this module never contacts the site. Download the CSV
-in a browser and save it as data/caixa/Lista_imoveis_RJ.csv.
+Caixa usually answers automated downloads with a CAPTCHA. Each run asks for the official CSV once with the
+normal client; if that is refused, the committed copy (downloaded in a browser) is used. Never work around it.
 """
 import csv
 import re
 from pathlib import Path
 
-from .. import geo, text
-from ..http import Blocked
+import httpx
+
+from .. import bank_fields, geo, sfi, text
+from ..http import Blocked, Missing
 from ..models import Listing
 
 NAME = "Caixa"
 FILE = Path("data/caixa/Lista_imoveis_RJ.csv")
+URL = "https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_RJ.csv"
+_SALES = {"licitacao aberta": "licitacao_aberta", "venda online": "venda_online",
+          "venda direta online": "venda_direta", "venda direta": "venda_direta"}
+
+
+def _sale(mode: str) -> str:
+    m = text.norm(mode)
+    return "leilao" if m.startswith("leilao") else _SALES.get(m, "")
+
+
+def _describe(x: Listing) -> None:
+    """Read the fixed phrases of the CSV's description column."""
+    d = text.norm(x.description)
+    for attr, label in (("area_total", "area total"), ("area_private", "area privativa"),
+                        ("area_land", "area do terreno")):
+        if m := re.search(rf"([\d.,]+) de {label}", d):
+            size = bank_fields.area(m.group(1))
+            setattr(x, attr, size if size and size >= 8 else None)  # 0.01 is Caixa's "not stated"
+    for attr, pattern in (("bedrooms", r"(\d+) qto\(s\)"), ("suites", r"(\d+) suite"),
+                          ("parking", r"(\d+) vaga\(s\)")):
+        if m := re.search(pattern, d):
+            setattr(x, attr, bank_fields.count(m.group(1)))
+
+
+def _split_address(value: str) -> tuple[str, str]:
+    """("street, N. 10", "Apto 101, BL 2")."""
+    value = re.sub(r"\s+", " ", value).strip()
+    m = re.match(r"(.*?, N\. [^,]*)(?:,\s*(.*))?$", value)
+    if not m:
+        return value, ""
+    return m.group(1), re.sub(r"\b(Apto|BL|LT|QD|CS) \.(?=,|$)", "", m.group(2) or "").strip(" ,")
 
 
 def _money(v: str) -> float | None:
@@ -34,11 +67,16 @@ def parse(data: str) -> list[Listing]:
             continue
         r = dict(zip(names, (c.strip() for c in row)))
         description, mode = r["descricao"], r["modalidade de venda"]
+        address, complement = _split_address(r["endereco"])
         x = Listing(source=NAME, url=r["link de acesso"], title=description.split(",")[0],
-                    address=re.sub(r"\s+", " ", r["endereco"]), description=description)
+                    address=address, complement=complement, description=description,
+                    bank_ref=sfi.ref(r["link de acesso"].partition("hdnimovel=")[2]))
         x.city = geo.canonical_city(r["cidade"])
         x.neighbourhood = geo.canonical_bairro(r["bairro"])
-        x.kind = text.kind(description)
+        x.kind = bank_fields.kind(x.title)
+        x.sale, x.seller = _sale(mode), NAME
+        x.financing = {"sim": True, "nao": False}.get(text.norm(r.get("financiamento", "")))
+        _describe(x)
         x.price_1, x.appraisal = _money(r["preco"]), _money(r["valor de avaliacao"])
         x.direct_sale = int("venda" in text.norm(mode))
         x.modality = "extrajudicial"
@@ -47,13 +85,28 @@ def parse(data: str) -> list[Listing]:
 
 
 def scrape(client=None, path: Path | None = None) -> tuple[list[Listing], int, str]:
+    refused = ""
+    if client is not None and path is None:
+        try:
+            data = client.get(URL, encoding="latin-1")
+            return _result(data, "")
+        except (Blocked, Missing, httpx.HTTPError) as e:
+            refused = f"; o site não entregou a lista agora ({type(e).__name__})"
+        except RuntimeError:  # answered with something that is not the list
+            refused = "; o site não entregou a lista agora (resposta não é o CSV)"
     path = path or FILE
     if not path.exists():
         raise Blocked(f"sem o arquivo {path}; baixe a lista do RJ no site da Caixa")
-    data = path.read_text(encoding="latin-1")
+    return _result(path.read_text(encoding="latin-1"), refused)
+
+
+def _result(data: str, refused: str) -> tuple[list[Listing], int, str]:
     listings = parse(data)
     if not listings:
         raise RuntimeError(f"{NAME}: zero properties found. The file layout probably changed.")
     made = re.search(r"\d{2}/\d{2}/\d{4}", data[:300])
     note = f"arquivo da Caixa de {made.group(0)}" if made else "data do arquivo desconhecida"
-    return listings, len(listings), note
+    return listings, len(listings), note + refused
+
+
+SOURCES = {NAME: scrape}

@@ -1,31 +1,88 @@
 # Leilões Screener v2 (started 23 Dec 2026, unattended)
 
-**Next step if this stops:** read the brief (kept only on the laptop, because this repo is public) and `apps/leiloes/docs/data-contract.md`, then finish the open branches named `leiloes/*`.
+**Next step if this stops:** check that the workflow "leiloes-refresh" ran by itself (daily, 08:40 UTC), then point the README of `leiloes-screener` here.
 
 | Milestone | State |
 |---|---|
-| Repo layout, data contract, statewide search from PR 11 | done (PR 19) |
-| Daily refresh and duplicate merging | in progress |
-| Bank and Caixa sources | in progress |
-| Auctioneer sources | in progress |
-| Market prices and return estimate | in progress |
-| Reading editais (text and OCR) | in progress |
-| New page, PT/EN, presets | in progress |
-| Docs page `/tools/leiloes/como-funciona` | not started |
+| Repo layout, data contract, statewide search from PR 11 | live (PR 19) |
+| Phase 1: sources, duplicate merging, daily refresh | in the release PR |
+| Phase 2: market prices, return estimate, presets | in the release PR |
+| Phase 3: reading editais (text and OCR) | in the release PR |
+| Phase 4: page in PT/EN, glossary, docs page `/tools/leiloes/como-funciona/` | in the release PR |
 
-**Decisions**
+## Numbers (run of 23 Dec 2026)
+
+5,500 open properties, 337 finished, 450 duplicates merged. A property on two sites counts in both rows.
+
+| Source | Open | With area | With date | With occupancy |
+|---|---|---|---|---|
+| Caixa | 5,029 | 100% | 6% | 2% |
+| Rafael Coutinho | 138 | 80% | 84% | 57% |
+| PW Leilões | 118 | 100% | 100% | 0% |
+| Nakakogue Leilões | 103 | 100% | 100% | 0% |
+| Franco Leilões | 79 | 100% | 100% | 100% |
+| Mega Leilões | 53 | 96% | 98% | 83% |
+| Sindicato dos Leiloeiros RJ | 51 | 82% | 98% | 27% |
+| Paulo Botelho | 48 | 88% | 100% | 12% |
+| Grupo Lance | 26 | 92% | 100% | 31% |
+| Portal Zuk | 25 | 100% | 36% | 96% |
+| Portella Leilões | 24 | 62% | 100% | 17% |
+| Rio Leilões | 23 | 83% | 100% | 26% |
+| Leilão Brasil | 21 | 38% | 100% | 0% |
+| Fabiano Ayupp | 19 | 53% | 100% | 11% |
+| Seu Imóvel BB | 19 | 11% | 0% | 84% |
+| Rymer Leilões | 17 | 82% | 100% | 18% |
+| Silas e Anderson Leiloeiros | 14 | 86% | 100% | 36% |
+| Lance no Leilão | 13 | 15% | 0% | 85% |
+| MV Leilões | 13 | 15% | 100% | 0% |
+| Destak Leilões | 10 | 80% | 100% | 10% |
+| Biasi Leilões | 9 | 56% | 100% | 100% |
+| Mondaini Leilões | 9 | 56% | 100% | 11% |
+| Gustavo Lourenço | 8 | 100% | 100% | 62% |
+| Schulmann Leilões | 7 | 86% | 100% | 43% |
+| De Paula Leilões | 5 | 60% | 100% | 20% |
+| HD Leilões | 3 | 33% | 100% | 0% |
+| Rodrigo Costa | 2 | 50% | 100% | 0% |
+| Alexandre Costa Leilões | 1 | 100% | 100% | 0% |
+| Edgar Carvalho | 1 | 0% | 100% | 0% |
+| Leilões JÁ | 1 | 100% | 100% | 0% |
+| Sevidanes Leiloeira | 1 | 100% | 100% | 0% |
+| Silva Leilões | 1 | 100% | 100% | 100% |
+| **All** | **5,500** | **98%** | **13%** | **5%** |
+| **On an auctioneer's or another bank's site** | **770** | **85%** | **92%** | **37%** |
+
+Read but with nothing open in RJ: Emgea, Erika Maciel Leiloeira, Façanha Leilões, Fidalgo Leilões, Frazão Leilões, NS Leilões, Portal Bayit, Teles Leilões. Emgea's sales are suspended.
+
+- **Duplicates:** an independent check found 0 in 50 random properties, and 1 probable pair in 50 random ones from auctioneers. A search of the whole file found 6 pairs still split; 3 are now merged and 3 remain (Rua Mora 715, Av. Rio Branco 142, Rua do Mercado 11), because their dates, matrículas or prices disagree.
+- **Accuracy:** in 30 random auctioneer listings checked against their pages, prices and dates had no errors. One appraisal, one type and one unit were wrong; the type is fixed.
+- **Editais:** on 32 documents set aside in advance, 98.7% of the filled values were right and 65% of the stated values were found. On a second set of 24, 98.2% and 79%. On the auctioneers added last, 25 of 30 values were right; the causes of the 5 errors are fixed, but accuracy there was not measured again.
+- **Caixa:** its list gives no occupancy, and dates only come from auctioneers who sell for it. That pulls the totals down.
+
+## Decisions
 
 - Generated data lives on the branch `leiloes-data`, not on `main`, so daily refreshes do not fill the site's history.
 - The return is computed in the browser, because every assumption is a setting. The pipeline supplies the market prices.
-- "Price" is the lowest minimum among rounds that are not over, or the direct-sale price.
-- No names or CPF of debtors or occupants are ever published.
+- "Price" is the lowest minimum among rounds that are not over, or the direct-sale price. Cards show each round's own minimum.
+- "Alto padrão Rio" starts at R$ 1 million, in 15 neighbourhoods. "Possível flip rápido" asks for a 20% return. Both return presets leave out low-confidence estimates and say how many.
+- An undated notice from the auctioneers' union closes after 45 days. Other undated lots stay open while their seller lists them.
+- When a source fails, its last listings stay for up to 14 days, and the page says so.
+- When sites disagree on a date, the earliest one is shown, with a warning.
+- Two sites count as one property when street, number, price and auction day all match. Caixa's own property number settles its cases.
+- No names or CPF of private people are published, and the CI cache keeps only extracted fields.
 - This repo is public and `leiloes-screener` is private, so the brief, scope and buyer profile were not copied here.
 
-**Blocked:** nothing yet.
+## Blocked
 
-**Questions for JP**
+- The document hosts of Mega Leilões and Portal Zuk, and Rafael Coutinho's documents, do not allow robots, so those editais are not read.
+- BRB, Santander's own portal and Bradesco's Vitrine portal refuse automated access. Resale/Pagimovel needs an access key.
+- Caixa sometimes answers with a CAPTCHA. Then the last saved list is used, with its date on the page.
+- Not covered yet: Sublime/Degrau, Portal de Leilões Judiciais, PublicJud, Pestana, Freitas, HastaPública.
 
+## Questions for JP
+
+- Resale/Pagimovel is probably the biggest gap. Do you want to ask them for access?
 - Sites whose rules name AI crawlers are left out (list in `apps/leiloes/docs/sources.md`). Do you want them added?
+- There is no reference price for Itaboraí, Campos and Magé, so their listings show no return. Do you know a source?
 
 ---
 

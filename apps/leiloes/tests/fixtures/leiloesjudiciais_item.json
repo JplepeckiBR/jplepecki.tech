@@ -1,0 +1,8 @@
+{"lote_id": 2, "leilao_id": 1, "nm_titulo_lote": "Apto. 402 c/ 86m² e vaga - Andaraí - Rio de Janeiro/RJ",
+ "nm_titulo_leilao": "Justiça do Trabalho - 1ª Vara", "nm_descricao": "<p>Apartamento 402 com área edificada de 86 m², 2 quartos, edifício à Rua Exemplo, nº 363, Andaraí. O imóvel aparenta estar desocupado.</p>",
+ "nm_leiloeiro": "Leiloeiro Exemplo", "nm_cidade": "Rio de Janeiro", "nm_estado": "RJ", "nm_categoria": "Imóveis",
+ "nm_subcategoria": "Apartamentos", "nm_statuslote": "Aberto para Lance", "vl_lanceinicial": "487500.00",
+ "vl_lanceinicialsegundoleilao": "243750.00", "dt_fechamento": "2099-01-08 16:00:00-03",
+ "fotos": [{"nm_path_completo": "https://example.org/a.webp"}],
+ "anexos": [{"nm": "EDITAL", "nm_path_completo": "https://example.org/edital.pdf"},
+            {"nm": "MATRÍCULA", "nm_path_completo": "https://example.org/matricula.pdf"}]}

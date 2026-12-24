@@ -8,7 +8,8 @@
     "build": "node scripts/assert-live-content.mjs && astro build && npm run assert:no-notion-urls",
     "assert:no-notion-urls": "node scripts/assert-no-notion-urls.mjs",
     "preview": "astro preview",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "test:leiloes": "node --test src/lib/leiloes/*.test.ts"
   },
   "dependencies": {
     "@notionhq/client": "5.31.1",
