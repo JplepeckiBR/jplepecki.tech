@@ -374,7 +374,7 @@ function renderDetail() {
     onShare: () => void share(item),
     onSettings: () => go('ajustes'),
     onMonths: setHold,
-    onCopy: (text: string) => void copy(text),
+    onCopy: (text, done) => void copy(text, done),
   };
   if (openDetail) return openDetail.update(context);
   openDetail = detail(item, context);
@@ -413,12 +413,13 @@ async function share(item: Item) {
   }
 }
 
-async function copy(text: string) {
+async function copy(text: string, done?: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(t(lang, 'copied'));
+    toast(done ?? t(lang, 'copied'));
   } catch {
-    prompt(t(lang, 'copy'), text);
+    if (done) toast(text); // a page is opening: no box in its way
+    else prompt(t(lang, 'copy'), text);
   }
 }
 

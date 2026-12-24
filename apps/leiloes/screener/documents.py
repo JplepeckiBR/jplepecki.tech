@@ -22,14 +22,14 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
-from . import facts, legal
+from . import facts, legal, registry_copy
 from .http import Blocked, Missing
 from .models import Listing
 from .text import residence
 
 log = logging.getLogger(__name__)
 
-VERSION = 10  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 11  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -92,7 +92,7 @@ def _only(values) -> object | None:
 _STREET = re.compile(
     r"\b(?:rua|r\.|avenida|av\.?|estrada|estr\.?|travessa|praca|alameda|rodovia|ladeira|boulevard)\s+"
     r"([a-z0-9' .]{3,70}?)\s*(?:,|-|–|\bn(?:o|\.|umero)+\s*(?=\d)|(?=\b\d{1,5}\b)|$)")
-_TITLES = {"rua", "avenida", "doutor", "doutora", "professor", "professora", "general", "coronel", "capitao",
+_TITLES = {"das", "dos", "rua", "avenida", "doutor", "doutora", "professor", "professora", "general", "coronel", "capitao",
            "engenheiro", "senador", "deputado", "ministro", "almirante", "marechal", "conde", "barao",
            "visconde", "marques", "santa", "santo", "nossa", "senhora", "presidente", "governador",
            "embaixador", "comandante", "major", "tenente", "padre", "dona"}
@@ -645,6 +645,11 @@ def modality(folded: str) -> str:
 
 def from_edital(text: str, listing: Listing) -> dict:
     """Candidate fields for this lot from a notice. Keys are Listing attributes."""
+    pages = text.split("\f")
+    where = registry_copy.attached([fold(p) for p in pages])
+    copied = "\n".join(pages[where[0] - 1:where[1]]) if where else ""
+    if where:  # the owners' history in the copy is not the terms of this sale
+        text = "\n".join(pages[:where[0] - 1] + pages[where[1]:])
     text = clean(text)
     passage, several = select(text, listing)
     whole = fold(text)
@@ -664,6 +669,7 @@ def from_edital(text: str, listing: Listing) -> dict:
         out["case_number"] = m.group(0)
     if passage is not None:
         t = fold(passage)
+        out["registry_acts"] = registry_copy.cited(t) or None
         parents = parent_matriculas(whole)
         out["matricula"] = _only(n for n in matriculas_in(t) if n not in parents)
         out["cartorio"] = cartorio(t)
@@ -689,6 +695,10 @@ def from_edital(text: str, listing: Listing) -> dict:
             out.pop("price_2", None)
             if price := rounds(t, out["appraisal"]).get("price_2"):
                 out["price_2"] = price
+        if copied and _mentions(fold(clean(copied)), listing) and (copy := from_matricula(copied, listing)) and out.get("matricula") in (None, copy.get("matricula")):
+            out["registry_page"] = where[0]
+            for name in ("matricula", "cartorio", "registry_issued"):
+                out[name] = out.get(name) or copy.get(name)
     return {k: v for k, v in out.items() if v not in (None, "")}
 
 
@@ -724,8 +734,10 @@ def from_matricula(text: str, listing: Listing) -> dict:
         value = ""
     words = anchor(listing)[0]
     if words and not any(re.search(_stem(w), folded) for w in words):
-        return {}
-    out = {"matricula": value, "cartorio": cartorio(folded[:1500]), "street_number": house_number(folded, listing)}
+        # Another street, or one the OCR lost. The ad's own number on the copy settles which property it is, no more.
+        day = registry_copy.issued(folded)
+        return {"matricula": value, "registry_issued": day} if day and value and value == listing.matricula.split("-")[0] else {}
+    out = {"matricula": value, "cartorio": cartorio(folded[:1500]), "registry_issued": registry_copy.issued(folded), "street_number": house_number(folded, listing)}
     # Of the owners' history only what still binds the property: clauses, a seized part, and rights where no seizure
     # of the property itself stands beside theirs.
     seized = ["direitos"] if re.search(r"\bpenhora\s+(?:em \d\D{0,3}?grau )?(?:sobre os |dos )direitos (?:a compra|aquisitivos)",
@@ -788,6 +800,10 @@ def _run(args: list[str], timeout: float) -> str:
     return done.stdout.decode("utf-8", "replace")
 
 
+SCAN_AREA = 40  # square inches of pictures on a page; A4 has 97
+STAMP_WORDS = 350  # a typed page has more; a scan with only stamps on it has 60 to 230
+
+
 def needs_ocr(page: str) -> bool:
     words = re.findall(r"[a-z]{1,}", fold(page))
     long = [w for w in words if len(w) >= 3]
@@ -807,6 +823,20 @@ def text_layer(pdf: Path) -> list[str]:
     return (pages + [""] * count)[:count]
 
 
+def scans(pdf: Path) -> set[int]:
+    """Pages mostly covered by a picture: a scan, even when a registry's digital stamp gives it some text."""
+    try:
+        rows = _run(["pdfimages", "-list", "-l", str(MAX_PAGES), str(pdf)], 30).splitlines()[2:]
+    except (Unreadable, subprocess.TimeoutExpired, OSError):
+        return set()
+    covered: dict[int, float] = {}  # square inches: a scan may come in strips
+    for c in (row.split() for row in rows):
+        if len(c) > 12 and c[2] in ("image", "stencil") and all(v.isdigit() for v in (c[0], c[3], c[4], c[-4], c[-3])):
+            x, y = max(int(c[-4]), 1), max(int(c[-3]), 1)
+            covered[int(c[0])] = covered.get(int(c[0]), 0) + int(c[3]) / x * int(c[4]) / y
+    return {page for page, area in covered.items() if area >= SCAN_AREA}
+
+
 def ocr_page(pdf: Path, page: int, work: Path) -> str:
     stem = work / f"p{page}"
     try:  # -scale-to bounds the image whatever size the page claims to be
@@ -820,9 +850,10 @@ def ocr_page(pdf: Path, page: int, work: Path) -> str:
         Path(f"{stem}.png").unlink(missing_ok=True)
 
 
-def ocr_plan(pages: list[str]) -> list[int]:
+def ocr_plan(pages: list[str], scanned: set[int] = frozenset()) -> list[int]:
     """Page numbers (from 1) to OCR: all that need it, or the start and the end of a long file."""
-    wanted = [i + 1 for i, p in enumerate(pages) if needs_ocr(p)]
+    wanted = [i + 1 for i, p in enumerate(pages)
+              if needs_ocr(p) or i + 1 in scanned and len(p.split()) < STAMP_WORDS]
     if len(wanted) > MAX_OCR_PAGES_PER_DOC:
         head = MAX_OCR_PAGES_PER_DOC * 2 // 3
         wanted = wanted[:head] + wanted[head - MAX_OCR_PAGES_PER_DOC:]
@@ -854,7 +885,7 @@ def read_pdf(data: bytes, budget: Budget) -> tuple[str, dict]:
         pdf = Path(tmp) / "doc.pdf"
         pdf.write_bytes(data)
         pages = text_layer(pdf)
-        plan = ocr_plan(pages)
+        plan = ocr_plan(pages, scans(pdf))
         if plan:
             if not have("tesseract", "pdftoppm"):
                 raise Deferred("tesseract is not installed")
@@ -866,11 +897,14 @@ def read_pdf(data: bytes, budget: Budget) -> tuple[str, dict]:
             if sum(not t.strip() for t in read) * 2 > len(read):
                 raise Unreadable("OCR failed")  # never cache the empty result of a broken OCR
             for page, text in zip(plan, read):
-                if len(text.strip()) > len(pages[page - 1].strip()):
+                stamp = pages[page - 1]
+                if not needs_ocr(stamp):  # readable as it is: the OCR adds the scan under it
+                    pages[page - 1] = f"{text}\n{stamp}"
+                elif len(text.strip()) > len(stamp.strip()):
                     pages[page - 1] = text
         if not any(p.strip() for p in pages):
             raise Unreadable("no text")
-        return "\n".join(pages), {"pages": len(pages), "ocr_pages": len(plan)}
+        return "\f".join(pages), {"pages": len(pages), "ocr_pages": len(plan)}
 
 
 def html_text(html: str | bytes) -> str:
@@ -937,7 +971,7 @@ def fetch(client, url: str, budget: Budget) -> tuple[str, str, dict]:
 
 
 _FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "parking", *facts.NAMES, "matricula", "cartorio",
-           "case_number", "occupancy", "debt_iptu", "debt_condo", "debt_iptu_amount", "debt_condo_amount",
+           "registry_page", "registry_issued", "registry_acts", "case_number", "occupancy", "debt_iptu", "debt_condo", "debt_iptu_amount", "debt_condo_amount",
            "commission", "financing", "fgts", "appraisal", "date_1", "price_1", "date_2", "price_2", "cep", "share", "modality")
 
 
@@ -1007,7 +1041,8 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
             continue
         for url, origin in ((listing.edital_url, "edital"), (listing.registry_url, "matricula"),
                             (listing.report_url, "laudo")):
-            if url:
+            # Caixa's catalogue links thousands of copies, days of reading: only the neighbourhoods that matter most.
+            if url and not (listing.source == "Caixa" and _priority(listing) == len(PRIORITY)):
                 jobs.setdefault(url, []).append((listing, origin))
 
     def lot(listing: Listing, origin: str) -> str:
@@ -1030,11 +1065,12 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
             continue
         if not complete or age > REFRESH_DAYS * 86400:
             # best neighbourhood first; within it, documents never read before stale re-checks
-            pending.append((min(_priority(x) for x, _ in wanted), complete, entry.get("checked", 0), url))
+            only_caixa = all(x.source == "Caixa" for x, _ in wanted)  # after everybody else's
+            pending.append((only_caixa, min(_priority(x) for x, _ in wanted), complete, entry.get("checked", 0), url))
 
     read = failed = deferred = used_ocr = 0
     blocked_hosts: set[str] = set()
-    for _, _, _, url in sorted(pending):
+    for *_, url in sorted(pending):
         host = urlsplit(url).netloc
         if budget.expired() or host in blocked_hosts:
             deferred += 1
