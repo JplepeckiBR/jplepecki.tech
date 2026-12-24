@@ -35,6 +35,10 @@ títulos com a mesma abreviação (`Av.`/`AVN`, `Professor`/`PROF`, `Nossa Senho
 notas entre parênteses. Só vale igualdade exata depois disso: nada de aproximação. Rua que não bate fica com o
 preço da faixa ou do bairro (`screener/streets.py`).
 
+Na lista de dezembro/2026, dos 2.543 apartamentos e casas na cidade do Rio: 83% têm uma rua que existe no ITBI, 77%
+no mesmo bairro, e 63% (1.602) têm pelo menos 8 vendas na rua e recebem o preço dela. Os que não batem são em
+geral ruas "projetadas" e condomínios novos, ou grafias diferentes, que não tentamos adivinhar.
+
 ### Por que este método (backtest)
 
 Cada método é montado só com as vendas **anteriores** a uma janela de 3 meses e avaliado nas vendas dentro dela.
