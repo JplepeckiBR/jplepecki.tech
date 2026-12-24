@@ -266,7 +266,7 @@ def test_matricula_keeps_its_letter(text, expected):
     ("Os Débitos dos Imóveis serão abatidos do valor pago.", (None, None)),  # printed on every page of its site
     ("Débitos anteriores A compra de bens no Comprei é causa originária de aquisição de propriedade, portanto, o "
      "comprador recebe o bem desembaraçado e livre de ônus em registro público, conforme art. 130 do CTN.",
-     ("vendedor",) * 2),
+     (None, None)),  # the platform's general wording: burdens on the registry are not debts
     ("Os débitos condominiais são de responsabilidade do arrematante. Os demais débitos se sub-rogarão no preço.",
      ("vendedor", "comprador")),
     ("Exceto o que o edital ressalvar, débitos se sub-rogarão no preço.", (None, None)),

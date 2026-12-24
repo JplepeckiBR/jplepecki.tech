@@ -114,10 +114,8 @@ def parse_detail(html: str, card: dict) -> Listing:
     # The sale conditions after the lot's own text are the same on every page: a clearance there says nothing
     # about this lot. A burden on the buyer is kept, which is the safer reading.
     about_lot = fields.debts(description)
-    # A lot sold on the federal Comprei platform is sold on its terms, which the page quotes as such.
-    comprei = "comprei.pgfn.gov.br/anuncio" in raw and fields.comprei_cleared(raw)
     for name in ("debt_iptu", "debt_condo"):
-        if getattr(x, name) == "vendedor" and about_lot.get(name) != "vendedor" and not comprei:
+        if getattr(x, name) == "vendedor" and about_lot.get(name) != "vendedor":
             setattr(x, name, about_lot.get(name, ""))
     if x.area_land and x.area_total == x.area_land and not re.search(r"A\.\s?[CU]\.", card["title"]):
         x.area_total = None  # the same "A.T." figure read twice

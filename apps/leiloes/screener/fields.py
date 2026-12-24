@@ -295,15 +295,6 @@ _ALL_CLEARED = re.compile(
     r"isen[çc][ãa]o\s+d[oe]\s+arrematante\s+em\s+rela[çc][ãa]o\s+(?:[àa]s?\s+)?d[ée]bitos\s+anteriores|"
     r"d[ée]bitos\b[^.]{0,200}?\bsub-?rogar[ãa]o\s+no\s+(?:pre[çc]o|valor|produto)|"
     r"livre\s+(?:e\s+)?desembara[çc]ad[oa]\s+de\s+(?:todos\s+e\s+)?quaisquer\s+d[ée]bitos", re.I)
-# The wording of the federal Comprei platform.
-_COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[^.]{0,120}?desembara[çc]ado\s+e\s+livre\s+de\s+"
-                              r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)
-
-
-def comprei_cleared(text: str) -> bool:
-    return bool(_COMPREI_CLEARED.search(text))
-
-
 _TOPIC = {"iptu": r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)",
           "condo": r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom|cotas\s+condom|"
                    r"\bIPTU\b[^.;]{0,30}\be\s+(?:d[eo]\s+|o\s+)?condom[íi]nio\b"}
@@ -355,8 +346,7 @@ def debts(text: str) -> dict:
             if m := re.search(r"(?:total\s+de|valor\s+de|:)\s*R\$\s*([\d.]+,\d{2})", s, re.I):
                 if re.search(r"d[ée]bito|d[íi]vida", s, re.I):
                     out.setdefault(f"debt_{topics[0]}_amount", number(m.group(1)))
-    cleared = any(_COMPREI_CLEARED.search(s) or
-                  (_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I))
+    cleared = any(_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I)
                   for s in re.split(r"(?<=\.)\s+(?=[A-ZÀ-Ü])", text) if not NOT_CLEARED.search(text_norm(s)))
     for k, values in who.items():
         if values:
