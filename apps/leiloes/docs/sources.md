@@ -76,8 +76,8 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | `suporte_next` (Suporte Leilões, newer front end) | Gustavo Lourenço | The auction list embeds one record per card |
 | `degrau` (Degrau Publicidade) | Franco, PW, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
 | `leilaopro` (LeilãoPro) | Rafael Coutinho, NS Leilões | Search and lot pages |
-| `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa, BSP, Ricardo Corrêa, Frederico, Pedro Castro, Brites, Ana Lúcia, Tostes, Marcos Costa, Octavio Vianna, Onildo Bastos, Silvani | Public list paged by form POST |
-| `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson*, Carlo Ferrari, Deonízia, Giordano, Rigolon | Public JSON list from a form POST |
+| `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa, BSP*, Ricardo Corrêa*, Frederico*, Pedro Castro*, Brites, Ana Lúcia, Tostes*, Marcos Costa*, Octavio Vianna*, Onildo Bastos*, Silvani | Public list paged by form POST |
+| `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson*, Carlo Ferrari*, Deonízia*, Giordano, Rigolon | Public JSON list from a form POST |
 | `grupolance` | Grupo Lance (lancejudicial is the same site; Miranda Carvalho shows the same catalogue) | State page and lot pages |
 | `biasi_frazao` | Biasi, Frazão | Search or sitemap plus lot pages; bank sales |
 | `lance_fidalgo` | Lance no Leilão, Fidalgo | Auction and lot pages |
