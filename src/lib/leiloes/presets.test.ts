@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PRESET, PRESETS, PRESET_IDS, fromQuery, presetOf, toQuery } from './presets.ts';
-import { filters } from './filter.ts';
+import { CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, toQuery } from './presets.ts';
+import { applyFilters, filters, hoodKey, hoodName, HOME_CITY, toItem } from './filter.ts';
 
 test('every preset has a short link that reproduces it', () => {
   for (const id of PRESET_IDS) {
@@ -45,4 +45,17 @@ test('high-end shows every home in those neighbourhoods, best first', () => {
 
 test('the flip search leaves out the occupied, not the ones that do not say', () => {
   assert.deepEqual(PRESETS.flip.occupancy, ['livre', 'desconhecido']);
+});
+
+test('a famous neighbourhood is only the one in its own city', () => {
+  for (const name of [...CHIP_HOODS, ...HIGH_END_HOODS]) assert.ok(HOME_CITY[hoodKey(name)], name);
+  const item = (id: string, neighbourhood: string, city?: string) => toItem({ id, kind: 'apartamento', sources: [], neighbourhood, city, price: 1 }, '2026-12-24 10:00');
+  const items = [item('rio', 'Flamengo', 'Rio de Janeiro'), item('marica', 'Flamengo', 'Maricá'), item('unsaid', 'Flamengo'), item('niteroi', 'Icarai', 'Niterói'),
+    item('elsewhere', 'Icaraí', 'Rio de Janeiro'), item('recreio', 'Recreio dos Bandeirantes', 'RIO DE JANEIRO'), item('centro', 'Centro', 'Maricá')];
+  const ids = (hoods: string[]) => applyFilters([...items], filters({ hoods }), { estimate: () => null, isSaved: () => false }).matches.map((i) => i.listing.id).sort();
+  assert.deepEqual(ids(['Flamengo']), ['rio', 'unsaid']);
+  assert.deepEqual(ids(['Icaraí']), ['niteroi']);
+  assert.deepEqual(ids(['Recreio']), ['recreio']);
+  assert.deepEqual(ids(['Centro']), ['centro']);
+  assert.deepEqual(ids([hoodName('Flamengo', 'Maricá')]), ['marica'], 'still found by its full name');
 });
