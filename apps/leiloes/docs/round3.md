@@ -2,16 +2,22 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
-**Next step if this stops:** wait for the accuracy fix (`leiloes/add-accuracy`, other session) to be live. Then run
-`source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs`, watch the result frame by frame, and copy
-`leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into `apps/leiloes/media/`.
-The embed and the link are already on this branch; it does not build until those four files are there. Then open the PR.
+**Next step if this stops:** do not film yet. The brief's item 16 puts the video after the redesign (items 13 to 15, branches
+`leiloes/redesign-*`, log in `redesign.md`). Once the redesign is live:
+
+1. Rebase `leiloes/round3-video` on main and put the video section and the "Vídeo" link into the new layout.
+2. Adapt `apps/leiloes/media/make-video.mjs` to the new screens.
+3. Pick a listing with checked data and an auction date some weeks away, in the buyer's range if there is a sound one.
+   Not `3cb8777d1b85`: court seizures cover 63.70% of that house.
+4. Run `source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs` and watch the result frame by frame.
+5. Copy `leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into
+   `apps/leiloes/media/`; the site does not build without them. Then open the PR.
 
 | # | Item | State |
 |---|---|---|
 | 11 | Photos with their source written on them | live (PR 25) |
 | 10 | Sites whose rules name only AI crawlers | live (PR 25) |
-| 12 | Final video | page and link ready on `leiloes/round3-video`; waits for the accuracy fix to be live before filming |
+| 12 | Final video | waits for the redesign to be live (item 16 of the brief) |
 
 ## Photos
 
