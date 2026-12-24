@@ -89,9 +89,9 @@ Rehearsal of 2026-12-23:
 
 | Voice | WER | Words/min | Loudness | True peak | Clipped samples |
 |---|---|---|---|---|---|
-| cadu | 6.7 % | 163.1 | −16.2 LUFS | −1.5 dBTP | 0 |
-| faber (used) | 6.7 % | 160.3 | −16.0 LUFS | −1.5 dBTP | 0 |
-| jeff | 14.8 % | 163.4 | −16.6 LUFS | −1.5 dBTP | 0 |
+| cadu (used) | 5.7 % | 162.0 | −16.2 LUFS | −1.5 dBTP | 0 |
+| faber | 6.2 % | 160.7 | −16.0 LUFS | −1.5 dBTP | 0 |
+| jeff | 19.6 % | 163.1 | −16.6 LUFS | −1.5 dBTP | 0 |
 
 Scores move a few points between runs, so `cadu` and `faber` can swap places.
 Spellings changed for the voice only are in `RESPELL` in `voice.py`.
