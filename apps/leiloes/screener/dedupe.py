@@ -556,6 +556,10 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             record[key] = v
 
     put("kind", first("kind", lambda x: "" if x.kind == "outro" else x.kind) or "outro")
+    if any(_two_storey_home(x) for x in best):
+        record["kind"] = "casa"
+    elif record["kind"] == "terreno" and any(_built_on_land(x) for x in best):
+        record["kind"] = "outro"
     address = lambda x: clean_address(x.address, x.neighbourhood)
     # A real street address from anyone beats a headline from the most authoritative.
     put("address", first("address", lambda x: address(x) if street_number(x.address)[0] else "")
@@ -647,6 +651,18 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
 
 
 _SEVERAL = re.compile(r"\s*(salas|lojas|terrenos|lotes|apartamentos|casas|imoveis|galpoes|predios|unidades|vagas)\b")
+
+
+def _two_storey_home(x: Listing) -> bool:
+    """A whole two-storey building described room by room, with bedrooms and a kitchen, is a house."""
+    t = text.norm(x.description)
+    return bool(re.search(r"\bpredio de (dois|2) pavimentos\b", t) and re.search(r"\bquartos\b", t)
+                and re.search(r"\bcozinha\b", t) and not re.search(r"\b(loja|sala comercial|apartamento)s?\b", t))
+
+
+def _built_on_land(x: Listing) -> bool:
+    """"1.136m² de terreno e 642m² de área construída": not bare land, though what stands there is not said."""
+    return x.kind == "terreno" and bool(re.search(r"\d\s*m2 de (area )?construid", text.norm(x.title)))
 
 
 def _whole_lot(x: Listing) -> None:

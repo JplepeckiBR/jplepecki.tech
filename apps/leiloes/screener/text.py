@@ -56,6 +56,8 @@ def neighbourhood(*texts: str) -> str:
 # "e o respectivo terreno" describes a building's plot, not a property that is land.
 _ITS_LAND = re.compile(r"\bsito (a|na|no|em) |\bsitio (a|na|no) |\b(respectivo|seu|correspondente)\s+(\w+\s+){0,3}terreno|\b(fracao|parte)( ideal)?( de [\d./,]+)? "
                        r"(do|no) (respectivo )?terreno|\bdominio( util)? do terreno")
+# A building's name, and what else stands in it, are not what the unit is.
+_ITS_BUILDING = re.compile(r"\bcentro comercial\b|\bpredio (de uso )?misto\b[^.;]*")
 
 
 def kind(*texts: str) -> str:
@@ -66,11 +68,11 @@ def kind(*texts: str) -> str:
         ("rural", r"\b(sitios?|fazendas?(?! (publica|nacional|municipal|estadual))|chacaras?|(imovel|area) rural)\b"),
         ("garagem", r"\b(vagas?|box)( \w+){0,2} (de |na )?garagem\b|^vagas?\b"),
         ("comercial", r"\b(salas? comercia(l|is)|salas?|lojas?|predios?|galpao|galpoes|conjunto comercial|"
-                      r"andar comercial|ponto comercial|hotel|pousada)\b"),
+                      r"andar comercial|ponto comercial|sobrelojas?|imovel comercial|hotel|pousada)\b"),
         ("outro", r"\bfracao\b"),
     )
     for text in texts:
-        t = _ITS_LAND.sub(" ", norm(text))
+        t = _ITS_BUILDING.sub(" ", _ITS_LAND.sub(" ", norm(text)))
         hits = [(m.start(), k) for k, p in patterns if (m := re.search(p, t))]
         if hits:
             return min(hits)[1]  # the word that appears first describes the property

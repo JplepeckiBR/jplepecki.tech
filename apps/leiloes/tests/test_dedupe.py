@@ -372,3 +372,12 @@ def test_a_lot_of_several_units_does_not_take_one_unit_s_appraisal_or_area():
     [record], _ = dedupe([x], NOW)
     assert "appraisal" not in record and "area_total" not in record
     assert record["price"] == 1_260_500
+
+
+def test_kind_of_a_two_storey_home_and_of_a_building_on_land():
+    home = listing("Rafael Coutinho", "Rua das Amostras, 66", kind="comercial",
+                   description="Prédio de dois pavimentos composto por sala, quatro quartos e cozinha.")
+    built = listing("Rymer Leilões", "Rua das Amostras, 330", kind="terreno",
+                    title="Imóvel com 1.136m² de terreno e 642m² de área construída")
+    records, _ = dedupe([home, built], NOW)
+    assert sorted(r["kind"] for r in records) == ["casa", "outro"]

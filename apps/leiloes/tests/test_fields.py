@@ -287,3 +287,12 @@ def test_who_pays_the_debts(text, expected):
 ])
 def test_cartorio_beside_the_matricula(text, expected):
     assert fields.cartorio(text) == expected
+
+
+@pytest.mark.parametrize("texts,expected", [
+    (("SOBRELOJA DE 17 M² NO PECHINCHA",), "comercial"),
+    (("Imóvel Comercial no Centro",), "comercial"),
+    (("Unidade no Ed. Centro Comercial Catete", "Prédio misto, com lojas no térreo"), "outro"),
+])
+def test_kind_of_shop_floors_and_mixed_buildings(texts, expected):
+    assert text.kind(*texts) == expected
