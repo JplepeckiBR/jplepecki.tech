@@ -251,6 +251,7 @@
 .lx-max__result { display: flex; margin-top: 8px !important; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; font: 600 12px var(--font-mono); }
 .lx-max__result strong { font: italic 400 24px var(--font-serif); }
 .lx-copy { display: inline-flex; align-items: center; gap: 8px; }
+.lx-copy .lx-btn { flex: none; }
 .lx-order { display: flex; margin-top: 12px; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 1.45; }
 .lx-order > .lx-btn { align-self: stretch; }
 .lx-order .lx-links { margin-top: 0 !important; }
