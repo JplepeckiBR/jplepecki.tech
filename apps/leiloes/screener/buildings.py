@@ -1,10 +1,15 @@
-"""What one listing's papers say about its building also holds for the other listings at that street number."""
+"""Facts of the building, found by street and number: the year in another flat's papers, the storeys in the city's survey."""
 import collections
+import json
+import re
+from pathlib import Path
 
-from . import market, streets
+from . import geo, market, streets
 
+STOREYS = Path(__file__).resolve().parent.parent / "data" / "predios.json"  # buildings_build.py
 KINDS = ("apartamento", "comercial")
 ORIGIN = "predio"
+SURVEYED = 2013  # a building finished later is not the one the survey saw
 
 
 def place(record: dict) -> tuple | None:
@@ -32,5 +37,29 @@ def attach(records: list[dict], known: list[dict] = ()) -> int:
         if "built" not in r and len(found) == 1:  # blocks of different years: which one is this flat's?
             r["built"] = next(iter(found))
             r["origin"] = r.get("origin", {}) | {"built": ORIGIN}
+            filled += 1
+    return filled
+
+
+def highest_unit(record: dict) -> int:
+    """The floor a flat's number implies: 1704 is on the 17th. 0 when it implies none."""
+    m = re.search(r"\b(?:apto|sala)\s+(\d{3,4})\b", record.get("complement", ""), re.I)
+    return int(m[1]) // 100 if m else 0
+
+
+def attach_storeys(records: list[dict], table: dict | None = None) -> int:
+    """Add `storeys` to flats in the city of Rio, unless the flat itself shows the survey saw another building."""
+    if table is None:
+        table = json.loads(STOREYS.read_text(encoding="utf-8"))
+    filled = 0
+    for r in records:
+        r.pop("storeys", None)
+        where = place(r)
+        if not where or r.get("city") != geo.RIO or r.get("built", 0) >= SURVEYED:
+            continue
+        storeys = table.get(where[1], {}).get(where[2])
+        floor = re.match(r"(\d+)º", r.get("floor", ""))
+        if storeys and max(highest_unit(r), int(floor[1]) if floor else 0) <= storeys + 1:  # some count from the ground floor
+            r["storeys"] = storeys
             filled += 1
     return filled

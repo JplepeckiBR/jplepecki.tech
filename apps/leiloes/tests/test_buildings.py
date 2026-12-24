@@ -1,4 +1,4 @@
-from screener import buildings
+from screener import buildings, buildings_build
 
 
 def flat(address, **kw):
@@ -36,3 +36,27 @@ def test_a_corrected_year_replaces_the_one_passed_on():
     del a["built"]
     buildings.attach([a, b])
     assert "built" not in b and "origin" not in b
+
+
+TABLE = {"rua barao uba": {"441": 12}}
+
+
+def test_storeys_from_the_survey():
+    a = flat("Rua Barão de Ubá, 441", complement="Apto 1203, Bloco 2")
+    assert buildings.attach_storeys([a], TABLE) == 1 and a["storeys"] == 12
+
+
+def test_no_storeys_when_the_survey_saw_another_building():
+    too_high = flat("Rua Barão de Ubá, 441", complement="Apto 1704")
+    newer = flat("Rua Barão de Ubá, 441", built=2019)
+    town = flat("Rua Barão de Ubá, 441") | {"city": "Niterói"}
+    gone = flat("Rua Barão de Ubá, 443", storeys=12)
+    assert buildings.attach_storeys([too_high, newer, town, gone], TABLE) == 0
+    assert not any("storeys" in r for r in (too_high, newer, town, gone))
+
+
+def test_survey_table_leaves_out_what_differs():
+    names = [{"cl": "1", "completo": "Rua Barão de Ubá"}, {"cl": "2", "completo": None}]
+    door = lambda cl, np, n: {"cl": cl, "np": np, "num_pavimentos": n}  # noqa: E731
+    doors = [door("1", "441", 12), door("1", "443", 4), door("1", "443", 6), door("2", "1", 3), door("1", "445", 400)]
+    assert buildings_build.table(names, doors) == TABLE
