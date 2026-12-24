@@ -19,6 +19,15 @@ export const number = (value: number, lang: Lang, digits = 0) =>
 export const money = (value: number, lang: Lang) =>
   nf(lang, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 
+/** "R$ 2,0 mi", "R$ 640 mil": what a glance needs. Under a thousand, the full amount. */
+export function short(value: number, lang: Lang, digits = 1): string {
+  const size = Math.abs(value);
+  const fixed = (v: number, d: number) => nf(lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  if (size >= 999_500) return `R$ ${fixed(value / 1e6, digits)} ${lang === 'pt' ? 'mi' : 'm'}`;
+  if (size >= 1000) return `R$ ${fixed(value / 1e3, size >= 9950 || size % 1000 === 0 ? 0 : 1)} ${lang === 'pt' ? 'mil' : 'k'}`;
+  return money(value, lang);
+}
+
 export const percent = (value: number, lang: Lang, digits = 0) => `${number(value, lang, digits)}%`;
 
 export const area = (value: number, lang: Lang) => `${number(value, lang)} m²`;
@@ -57,6 +66,32 @@ export function day(date: string | undefined, lang: Lang): string {
   if (!h) return base;
   if (lang === 'en') return `${base}, ${h}:${min}`;
   return `${base} às ${h}h${min === '00' ? '' : min}`;
+}
+
+const MONTHS: Record<Lang, string[]> = {
+  pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
+/** "23 fev", or "23 fev, 11h" with `hour`. */
+export function dayShort(date: string | undefined, lang: Lang, hour = false): string {
+  const m = date ? DATE.exec(date) : null;
+  if (!m) return '';
+  const [, , mo, d, h, min] = m;
+  const base = `${Number(d)} ${MONTHS[lang][Number(mo) - 1]}`;
+  if (!hour || !h || `${h}:${min}` === '00:00') return base;
+  return `${base}, ${lang === 'en' ? `${h}:${min}` : `${Number(h)}h${min === '00' ? '' : min}`}`;
+}
+
+/** "quarta, 23 de dezembro" */
+export function dayLong(date: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(locale(lang), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+    .format(new Date(`${date.slice(0, 10)}T12:00:00Z`)).replace('-feira', '');
+}
+
+/** YYYY-MM-DD, that many days later. */
+export function daysAfter(date: string, days: number): string {
+  return new Date(Date.parse(`${date.slice(0, 10)}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** The ISO instant of `updated`, shown in São Paulo time. */

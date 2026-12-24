@@ -29,6 +29,7 @@ test('an address without a search gives nothing', () => {
 test('high-end is the default; the two short lists come first', () => {
   assert.deepEqual(PRESET_IDS.slice(0, 3), ['top', 'flip', 'alto']);
   assert.equal(DEFAULT_PRESET, 'alto');
+  assert.equal(PRESETS.alto.sort, 'ajustado', 'best deals first, never the dearest');
   assert.deepEqual(PRESETS.top, filters({ room: true, sort: 'ajustado' }));
 });
 
@@ -37,9 +38,9 @@ test('quick flip: a wide margin and no estimated loss, not tied to the maximum b
   assert.deepEqual([f.marginMin, f.returnMin, f.room, f.fewDebts, f.quick, f.sort], [30, 0, false, true, true, 'ajustado']);
 });
 
-test('high-end shows every home in those neighbourhoods, dearest first', () => {
+test('high-end shows every home in those neighbourhoods, best first', () => {
   assert.equal(PRESETS.alto.priceMin, null);
-  assert.equal(PRESETS.alto.sort, 'preco_desc');
+  assert.equal(PRESETS.alto.sort, 'ajustado');
 });
 
 test('the flip search leaves out the occupied, not the ones that do not say', () => {
