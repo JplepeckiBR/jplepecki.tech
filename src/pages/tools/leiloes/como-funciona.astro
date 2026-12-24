@@ -86,6 +86,20 @@ const cost = (key: string) => r.costs.find((c) => c.key === key)!.amount;
 const fees = cost('commission') + cost('itbi') + cost('registry');
 const invested = r.totalCost - cost('selling');
 
+// The maximum bid, one line per operation, straight from the parts the estimate returns.
+const p = r.maxBidParts;
+const factor = number(p.factor, 'pt', 5);
+const maxBidLines: [string, string][] = [
+  [`Venda líquida: ${brl(r.marketValue)} menos ${pct(p.sellingPct)} de corretagem`, brl(p.saleNet)],
+  [`Meta ao mês: ${pct(p.baseHurdleMonthPct)} + ${p.flagCount} alertas × ${num(p.premiumMonthPct)} ponto`, pct(p.hurdleMonthPct)],
+  [`Acumulada em ${p.months} meses: (1 + ${pct(p.hurdleMonthPct)}) elevado a ${p.months}`, factor],
+  [`Venda líquida trazida a hoje: ${brl(p.saleNet)} ÷ ${factor}`, brl(p.presentValue)],
+  [`Custos fixos: dívidas ${brl(p.debts)} + reforma ${brl(p.renovation)} + IPTU e condomínio ${brl(p.holding)}`, brl(p.fixedCosts)],
+  [`Sobra para o lance e as taxas: ${brl(p.presentValue)} − ${brl(p.fixedCosts)}`, brl(p.presentValue - p.fixedCosts)],
+  [`Divisor: 1 + comissão ${pct(p.commissionPct)} + ITBI ${pct(p.itbiPct)} + registro ${pct(p.registryPct)}`, num(p.divisor)],
+  ['Lance máximo: a sobra ÷ o divisor', brl(r.maxBid)],
+];
+
 // Waterfall: the market value, then each cost taking its bite, then what is left.
 const steps = [
   { label: 'Valor de mercado', value: r.marketValue, from: 0, kind: 'total' },
@@ -355,7 +369,7 @@ const toc = [
           [`Comissão do leiloeiro (${pct(DEFAULTS.commission)})`, cost('commission')],
           ['ITBI', cost('itbi')],
           [`Registro (${pct(DEFAULTS.registry)})`, cost('registry')],
-          ['Reserva para o condomínio não informado', cost('debts')],
+          ['Reserva para o condomínio não informado, sobre o lance mínimo', cost('debts')],
           [`Reforma: ${example.area_private} m² × ${brl(DEFAULTS.renovationPerM2)}`, cost('renovation')],
           [`IPTU e condomínio por ${r.holdMonths} meses`, cost('holding')],
           [`Corretagem na venda (${pct(DEFAULTS.sellingCost)})`, cost('selling')],
@@ -368,7 +382,12 @@ const toc = [
         <h3>O retorno</h3>
         <p>Lucro dividido pelo dinheiro colocado ({brl(invested)}: tudo menos a corretagem, que sai da própria venda). Dá <b>{pct(r.returnPct, 1)} em {r.holdMonths} meses</b>, ou {pct(r.returnMonthPct, 2)} ao mês. São {DEFAULTS.holdMonths} meses para vender, mais {DEFAULTS.evictionMonths} porque está ocupado.</p>
         <h3>A meta</h3>
-        <p>{pct(DEFAULTS.hurdleMonth)} ao mês, acumulado no período, mais {num(DEFAULTS.premiumPerFlag)} pontos por alerta. Aqui há {r.redFlags.length} alertas ({r.redFlags.join('; ').toLowerCase()}), e a meta é <b>{pct(r.hurdlePct, 1)}</b>.</p>
+        <p>{pct(DEFAULTS.hurdleMonth)} ao mês, mais {num(DEFAULTS.flagPremiumMonth)} ponto ao mês por alerta, composto pelo período. Aqui há {r.redFlags.length} alertas ({r.redFlags.join('; ').toLowerCase()}): {pct(p.hurdleMonthPct)} ao mês, ou <b>{pct(r.hurdlePct, 1)} em {r.holdMonths} meses</b>. O retorno fica {num(Math.abs(r.excessMonthPct))} ponto ao mês {r.excessMonthPct >= 0 ? 'acima' : 'abaixo'} da meta.</p>
+        <h3>O lance máximo, linha a linha</h3>
+        <p>É o lance em que a venda líquida dividida por tudo o que se investiu é exatamente a meta. A reserva para dívidas é calculada sobre o lance mínimo atual, por isso é um valor fixo. Se a confiança no valor de mercado é baixa, a do lance máximo também é.</p>
+        <table class="lx-costs cf-table">
+          <tbody>{maxBidLines.map(([label, value]) => <tr><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
+        </table>
         <div class="lx-max">
           <span>Lance máximo neste exemplo</span>
           <strong>{r.maxBid > 0 ? `≈ ${brl(r.maxBid)}` : pt.maxBidNone}</strong>
