@@ -74,6 +74,11 @@ def parse(offer: dict) -> Listing:
     # Only when both are stated and the offer's own price is one of them, so the text is about this lot.
     if set(praças) == {"1", "2"} and x.price_1 in (praças["1"][1], praças["2"][1]):
         (x.date_1, x.price_1), (x.date_2, x.price_2) = praças["1"], praças["2"]
+    # In a "tomada de preço" the offer's price buys at once: proposals are taken from the minimum the site states,
+    # for the seller to accept or refuse. A minimum of a cent states none.
+    lowest = (offer.get("offerDetail") or {}).get("currentMinBid") or 0
+    if x.direct_sale and x.price_1 and 1 < lowest < x.price_1:
+        x.price_1 = float(lowest)
     if m := re.search(r"Valor Avaliado\s*:\s*(R\$\s*[\d.,]+)", body):
         x.appraisal = text.money(m.group(1))
     if (product.get("judicial") or {}).get("processNumber"):

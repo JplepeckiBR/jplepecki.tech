@@ -249,6 +249,7 @@ _FLAGS = (
     ("direitos", r"direitos?\s+e\s+a[çc](?:[ãa]o|[õo]es)\b|direitos?\s+aquisitivos|\bnua[- ]propriedade|"
                  r"\bdireitos\s+(?:sobre|ao\s+im[óo]vel|do\s+im[óo]vel|heredit[áa]rios|possess[óo]rios)|"
                  r"\bdireitos\s+d[oa]s?\s+(?:devedora?\s+fiduci|fiduciante|promitente\s+comprador|compromiss[áa]ri)"),
+    ("direitos", r"\bdireitos\s+que\s+(?:[oa]s?\s+)?(?:executad|devedor)\w*(?:\([ao]?s\))?\s+(?:possu|det[eé]m|t[eê]m)\w*\s+sobre\b"),
     ("uso_e_posse", r"\buso\s+e\s+(?:da\s+)?posse\b|\bdireitos?\s+(?:de|à)\s+posse\b|\bapenas\s+a\s+posse\b"),
     ("acao_judicial", r"ci[êe]ncia\s+d[ae]\s+a[çc][ãa]o\s+judicial|a[çc][ãa]o\s+anulat[óo]ria|"
                       r"exist[êe]ncia\s+de\s+a[çc][ãa]o\s+judicial"),
@@ -377,10 +378,11 @@ def fgts(text: str) -> bool | None:
 
 def matricula(text: str) -> str:
     for m in re.finditer(r"\bmatr(?:[íi]cula(?:d[oa]|s)?|\.)\s*(?:imobili[áa]ria\s*)?(?:do\s+im[óo]vel\s*:\s*)?(?:(?:de|sob)\s+)?(?:o\s+)?(?::\s*)?(?:n\.?[º°o]?\.?[\s:]*)?"
-                         r"(\d[\d.]{1,8}\d(?:(?-i:-[A-Z])(?![\w-]))?)(?![\d/]|-\d\d)", text, re.I):
+                         r"(\d[\d.]{1,8}\d(?:(?-i:-?[A-Z])(?![\w-]))?)(?![\d/]|-\d\d)", text, re.I):
         if not re.search(r"leiloeir|jucer|juces|servidor|oficial\s+de\s+justi|avaliador|serventia|escriv",
                          text[max(0, m.start() - 70):m.start()], re.I):
-            number_ = m.group(1).replace(".", "")  # "47069-A" is another registration than "47069"
+            # "47069-A" is another registration than "47069", written with the hyphen or not
+            number_ = re.sub(r"(\d)([A-Z])$", r"\1-\2", m.group(1).replace(".", ""))
             if len(number_.split("-")[0]) <= 7:
                 return number_
     return ""
@@ -547,7 +549,8 @@ def tidy_cartorio(raw: str, city: str = "") -> str:
 def case_number(text: str) -> str:
     for m in re.finditer(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
         # "Av.17 indisponibilidade, processo ...": the case that froze the owner's assets sells nothing.
-        if not re.search(r"(?i)\b(?:indisponibilidade|arresto|arrolamento)\b[^;]{0,60}$", text[max(0, m.start() - 90):m.start()]):
+        if not (re.search(r"(?i)\b(?:indisponibilidade|arresto|arrolamento)\b[^;]{0,60}$", text[max(0, m.start() - 90):m.start()])
+                or legal.suit_number(text, m.start())):
             return m.group(0)
     m = re.search(r"processo\s*(?:n[º°o]?\.?\s*)?:?\s*(\d{4}\.\d{3}\.\d{6}-\d)", text, re.I)
     return m.group(1) if m else ""

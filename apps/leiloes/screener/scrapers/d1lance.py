@@ -91,7 +91,9 @@ def parse_detail(html: str, url: str) -> Listing:
     direct = lot.get("venda_direta") or {}
     if "venda direta" in mode:
         x.sale, x.direct_sale = "venda_direta", 1
-        x.price_1 = _amount(direct.get("valor_sugerido") or lot.get("valor_primeira_praca"))
+        # The suggested value is not the floor where the site says it takes proposals from a share of it. The seller
+        # is not bound to accept any.
+        x.price_1 = _amount(direct.get("minimo") or direct.get("valor_sugerido") or lot.get("valor_primeira_praca"))
         x.date_1 = _when(lot.get("data_hora_final_primeira_praca") or direct.get("ate"))
     else:
         if "judicial" in mode:

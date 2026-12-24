@@ -6,7 +6,7 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from .. import fields, geo, text
+from .. import fields, geo, legal, text
 from ..http import Missing
 from ..models import Listing
 
@@ -14,7 +14,7 @@ MAX_AD_CHECKS = 30  # ads on partners' sites opened per source and run
 FEW_DEAD = 3  # more missing ads than this at one partner look like a fault of its site
 PAST_DAYS = 60  # finished lots are kept this long for the "past" view
 CLOSED = re.compile(r"encerrad|cancelad|suspens|sustad|finalizad|arrematad|vendid|retirad")
-_PLACEHOLDER = re.compile(r"placehold|sem[-_]?(?:foto|imagem)|no[-_]?(?:image|photo|foto)|imagem[-_]?indisponivel", re.I)
+_PLACEHOLDER = re.compile(r"placehold|sem[-_]?(?:foto|imagem)|no[-_]?(?:image|photo|foto)|imagem[-_]?indisponivel|/[^/]*informacoes[^/]*\.(?:jpe?g|png|webp)", re.I)
 _COMPANY = re.compile(r"\b(S\.?\s?/?\s?A\.?|LTDA|BANCO|BANK|SECURITIZADORA|COOPERATIVA|FUNDO|CONS[ÓO]RCIO)(?!\w)", re.I)
 
 
@@ -57,7 +57,9 @@ _ABBREVIATION = {"r", "av", "dr", "dra", "prof", "profa", "gen", "cel", "cap", "
 
 
 def _cut_address(s: str) -> str:
-    s = _ADDRESS_END.split(" ".join(s.split()))[0]
+    # "Rua das Cravinas (Antiga Rua 304), 13": the old name stands between the street and its number.
+    s = re.sub(r"\s*\(\s*(?i:antig[ao])\b[^)]*\)", "", " ".join(s.split()))
+    s = _ADDRESS_END.split(s)[0]
     if s.count("(") > s.count(")"):
         s = s[:s.rindex("(")]
     for m in re.finditer(r"\.\s+(?=[A-ZÀ-Ü(])", s):
@@ -110,7 +112,14 @@ def finish(x: Listing, *texts: str) -> Listing:
     if x.area_land and (x.area_land < 10 or (x.kind == "apartamento" and x.area_land > 1000)):
         x.area_land = None
     stated = x.address
-    x.address = street_address(stated, x.title, *texts)
+    x.address = legal.stated_number(street_address(stated, x.title, *texts), *texts)
+    if x.case_number and any(legal.suit_number(t, m.start()) for t in texts
+                             for m in re.finditer(re.escape(x.case_number), t)):
+        x.case_number = ""
+    # A whole residential building is a home, whatever heading the list files it under.
+    if x.kind == "comercial" and re.match(r"(imovel( urbano)? residencial\W+predio\b|predio residencial\b)",
+                                          text.norm(x.description)):
+        x.kind = "casa"
     if not x.neighbourhood and x.city:
         x.neighbourhood = geo.district(x.city, x.address or stated, stated, x.title, *(t[:2000] for t in texts))
     x.sale = x.sale or ("venda_direta" if x.direct_sale else "leilao")

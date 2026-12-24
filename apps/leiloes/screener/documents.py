@@ -29,7 +29,7 @@ from .text import residence
 
 log = logging.getLogger(__name__)
 
-VERSION = 8  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 9  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -299,7 +299,8 @@ _BUSY = re.compile(
     rf"\b(?:encontra|encontrava|esta|estava|estando|achase|acha)\s*(?:-se )?(?:atualmente )?ocupad[oa]\b"
     rf"|\b{_THING}\b[^.;]{{0,40}}?(?<!nao )\bocupad[oa] (?:por|pelo|pela)\b|\b{_THING} ocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*ocupad[oa]\b"
-    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b")
+    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b"
+    r"|\brecusa d[oa]s? ocupantes? d[oa] (?:imovel|apartamento|casa)\b")
 _FREE = re.compile(
     rf"\b{_THING}\b[^.;]{{0,40}}?\b(?:desocupad[oa]|vazi[oa])\b|\blivre e desocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*(?:desocupad[oa]|livre|vazi[oa])\b"
@@ -308,7 +309,7 @@ _FREE = re.compile(
 
 def occupancy(folded: str) -> str:
     lived = residence(folded)
-    found = {"ocupado"} if lived == "ocupado" else set()
+    found = {"ocupado"} if lived == "ocupado" or legal.invaded(folded) else set()
     for s in sentences(folded):
         if "ocupa" not in s and "vazi" not in s and "resid" not in s and "mora" not in s:
             continue
@@ -659,7 +660,7 @@ def from_edital(text: str, listing: Listing) -> dict:
     out["modality"] = modality(whole)
     out["financing"] = accepts(whole, "financiamento")
     out["fgts"] = accepts(whole, "fgts")
-    if m := _CASE.search(text):
+    if m := next((m for m in _CASE.finditer(text) if not legal.suit_number(text, m.start())), None):
         out["case_number"] = m.group(0)
     if passage is not None:
         t = fold(passage)
@@ -672,6 +673,8 @@ def from_edital(text: str, listing: Listing) -> dict:
         elif (n := rooms(t).get("parking")):
             out["parking"] = n
         out["occupancy"] = occupancy(t)
+        if listing.address and (numbered := legal.stated_number(listing.address, passage)) != listing.address:
+            out["address"] = numbered
         out.update(debt_amounts(t))
         out["cep"] = cep(t, listing)
         out["share"] = share(t)
@@ -948,6 +951,9 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         for key in ("date_1", "date_2", "price_1", "price_2"):
             found.pop(key, None)
     filled = []
+    if (numbered := found.pop("address", "")) and not re.search(r"\d", listing.address):
+        listing.address = numbered
+        filled.append("address")
     if pair := found.pop("restated", None):
         legal.restate(listing, *pair)
     # "nº 208" in the ad, 1208 in the matrícula or the valuation: the ad lost a digit.
