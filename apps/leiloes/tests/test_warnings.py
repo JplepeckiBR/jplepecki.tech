@@ -2,7 +2,7 @@ from datetime import date
 
 from screener import dedupe, documents, fields, legal
 from screener.models import Listing
-from screener.scrapers import paulobotelho, sindicato
+from screener.scrapers import paulobotelho, sindicato, suporte_next
 
 NOW = "2026-12-24 10:00"
 
@@ -99,3 +99,9 @@ def test_a_misprinted_year_does_not_keep_a_past_auction_open():
     assert sindicato.misprinted_and_past(body, "2026-11-20", date(2026, 12, 24))
     assert not sindicato.misprinted_and_past(body, "2026-11-20", date(2026, 12, 15))
     assert not sindicato.misprinted_and_past("leilão no dia 14.12.2026", "2027-01-20", date(2027, 1, 21))
+
+
+def test_gustavos_lot_page_links_its_notice_and_matricula():
+    x = Listing(source="Gustavo Lourenço", url="https://x.example/lote/1", title="t")
+    suporte_next.detail(x, '<a href="https://files.example/a.pdf">Ver Edital</a><a href="/b.pdf">RGI.pdf</a>')
+    assert (x.edital_url, x.registry_url) == ("https://files.example/a.pdf", "https://x.example/b.pdf")
