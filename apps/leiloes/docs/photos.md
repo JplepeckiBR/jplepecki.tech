@@ -9,7 +9,7 @@ Items 18 and 21 of the brief. Started 24 Dec 2026.
 | Page: a label on every photo, aerial view, map pin, "Ver no Street View" | done: PR 41, merged 24 Dec 2026 |
 | Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
 | Street photos (Mapillary) | done: `street.py`; waits for a token |
-| Profile listings, and photos that do not vanish (item 21) | in review: branch `leiloes/photos-profile` |
+| Profile listings, and photos that do not vanish (item 21) | done: PR 61, merged 24 Dec 2026 |
 | Photos inside editais and laudos | tested, no usable pictures (below); kept on branch `leiloes/photos-documents` |
 
 ## The stages
