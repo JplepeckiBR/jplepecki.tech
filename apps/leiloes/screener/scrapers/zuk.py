@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
-from .common import company, finish, keep, photos
+from .common import company, drop_dead_ads, finish, keep, photos
 
 NAME = "Portal Zuk"
 PAGES = [f"https://www.portalzuk.com.br/leilao-de-imoveis/u/{kind}/rj"
@@ -116,7 +116,7 @@ def scrape(client) -> tuple[list[Listing], int, str]:
             warnings.append(f"{len(cards)} de {total} resultados lidos em {page}")
     if not listings:
         raise RuntimeError(f"{NAME}: zero lots found. The site layout probably changed.")
-    wanted = []
+    wanted, partners = [], []
     for x in listings.values():
         if x.url.startswith("https://www.portalzuk.com.br/"):
             try:
@@ -127,6 +127,11 @@ def scrape(client) -> tuple[list[Listing], int, str]:
             finish(x, x.title)
         if keep(x):
             wanted.append(x)
+            if not x.url.startswith("https://www.portalzuk.com.br/") and not x.closed:
+                partners.append(x)
+    alive, note = drop_dead_ads(client, partners)
+    wanted = [x for x in wanted if x not in partners or x in alive]
+    warnings += [note] if note else []
     return wanted, len(listings), "; ".join(warnings)
 
 

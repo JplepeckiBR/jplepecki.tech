@@ -1,13 +1,17 @@
 """Steps every auctioneer scraper shares."""
+import logging
 import re
 from datetime import date, timedelta
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
 from .. import fields, geo, text
+from ..http import Missing
 from ..models import Listing
 
+MAX_AD_CHECKS = 30  # ads on partners' sites opened per source and run
+FEW_DEAD = 3  # more missing ads than this at one partner look like a fault of its site
 PAST_DAYS = 60  # finished lots are kept this long for the "past" view
 CLOSED = re.compile(r"encerrad|cancelad|suspens|sustad|finalizad|arrematad|vendid|retirad")
 _PLACEHOLDER = re.compile(r"placehold|sem[-_]?(?:foto|imagem)|no[-_]?(?:image|photo|foto)|imagem[-_]?indisponivel", re.I)
@@ -127,3 +131,28 @@ def keep(x: Listing, today: date | None = None) -> bool:
 
 def is_closed(status: str) -> bool:
     return bool(CLOSED.search(text.norm(status)))
+
+
+def drop_dead_ads(client, listings: list[Listing]) -> tuple[list[Listing], str]:
+    """For lots a list links to on another site: open each ad once and leave out those that no longer exist.
+
+    Only "not found" says so. A refusal, an error or a robots.txt rule leaves the lot as it is.
+    """
+    dead: dict[str, list[Listing]] = {}
+    for x in listings[:MAX_AD_CHECKS]:
+        try:
+            client.get(x.url)
+        except Missing:
+            dead.setdefault(urlsplit(x.url).netloc, []).append(x)
+        except Exception as e:  # says nothing about whether the ad is there
+            logging.info("could not check %s: %s", x.url, type(e).__name__)
+    gone, notes = [], []
+    for host, lots in dead.items():
+        if len(lots) > FEW_DEAD:
+            notes.append(f"{len(lots)} anúncios de {host} dão página inexistente: mantidos")
+        else:
+            gone += lots
+            notes.append(f"{len(lots)} anúncio(s) de {host} fora do ar, deixado(s) de fora")
+        for x in lots:
+            logging.warning("ad not found: %s%s", x.url, "" if any(x is g for g in gone) else " (kept: the site may be at fault)")
+    return [x for x in listings if not any(x is g for g in gone)], "; ".join(notes)
