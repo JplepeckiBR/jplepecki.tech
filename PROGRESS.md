@@ -1,6 +1,6 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** merge the new demo video (item 20) and the schedule fix `leiloes/fix-schedule`, then check that a refresh starts by itself.
+**Next step if this stops:** nothing is left to build. Check that a refresh starts by itself after 11:08 UTC on 25 Dec (PR 66), then answer the questions below.
 
 | # | Item | State | Session |
 |---|---|---|---|
@@ -11,11 +11,11 @@
 | 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51, 58) | redesign |
 | 18, 21 | Photos and coordinates; photos on the profile listings | live (PRs 45, 57, 61); Mapillary waits for a token | photos |
 | 19 | Property facts (bathrooms, floor, year, fees) | live (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
-| 20 | Demo video filmed again on a profile listing | filming on the 15:08 UTC data | facts |
-| 6, 12 | Demo video | live at `/tools/leiloes/como-funciona/#video` (PR 53) | round 3 |
-| | Daily refresh | works by hand; has never started by itself (see Known problems) | this one |
+| 20 | Demo video filmed again on a profile listing | live at `/tools/leiloes/como-funciona/#video` (PR 67), filmed on the 15:08 UTC data; voice not judged by ear | facts |
+| 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
+| | Daily refresh | works by hand; fix for the automatic start merged (PR 66), not yet seen working | this one |
 | 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
-| 7 | Everything on GitHub | continuous | all |
+| 7 | Everything on GitHub | done with this PR (68) | all |
 
 ## Numbers (24 Dec, 15:08 UTC)
 
