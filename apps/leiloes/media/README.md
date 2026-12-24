@@ -37,6 +37,7 @@ node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, -
 | `VIDEO_DIR` | `~/work/video` (output; `build/` inside it is wiped on every run) |
 | `VIDEO_PYTHON` | `$VIDEO_DIR/.venv/bin/python` |
 | `VIDEO_VOICES` | `$VIDEO_DIR/voices` |
+| `VIDEO_SITE` | the live page; set it to record a locally served build |
 
 Output, in `VIDEO_DIR` (not committed), with `16x9` and `9x16` for each:
 `leiloes-demo-*.mp4` (H.264 + AAC, under 25 MB), `-sem-voz.mp4` (captions, no audio), `.vtt`, `-poster.jpg`.
@@ -68,6 +69,8 @@ box is open. The rules are in `address.mjs`.
 
 Each frame of the slider scene records the months and maximum bid the page shows, and its caption is drawn from that.
 `check.py` then decodes both videos and fails the run if any frame's caption or phone picture disagrees.
+
+Tests of the address and bidding-round rules: `node --test apps/leiloes/media/media.test.mjs`.
 
 ## When the run stops
 

@@ -10,15 +10,18 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import * as art from './art.mjs';
 import { streetName, strayNumber } from './address.mjs';
+import { roundsOf } from './rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SITE = 'https://jplepecki.tech/tools/leiloes/';
+const SITE = process.env.VIDEO_SITE ?? 'https://jplepecki.tech/tools/leiloes/';
 const OUT = process.env.VIDEO_DIR ?? path.join(os.homedir(), 'work/video');
 const BUILD = path.join(OUT, 'build');
 const PYTHON = process.env.VIDEO_PYTHON ?? path.join(OUT, '.venv/bin/python');
 const VOICES = process.env.VIDEO_VOICES ?? path.join(OUT, 'voices');
 const FPS = 30;
-const GAP = 0.18; // between two cues
+const GAP = 0.08; // between two cues
+const LEAD = 0.08; // before a scene's first
+const TAIL = 0.05; // after its last
 const voiceArg = process.argv.includes('--voice') ? [process.argv[process.argv.indexOf('--voice') + 1]] : [];
 const forced = process.argv.includes('--listing') ? process.argv[process.argv.indexOf('--listing') + 1] : null;
 const run = promisify(execFile);
@@ -33,7 +36,7 @@ const ffmpeg = (args) => run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y'
 
 // ---- the live data: fetched once, so every scene shows the same numbers ----
 
-const response = await fetch('https://jplepecki.tech/data/leiloes/leiloes.json', { cache: 'no-store' });
+const response = await fetch(new URL('/data/leiloes/leiloes.json', SITE), { cache: 'no-store' });
 if (!response.ok) throw new Error(`leiloes.json: HTTP ${response.status}`);
 const body = await response.text();
 const data = JSON.parse(body);
@@ -44,7 +47,8 @@ const BARRA = 'Barra da Tijuca';
 /** The example listing is preferably in this price range; otherwise the dearest that meets the other rules. */
 const PREFERRED = [4e6, 15e6];
 const LATER = [36, 48]; // months the slider moves to
-const DRAG = 1.0; // seconds the finger takes between two of them
+const DRAG = 0.8; // seconds the finger takes between two of them
+const SETTLE = 0.35; // added to the pause for it: the drag starts while the sentence before is ending
 
 const streets = Object.fromEntries(data.listings.map((l) => [l.id, streetName(l.address)]));
 const matriculas = data.listings.map((l) => l.matricula).filter(Boolean);
@@ -99,6 +103,7 @@ function forbidden() {
     if (!seen(element, range.getBoundingClientRect())) continue;
     const row = element.closest('[data-section="property"] dl > div');
     const address = !!element.closest('.lx-street') || (/^endereço/i.test(row?.querySelector('dt')?.textContent ?? '') && !!element.closest('dd') && !element.closest('.lx-from'));
+    if (!address && element.closest('.lx-estimate')) continue; // the source of the price, not an address
     const stray = window.strayNumber(node.nodeValue, address)
       ?? node.nodeValue.match(/\b(?:apto?\.?|apartamento|bloco|lote|quadra)[ \t]*\d.*/i)?.[0];
     if (stray) return `a number in an address: "${stray}"`;
@@ -200,6 +205,7 @@ async function probe() {
   const high = await countOf(page);
   // A listing forced with --listing brings its own neighbourhood.
   const wanted = forced && byId.get(forced);
+  if (wanted && !roundsOf(wanted)) throw new Error(`--listing ${forced}: its bidding rounds are incomplete`);
   if (forced && !(wanted && usable(wanted))) throw new Error(`--listing ${forced}: not a flat or house with sale type, area, appraisal, matrícula, cartório and photo`);
   const chips = await page.$$eval('[data-hood]', (all) => all.map((e) => e.dataset.hood));
   // "Recreio" is the chip for "Recreio dos Bandeirantes".
@@ -214,7 +220,8 @@ async function probe() {
     id: c.dataset.id, sure: /confiança (alta|média)/.test(c.querySelector('[data-state]')?.textContent ?? ''),
   })));
   const fits = listed.filter((c) => c.sure).map((c) => byId.get(c.id))
-    .filter((l) => l && usable(l) && inChip(l, hood) && (forced ? l.id === forced : l.occupancy !== 'ocupado'));
+    .filter((l) => l && usable(l) && inChip(l, hood) && (forced ? l.id === forced : l.occupancy !== 'ocupado'))
+    .filter(roundsOf);
   const inRange = (l) => l.price >= PREFERRED[0] && l.price <= PREFERRED[1];
   fits.sort((a, b) => inRange(b) - inRange(a) || photoRank(b) - photoRank(a) || b.price - a.price);
   let l;
@@ -223,7 +230,7 @@ async function probe() {
 
   const card = cardOf(page, l.id);
   const shows = async (value, what) => {
-    if (!plain(await card.innerText()).includes(value.toLocaleString('pt-BR'))) throw new Error(`the card does not show the ${what}`);
+    if (!plain(await card.innerText()).includes(br(Math.round(value)))) throw new Error(`the card does not show the ${what}`);
   };
   await shows(l.price, 'minimum bid');
   await shows(l.appraisal, 'appraisal');
@@ -312,10 +319,7 @@ function script(f) {
   // Said once, at the first period whose maximum does not reach the minimum.
   const first = f.maximum.findIndex((m) => m < l.price);
   // Rounds with different minimums are both said; the price on the card is one round's.
-  const rounds = l.rounds ?? [];
-  const staged = new Set(rounds.map((r) => r.min)).size > 1;
-  const now = staged && rounds.find((r) => r.n === l.price_round);
-  if (staged && !(rounds.every((r) => r.min && r.date) && now?.min === l.price)) throw new Error(`${l.id}: the rounds do not explain the current minimum`);
+  const { rounds, staged, now } = roundsOf(l);
   const ordinal = ['primeira', 'segunda', 'terceira'];
   const ofNow = staged ? ` da ${now.n}ª data` : '';
   const sayOfNow = staged ? ` da ${ordinal[now.n - 1]} data` : '';
@@ -526,7 +530,7 @@ const SCENES = {
     await need('example listing', card, 'attached');
     await c.until(at[1] - 0.6);
     await toElement(c, card, 12, 2.0);
-    await point(c, at[1] + 3.0, f.staged ? card.locator('.lx-date') : card.getByText(f.price.toLocaleString('pt-BR')).first().locator('..'));
+    await point(c, at[1] + 3.0, f.staged ? card.locator('.lx-date') : card.getByText(br(Math.round(f.price))).first().locator('..'));
     await c.until(at.end);
   },
 
@@ -541,12 +545,12 @@ const SCENES = {
     const gallery = card.locator('[data-section="property"] img');
     await need('photos in the opened listing', gallery.first(), 'attached');
     await toElement(c, gallery.last(), 330, 0.9);
-    await c.until(at[2] + 0.8);
+    await c.until(at[2] + 0.2);
     const risks = summaryOf(card, 'risks');
     await toElement(c, risks, 260, 0.8);
     await c.tap(risks);
     await point(c, c.t + 0.1, card.locator('[data-section="risks"] dl > div').filter({ hasText: /ocupa/i }).first());
-    await c.until(Math.max(at.end + 0.3, c.t + 1.4));
+    await c.until(Math.max(at.end, c.t + 0.9));
   },
 
   async months(cam, at, f) {
@@ -611,8 +615,8 @@ const SCENES = {
       at[i + 1] = arrived / FPS + 0.15;
     }
     await need('maximum bid beside the slider', box);
-    at.end = Math.max(at.end, at[3] + cues[3].seconds + 0.15);
-    await c.until(Math.max(at.end + 0.3, c.t + 1.0));
+    at.end = Math.max(at.end, at[3] + cues[3].seconds + TAIL);
+    await c.until(Math.max(at.end, c.t + 0.5));
   },
 
   async registry(cam, at, f) {
@@ -660,18 +664,18 @@ const framesOf = (scene, format) => path.join(BUILD, 'frames', scene.drawn ? `${
 async function capture(scene, audio, facts) {
   // Where each cue starts inside the scene.
   const at = [];
-  let t = 0.2;
+  let t = LEAD;
   for (const cue of scene.cues) {
-    if (cue.arrives) t += DRAG;
+    if (cue.arrives) t += SETTLE;
     at.push(t);
     cue.seconds = audio.get(cue.id).seconds;
     t += cue.seconds + GAP;
   }
-  at.end = t - GAP + 0.15;
+  at.end = t - GAP + TAIL;
   const browser = await chromium.launch();
   try {
     if (scene.drawn) {
-      const seconds = scene.id === 'close' ? Math.max(at.end + 0.2, 6.5) : at.end + 0.2;
+      const seconds = scene.id === 'close' ? Math.max(at.end + 0.1, 6.5) : at.end + 0.1;
       for (const format of Object.keys(art.FORMATS)) {
         await mkdir(framesOf(scene, format), { recursive: true });
         const camera = new Camera(null, framesOf(scene, format), false);
