@@ -254,3 +254,23 @@ def test_one_figure_for_ground_and_total_is_the_ground():
 ])
 def test_matricula_keeps_its_letter(text, expected):
     assert fields.matricula(text) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("IPTU (exceto área maior) e Condomínio, serão quitados pelo Vendedor até a data do leilão.", ("vendedor",) * 2),
+    ("Os débitos de IPTU existentes até a posse serão quitados pelo banco. Eventuais débitos de Condomínios serão "
+     "quitados até a data do leilão pelo banco.", ("vendedor",) * 2),
+    ("Eventuais arrolamentos; débitos; hipotecas; e indisponibilidades se sub-rogarão no preço alcançado.",
+     ("vendedor",) * 2),
+    ("A arrematação se dará livre e desembaraçada de todos e quaisquer débitos.", ("vendedor",) * 2),
+    ("Os Débitos dos Imóveis serão abatidos do valor pago.", ("vendedor",) * 2),
+    ("Débitos anteriores A compra de bens no Comprei é causa originária de aquisição de propriedade, portanto, o "
+     "comprador recebe o bem desembaraçado e livre de ônus em registro público, conforme art. 130 do CTN.",
+     ("vendedor",) * 2),
+    ("Os débitos condominiais são de responsabilidade do arrematante. Os demais débitos se sub-rogarão no preço.",
+     ("vendedor", "comprador")),
+    ("Exceto o que o edital ressalvar, débitos se sub-rogarão no preço.", (None, None)),
+])
+def test_who_pays_the_debts(text, expected):
+    found = fields.debts(text)
+    assert (found.get("debt_iptu"), found.get("debt_condo")) == expected

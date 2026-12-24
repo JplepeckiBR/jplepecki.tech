@@ -275,7 +275,17 @@ _BUYER = (r"(?:por\s+conta|responsabilidade|a\s+cargo)\s+(?:(?:[úu]nica\s+e\s+)
           r"dever[áa]\s+(?:arcar|pagar|quitar)|(?:ser[áa]\s+)?respons[áa]ve)|"
           r"quitad[oa]s\s+(?:\w+\s+)?pel[oa]\s+(?:arrematante|comprador|adquirente)")
 _NOT_BUYER = (r"sub-?rog|livres?\s+(?:e\s+desembara[çc]ad[oa]s?\s+)?d[eo]s?\s+(?:quaisquer\s+)?(?:d[ée]bitos|d[íi]vidas)|"
-              r"(?:por\s+conta|responsabilidade)\s+d[oe]\s+(?:vendedor|comitente)|quitad[oa]s\s+pel[oa]\s+(?:vendedor|comitente)")
+              r"(?:por\s+conta|responsabilidade)\s+d[oe]\s+(?:vendedor|comitente)|"
+              r"quitad[oa]s\s+(?:[^.;]{0,50}?\s)?pel[oa]\s+(?:vendedor|comitente|banco\b(?!\s+arrematante))")
+# Statements that clear every earlier debt at once, without naming IPTU or the condominium.
+_ALL_CLEARED = re.compile(
+    r"isen[çc][ãa]o\s+d[oe]\s+arrematante\s+em\s+rela[çc][ãa]o\s+(?:[àa]s?\s+)?d[ée]bitos\s+anteriores|"
+    r"d[ée]bitos\b[^.]{0,200}?\bsub-?rogar[ãa]o\s+no\s+(?:pre[çc]o|valor|produto)|"
+    r"livre\s+(?:e\s+)?desembara[çc]ad[oa]\s+de\s+(?:todos\s+e\s+)?quaisquer\s+d[ée]bitos|"
+    r"d[ée]bitos\s+d[oe]s?\s+im[óo]ve(?:l|is)\s+ser[ãa]o\s+abatidos\s+do\s+valor", re.I)
+# The wording of the federal Comprei platform.
+_COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[^.]{0,120}?desembara[çc]ado\s+e\s+livre\s+de\s+"
+                              r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)
 
 
 def debts(text: str) -> dict:
@@ -284,7 +294,8 @@ def debts(text: str) -> dict:
     who: dict[str, set] = {"iptu": set(), "condo": set()}
     for s in _sentences(text):
         topics = [k for k, p in (("iptu", r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)"),
-                                 ("condo", r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom"))
+                                 ("condo", r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom|"
+                                           r"\bIPTU\b[^.;]{0,30}\be\s+(?:d[eo]\s+|o\s+)?condom[íi]nio\b"))
                   if re.search(p, s, re.I)]
         if not topics:
             continue
@@ -304,9 +315,14 @@ def debts(text: str) -> dict:
             if m := re.search(r"(?:total\s+de|valor\s+de|:)\s*R\$\s*([\d.]+,\d{2})", s, re.I):
                 if re.search(r"d[ée]bito|d[íi]vida", s, re.I):
                     out.setdefault(f"debt_{topics[0]}_amount", number(m.group(1)))
+    cleared = any(_COMPREI_CLEARED.search(s) or
+                  (_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I))
+                  for s in re.split(r"(?<=\.)\s+(?=[A-ZÀ-Ü])", text))
     for k, values in who.items():
         if values:
             out[f"debt_{k}"] = "parcial" if len(values) > 1 else values.pop()
+        elif cleared:  # what a clause says about one of them outranks the general statement
+            out[f"debt_{k}"] = "vendedor"
     return out
 
 
