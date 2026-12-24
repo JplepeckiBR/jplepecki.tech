@@ -54,7 +54,7 @@ function photo(url: string | undefined, alt: string, lang: Lang): HTMLElement {
 }
 
 /** Whose appraisal it is: the court's in a judicial sale, otherwise the seller's. */
-const appraisalKey = (item: Item): Key => (item.how === 'judicial' ? 'appraisalCourt' : 'appraisalSeller');
+const appraisalKey = (item: Item): Key => (item.listing.modality === 'judicial' ? 'appraisalCourt' : 'appraisalSeller');
 
 function appraisalLine(item: Item, lang: Lang): HTMLElement {
   const { appraisal, price } = item.listing;
@@ -62,7 +62,7 @@ function appraisalLine(item: Item, lang: Lang): HTMLElement {
   const gap = price ? (1 - price / appraisal) * 100 : undefined;
   const size = gap === undefined ? '' : fmt.percent(Math.abs(gap), lang, Math.abs(gap) < 10 ? 1 : 0);
   return h('p', { class: 'lx-appraisal' },
-    h('span', {}, `${t(lang, appraisalKey(item))}: ${fmt.money(appraisal, lang)}`),
+    h('span', {}, `${t(lang, appraisalKey(item))}, ${t(lang, 'notMarket')}: ${fmt.money(appraisal, lang)}`),
     gap !== undefined && (Math.abs(gap) < 0.5 ? h('span', {}, t(lang, 'atAppraisal'))
       : h('span', { class: gap > 0 ? 'lx-off' : 'lx-over' }, t(lang, gap > 0 ? 'below' : 'above', { v: size }))),
   );
@@ -130,10 +130,10 @@ function dateLine(item: Item, lang: Lang): string {
   const upcoming = (l.rounds ?? []).filter((r) => r.date && r.date >= (item.next as string));
   // The headline is the lowest price, often the later round's, so each round shows its own.
   if (upcoming.length > 1 && upcoming.some((r) => r.min)) {
-    return upcoming.map((r) => `${t(lang, 'round', { n: r.n })}: ${[fmt.day(r.date, lang), r.min ? fmt.money(r.min, lang) : ''].filter(Boolean).join(' · ')}`).join('\n');
+    return upcoming.map((r) => `${t(lang, 'roundShort', { n: r.n })}: ${[fmt.day(r.date, lang), r.min ? fmt.money(r.min, lang) : ''].filter(Boolean).join(' · ')}`).join('\n');
   }
   const round = l.rounds?.find((r) => r.date === item.next);
-  return `${round ? t(lang, 'round', { n: round.n }) : t(lang, 'sale_leilao')}: ${date}`;
+  return `${round ? t(lang, 'roundShort', { n: round.n }) : t(lang, 'dateShort')}: ${date}`;
 }
 
 /** Caixa's list is most of the data and leaves these out: say so, with where to look. */
