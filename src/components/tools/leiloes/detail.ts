@@ -12,7 +12,7 @@ import {
 import { dateOf } from '../../../lib/leiloes/rounds';
 import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
-import { verdict } from '../../../lib/leiloes/verdict';
+import { fits, verdict } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
 import { safePhotos, verdictNode } from './rows';
 
@@ -42,6 +42,8 @@ const signed = (value: number, lang: Lang) => `${value > 0 ? '+' : ''}${fmt.perc
 export const placeName = (l: Listing, lang: Lang) => l.neighbourhood || l.city || t(lang, `kind_${l.kind}`);
 
 /** Whose appraisal it is: the court's in a judicial sale, otherwise the seller's. */
+/** How the calculation words a minimum that fits, when it does not simply fit. */
+const FITS: Partial<Record<string, Key>> = { vacant: 'maxBidVacant', tight: 'maxBidTight', weak: 'maxBidWeak' };
 const appraisalKey = (item: Item): Key => (item.listing.modality === 'judicial' ? 'appraisalCourt' : 'appraisalSeller');
 
 const ICONS = {
@@ -235,7 +237,7 @@ function breakdown(item: Item, c: DetailContext, est: Estimate): HTMLElement {
     h('p', { class: 'lx-max__result', 'data-row': 'result' },
       h('span', {}, t(lang, 'bd_result')),
       h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone'))),
-    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price > est.maxBid ? 'maxBidBelow' : verdict(item.listing, est).mark === 'vacant' ? 'maxBidVacant' : 'maxBidAbove')),
+    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price > est.maxBid ? 'maxBidBelow' : FITS[verdict(item.listing, est).weak ? 'weak' : verdict(item.listing, est).mark] ?? 'maxBidAbove')),
   );
 }
 
@@ -407,6 +409,19 @@ function tiles(item: Item, c: DetailContext): HTMLElement[] {
   ];
 }
 
+/** What a buyer still has to look up, for a listing that passes the sum. */
+function checkFirst(item: Item, c: DetailContext): HTMLElement[] {
+  const l = item.listing;
+  const { lang, estimate: est } = c;
+  if (item.past || !fits(verdict(l, est))) return [];
+  const direct = !!l.sale && l.sale !== 'leilao';
+  const points = [
+    ...(l.occupancy ? [] : ['check_occupancy'] as const), 'check_appeals', 'check_share', 'check_clause', 'check_debts',
+    ...(!direct && item.how === 'judicial' ? ['check_appraisal'] as const : []),
+  ] as const;
+  return [h('h2', {}, t(lang, 'check_title')), h('p', {}, t(lang, 'check_text')), h('ul', {}, ...points.map((key) => h('li', {}, t(lang, key))))];
+}
+
 /** The screen, and how to repaint what the assumptions change without losing the slider under the finger. */
 export function detail(item: Item, first: DetailContext): { node: HTMLElement; update(c: DetailContext): void } {
   let c = first;
@@ -442,6 +457,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
   slider.addEventListener('input', () => { paintMonths(); c.onMonths(Number(slider.value)); });
   const control = h('label', { class: 'lx-hero__slider' }, h('span', {}, `${t(lang, 'sellIn')} `, months), slider);
   const facts2 = h('div', { class: 'lx-tiles' });
+  const check = h('section', { class: 'lx-before', 'data-check': true });
 
   const edital = fmt.safeUrl(l.edital_url);
   const listing = (l.sources ?? []).map((s) => fmt.safeUrl(s.url)).find(Boolean);
@@ -468,6 +484,8 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     control.hidden = !c.estimate;
     facts2.replaceChildren(...tiles(item, c));
     facts2.hidden = !facts2.childElementCount;
+    check.replaceChildren(...checkFirst(item, c));
+    check.hidden = !check.childElementCount;
     if (document.activeElement !== slider) slider.value = String(c.months);
     paintMonths();
   };
@@ -484,6 +502,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
       alerts.length > 0 && h('ul', { class: 'lx-tags' }, ...alerts.map((a) => h('li', {}, a)))),
     h('section', { class: 'lx-hero' }, numbers, control),
     facts2,
+    check,
     h('div', { class: 'lx-sections' }, ...sections.map((s) => s.node)),
     h('div', { class: 'lx-detail__foot' },
       !!main && h('a', { class: 'lx-btn', href: main, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, t(lang, edital ? 'openEdital' : 'openListing')),
