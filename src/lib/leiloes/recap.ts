@@ -3,7 +3,7 @@ import { applyFilters, sortItems, type Context, type Item } from './filter.ts';
 import { filters } from './filter.ts';
 import { dayShort, daysAfter, money, number, short, type Lang } from './format.ts';
 import { t } from './i18n.ts';
-import { PRESETS } from './presets.ts';
+import { BUDGET, PRESETS, profileSearch, type Budget } from './presets.ts';
 import { atNext, dateOf } from './rounds.ts';
 import { fits, verdict, verdictText } from './verdict.ts';
 
@@ -27,10 +27,10 @@ export interface Recap {
   today: string;
   /** null: the data does not go back that far yet, so nobody can say what is new. */
   fresh: Item[] | null;
-  /** New in the whole state, followed neighbourhoods or not. */
+  /** New in the whole state, inside the profile or not. */
   freshAll: number;
   changes: { item: Item; change: Change }[];
-  /** Followed listings with a date in the next 7 days, soonest first, at that date's minimum. */
+  /** Profile listings with a date in the next 7 days, soonest first, at that date's minimum. */
   next: Item[];
   /** How many of `next` fit at that date's own minimum, medium or high confidence. */
   nextFit: number;
@@ -41,18 +41,24 @@ export interface Recap {
   bestClear: boolean;
   /** The first of them to go to auction, however far. */
   soonest?: Item;
-  /** Whole state: the minimum fits under the maximum bid, medium or high confidence. */
+  /** Within the profile: the minimum fits under the maximum bid, medium or high confidence. Stated occupied ones last. */
   best: Item[];
+  /** Within the profile, when `best` is empty: the smallest excess over the maximum bid first, those without an estimate last. */
+  closest: Item[];
+  /** How many fit in the whole state, outside the profile. */
+  elsewhere: number;
+  /** Open listings in the profile. */
   followed: number;
 }
 
 /** First day of the data: everything carries it, so it does not mean "new". */
 const START = '2026-12-23';
 
-export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dataDay: string, now: string, period: Period): Recap {
+export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dataDay: string, now: string, period: Period, budget: Budget = BUDGET): Recap {
   const open = items.filter((i) => !i.past);
   const by = filters({ sort: 'ajustado' });
-  const alto = new Set(applyFilters([...open], PRESETS.alto, ctx).matches);
+  const profile = profileSearch(budget);
+  const mine = new Set(applyFilters([...open], profile, ctx).matches);
   const from = period === 'dia' ? dataDay : daysAfter(dataDay, -6);
   const isNew = (i: Item) => !!i.listing.first_seen && i.listing.first_seen > START && i.listing.first_seen >= from;
   const allNew = open.filter(isNew);
@@ -65,7 +71,7 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .flatMap((change) => {
       const item = at.get(change.id);
-      if (!item || !alto.has(item) || seen.has(change.id)) return [];
+      if (!item || !mine.has(item) || seen.has(change.id)) return [];
       seen.add(change.id);
       return [{ item, change }];
     });
@@ -73,14 +79,21 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
   const until = daysAfter(now.slice(0, 10), 7);
   const judge = (i: Item) => verdict(i.listing, ctx.estimate(i, null));
   const vacantOnly = (list: Item[]) => list.filter((i) => judge(i).mark === 'vacant').length;
-  const dated = [...alto].filter((i) => i.next).sort((a, b) => (a.next! < b.next! ? -1 : 1));
+  const dated = [...mine].filter((i) => i.next).sort((a, b) => (a.next! < b.next! ? -1 : 1));
   const next = dated.filter((i) => i.next!.slice(0, 10) <= until).map(atNext);
   const nextFits = next.filter((i) => fits(judge(i)) && !judge(i).weak);
-  const best = applyFilters([...open], PRESETS.top, ctx).matches;
+  // The sort is stable: vacant, then not stated, then occupied, each group with the best return for the risk first.
+  const lived = (i: Item) => (i.listing.occupancy === 'livre' ? 0 : i.listing.occupancy ? 2 : 1);
+  const best = applyFilters([...open], { ...profile, room: true }, ctx).matches.sort((a, b) => lived(a) - lived(b));
+  const inside = new Set(best);
+  const elsewhere = applyFilters([...open], PRESETS.top, ctx).matches.filter((i) => !inside.has(i)).length;
+  // Distance first, then who lives there. A rough value that seems to fit comes after the ones known to be over.
+  const gap = (i: Item) => { const est = ctx.estimate(i, null); return !est ? 2e6 : (est.room >= 0 ? 1e6 : 0) - est.room / i.listing.price!; };
+  const closest = best.length ? [] : [...mine].sort((a, b) => gap(a) - gap(b) || lived(a) - lived(b));
   return {
     period,
     today: dataDay,
-    fresh: dataDay > START ? sortItems(allNew.filter((i) => alto.has(i)), by, ctx) : null,
+    fresh: dataDay > START ? sortItems(allNew.filter((i) => mine.has(i)), by, ctx) : null,
     freshAll: allNew.length,
     changes,
     next,
@@ -90,7 +103,9 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     bestClear: best.some((i) => judge(i).mark === 'room'),
     soonest: dated[0],
     best,
-    followed: alto.size,
+    closest,
+    elsewhere,
+    followed: mine.size,
   };
 }
 
@@ -132,6 +147,7 @@ export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): str
     `*${t(lang, r.period === 'dia' ? 'recap_titleDay' : 'recap_titleWeek', { date: dayShort(r.today, lang) })}*`,
     recapLead(r, lang), '',
     ...block(t(lang, 'recap_best'), r.best.slice(0, 5).map((i) => line(i))),
+    ...block(t(lang, 'nearToday'), r.closest.slice(0, 3).map((i) => line(i))),
     ...block(t(lang, 'recap_new'), (r.fresh ?? []).slice(0, 5).map((i) => line(i))),
     ...block(t(lang, 'recap_changes'), r.changes.slice(0, 5).map(({ item, change }) => line(item, changeText(change, lang)))),
     ...block(t(lang, 'recap_next'), r.next.slice(0, 5).map((i) => line(i))),
