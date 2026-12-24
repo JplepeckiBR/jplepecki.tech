@@ -45,6 +45,19 @@ export interface Listing {
   bedrooms?: number;
   suites?: number;
   parking?: number;
+  bathrooms?: number;
+  /** In the source's words: "3º andar", "4º pavimento", "térreo". */
+  floor?: string;
+  /** Year of construction. `origin.built` is 'predio' when another listing in the building told it. */
+  built?: number;
+  /** Of the building, from the city's survey. */
+  storeys?: number;
+  /** Years, as a valuation judged by looks. */
+  apparent_age?: number;
+  /** Reais a month. */
+  condo_fee?: number;
+  /** Reais a year. */
+  iptu?: number;
   share?: number;
   appraisal?: number;
   /** For a direct sale in phases, `date` is when the phase ends and `start` when it opens, if published. */
@@ -77,7 +90,7 @@ export interface Listing {
   luxury?: boolean;
   flags?: Flag[];
   market?: Market;
-  origin?: Record<string, 'edital' | 'matricula' | 'calculado'>;
+  origin?: Record<string, 'edital' | 'matricula' | 'laudo' | 'predio' | 'calculado'>;
   first_seen?: string;
 }
 
