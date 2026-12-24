@@ -1,17 +1,20 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** merge the open `leiloes/add-*` pull requests in the order of the table, then continue with the first row that is not live.
+**Next step if this stops:** check that refresh run 51490069783 (started 24 Dec, 02:17 UTC) finished and deployed. Then merge PR 26 (video scripts), let the third session record the video on the live site ([round3.md](apps/leiloes/docs/round3.md)), and write `apps/leiloes/docs/audit.md` on `leiloes/add-audit` with numbers measured on the refreshed data.
 
 | # | Item | State |
 |---|---|---|
-| 1 | Appraisal on every card | page in PR 21; more appraisals from the sources in `leiloes/add-data` |
-| 2 | Matrícula: copy buttons and one-tap request | PR 21 |
-| 3 | Top picks and Flip rápido, with reasons | PR 21 |
-| 4 | Maximum bid on the card, with the sum line by line | PR 21; street-level prices next, in `leiloes/add-estimate2` |
-| 5, 9 | Sale-type icons, icon filters, legend | PR 21 |
-| 6 | Demo video | next, once 1–5 are live |
+| 1 | Appraisal on every card | live (PR 21); 23 more appraisals from the sources merged (PR 24), live after the refresh |
+| 2 | Matrícula: copy buttons and one-tap request | live (PR 21); 39 more registry offices merged (PR 24), live after the refresh |
+| 3 | Top picks and Flip rápido, with reasons | live (PR 21) |
+| 4 | Maximum bid on the card, with the sum line by line | live (PR 21); prices by building and street merged (PR 23), live after the refresh |
+| 5, 9 | Sale-type icons, icon filters, legend | live (PR 21) |
+| 6, 12 | Demo video | recording scripts in PR 26; the third session records and embeds it |
 | 7 | Everything on GitHub | continuous |
-| 8 | Audit in Portuguese and English | last |
+| 8 | Audit in Portuguese and English | next, after the refresh |
+| 10, 11 | More sites, photos with their source | merged by the third session (PR 25), live after the refresh |
+
+PR 22 (second session) fixed auction dates lost when a source fails.
 
 ## Decisions
 
@@ -21,6 +24,14 @@
 - "Alto padrão" stays the first view.
 - An auction whose page does not say judicial or extrajudicial gets the "?" icon.
 - Closed cards never write the sale type, so rounds read "1ª data" and a court's appraisal reads "Avaliação do processo".
+
+- A building's own sales set its price even when far below the neighbourhood. The rule that ignored them predicted 2.18 times what was paid, against 0.93 without it.
+- A sale type is filled only from evidence about the lot itself; otherwise it stays unknown.
+
+## Known problems
+
+- Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings expire after 14 days.
+- No scheduled run has been seen yet. The first is due 24 Dec, 08:40 UTC.
 
 ## Corrections to what we assumed
 
