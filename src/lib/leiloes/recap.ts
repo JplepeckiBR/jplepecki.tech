@@ -68,7 +68,8 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
   const at = new Map(open.map((i) => [i.listing.id, i]));
   const seen = new Set<string>();
   const changes = (file?.changes ?? [])
-    .filter((c) => c.date >= from)
+    // The first day only sets the starting point: its differences include corrections of our own.
+    .filter((c) => c.date >= from && c.date > file!.since)
     .reverse() // of two on the same day, the later run's
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .flatMap((change) => {

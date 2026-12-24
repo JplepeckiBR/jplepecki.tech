@@ -56,6 +56,8 @@ const listing = {
   matricula: '000.000',
   cartorio: 'Cartório de exemplo',
   edital_url: 'https://example.invalid/edital.pdf',
+  // Only this one: without a photo, a place on the map would show an aerial picture of a real home.
+  geo: { lat: -22.95, lon: -43.18, precision: 'numero', source: 'cnefe' },
   photos: ['https://example.invalid/foto.svg'],
   market: { ppm2: 12500, n: 140, level: 'bairro', source: 'Preço inventado', ref: '2026-11', basis: 'transaction', err: 14, err80: 30 },
   origin: { occupancy: 'edital', debts: 'edital', commission: 'edital', matricula: 'edital' },
@@ -71,8 +73,8 @@ const data = JSON.stringify({
   sources: [{ name: 'Leiloeiro Exemplo', ok: true, count: 1 }],
   listings: [
     listing,
-    { ...listing, id: 'exemplo00002', neighbourhood: 'Flamengo', area_private: 64, appraisal: 640000, price: 520000, rounds: [{ n: 1, date: second, min: 520000 }], price_round: 1, debts: {}, photos: [] },
-    { ...listing, id: 'exemplo00003', neighbourhood: 'Copacabana', area_private: 95, appraisal: 1100000, price: 1100000, rounds: [{ n: 1, date: second, min: 1100000 }], price_round: 1, photos: [] },
+    { ...listing, id: 'exemplo00002', neighbourhood: 'Flamengo', area_private: 64, appraisal: 640000, price: 520000, rounds: [{ n: 1, date: second, min: 520000 }], price_round: 1, debts: {}, geo: undefined, photos: [] },
+    { ...listing, id: 'exemplo00003', neighbourhood: 'Copacabana', area_private: 95, appraisal: 1100000, price: 1100000, rounds: [{ n: 1, date: second, min: 1100000 }], price_round: 1, geo: undefined, photos: [] },
   ],
 });
 

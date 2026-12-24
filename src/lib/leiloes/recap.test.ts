@@ -68,6 +68,7 @@ test('the recap: new, changed, next, best', () => {
   const week = recap(items, file, ctx, '2027-01-10', NOW, 'semana', ANY);
   assert.deepEqual(ids(week.fresh), ['today', 'week']);
   assert.equal(week.changes.length, 2, 'one line a listing, the latest change');
+  assert.equal(recap(items, { ...file, since: '2027-01-10' }, ctx, '2027-01-10', NOW, 'semana', ANY).changes.length, 0, 'the day it started');
   // The first day of the data has nothing to be compared with.
   assert.equal(recap(items, null, ctx, '2026-12-23', '2026-12-23 09:00', 'dia', ANY).fresh, null);
 

@@ -1,13 +1,11 @@
 # Valor de mercado, configurações e redesenho: andamento
 
-> **Próximo passo (24/12/2026):** depois da atualização conjunta dos dados (alertas, vendas em fases, fotos), conferir a
-> página no ar e refazer as imagens de "Como funciona" (`node scripts/leiloes-docs-shots.mjs`).
-
-**Próximo passo:** depois da próxima atualização dos dados, conferir no ar os valores de mercado novos.
+> **Situação (24/12/2026):** a atualização conjunta dos dados (alertas, vendas em fases, fotos) está no ar e foi conferida
+> na página. Imagens de "Como funciona" refeitas. **Próximo passo:** em 25/12, conferir as primeiras mudanças do Resumo.
 
 | Etapa | Situação |
 |---|---|
-| Valor de mercado: diagnóstico, modelo, teste, confiança pelo erro | no ar no código (PR #30); os números novos chegam com a próxima atualização ([market-value.md](market-value.md)) |
+| Valor de mercado: diagnóstico, modelo, teste, confiança pelo erro | no ar (PR #30), com os números novos ([market-value.md](market-value.md)) |
 | Redesenho: Hoje, Explorar, Resumo, Ajustes, tela do imóvel | no ar (PR #32) |
 | Configurações dentro de Ajustes | no ar (PR #32) |
 | Campos novos de `market` em data-contract.md | descritos, com o `mudancas.json` |

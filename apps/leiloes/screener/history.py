@@ -2,12 +2,12 @@
 
     python -m screener.history PREVIOUS_FOLDER NEW_FOLDER
 
-Compares the two leiloes.json and writes NEW_FOLDER/mudancas.json: {since, changes: [{id, date, kind, from?, to?}]},
+Compares the two leiloes.json and writes NEW_FOLDER/mudancas.json: {since, reading, changes: [{id, date, kind, from?, to?}]},
 the last KEEP days. One change a property and run, the most telling one:
 
 preco    the minimum of the same round fell by 1% or more (from, to), told by the same sites, which agree on it
 segunda  its first date passed and a later one, already known, is next
-rodada   it got a date later than every one it had
+rodada   it got a date later than every one it had, the last of which is over or gone; its sites agree on the dates
 
 New listings are not here: `first_seen` in leiloes.json says it.
 """
@@ -18,6 +18,9 @@ from pathlib import Path
 
 NAME = "mudancas.json"
 KEEP = 8  # days
+# Raise it in the same PR that changes how prices or dates are read: the first run after that compares nothing,
+# because its differences are corrections of ours, not news.
+READING = 1
 FALL = 0.99
 RIO = timezone(timedelta(hours=-3))
 
@@ -73,6 +76,9 @@ def change(old: dict, new: dict, before: str, now: str) -> dict | None:
         return None
     if min(coming) in had and any(ahead(d, before) and not ahead(d, now) for d in had):
         return {"kind": "segunda"}
+    # Sites that disagree on the date, or a later round we had not read yet: learned today, not new.
+    if "data_divergente" in (old.get("flags") or []) + (new.get("flags") or []) or (had and max(had) in coming):
+        return None
     if max(coming)[:10] > max((d[:10] for d in had), default=""):
         return {"kind": "rodada"}
     return None
@@ -83,13 +89,15 @@ def update(old: dict, new: dict, log: dict) -> dict:
     today = now[:10]
     first = (date.fromisoformat(today) - timedelta(days=KEEP - 1)).isoformat()
     open_now = {r["id"]: r for r in new["listings"]}
-    kept = [c for c in log.get("changes", []) if isinstance(c, dict) and str(c.get("date", "")) >= first and c.get("id") in open_now]
-    # The first run only sets the starting point: until then the differences include corrections of our own.
-    if log.get("since") and old.get("listings") and old.get("updated"):
+    since = log.get("since", today)
+    # The first day only sets the starting point: its differences include corrections of our own.
+    kept = [c for c in log.get("changes", []) if isinstance(c, dict) and str(c.get("date", "")) >= first
+            and str(c.get("date", "")) > since and c.get("id") in open_now]
+    if today > since and log.get("reading", 1) == READING and old.get("listings") and old.get("updated"):
         before = local(old["updated"])
         kept += [{"id": r["id"], "date": today, **c} for r in old["listings"]
                  if r["id"] in open_now and (c := change(r, open_now[r["id"]], before, now))]
-    return {"since": log.get("since", today), "changes": kept}
+    return {"since": since, "reading": READING, "changes": kept}
 
 
 def main(previous: str, folder: str) -> None:
