@@ -1,10 +1,10 @@
-"""One good picture per property, in stages that stop at the first that works (docs/photos.md).
+"""The pictures of each property (docs/photos.md). The ad's own come first; when it has none, another ad's.
 
 1. the ad's own photos, checked to load and to be a picture ("anuncio", said by leaving the photo out of photo_sources);
 3. the same property in another ad, open or finished ("outro_site"), then another unit's ad in the same building ("predio");
 5. an aerial view of the geocoded address ("aerea"): the page draws it from the record's "geo", so there is no link here.
 
-Stage 6 (Mapillary's street photos) is in street.py. Stage 2, pictures inside editais, was tested and left out (docs/photos.md). Each record gets "photo", the stage of its first picture.
+Stage 6 (Mapillary's street photos, for every property with a position) is in street.py. Stage 2, pictures inside editais, was tested and left out (docs/photos.md). Each record gets "photo", the stage of its first picture.
 What was checked is kept between runs in verdicts.json: only hashes, dates and verdicts, never a picture.
 """
 import hashlib
@@ -20,7 +20,7 @@ from PIL import Image, ImageStat
 
 from . import streets
 from .dedupe import Item, _same_address_unit, _same_street, hard_conflict, item, link
-from .geocode import PRECISE, _load, _save
+from .geocode import INDEX, PRECISE, _load, _save
 from .http import Blocked, Missing
 from .models import Listing
 
@@ -165,6 +165,7 @@ def _set(record: dict, photos: list[str]) -> None:
     for name, kept in (("photos", photos),
                        ("photos_illustrative", [u for u in record.get("photos_illustrative", []) if u in photos]),
                        ("photo_sources", {u: s for u, s in record.get("photo_sources", {}).items() if u in photos}),
+                       ("photo_dates", {u: s for u, s in record.get("photo_dates", {}).items() if u in photos}),
                        ("photo_authors", {u: s for u, s in record.get("photo_authors", {}).items() if u in photos})):
         if kept:
             record[name] = kept
@@ -230,7 +231,7 @@ def borrow(records: list[dict], past: list[dict], checker: Checker) -> None:
 
 # ---------------------------------------------------------------- the run
 
-STAGES = ("anuncio", "ilustrativa", "edital", "outro_site", "predio", "rua", "aerea", "nenhuma")
+STAGES = ("anuncio", "ilustrativa", "edital", "outro_site", "predio", "rua", "rua_proxima", "aerea", "nenhuma")
 
 
 def stage(record: dict) -> str:
@@ -240,6 +241,12 @@ def stage(record: dict) -> str:
             return "ilustrativa"
         return (record.get("photo_sources") or {}).get(photos[0], "anuncio")
     return "aerea" if (record.get("geo") or {}).get("precision") in PRECISE else "nenhuma"
+
+
+def pictures_of(records: list[dict]) -> dict:
+    """How many records have no picture, one, or two and more, the aerial view included."""
+    count = Counter(min(2, len(r.get("photos", [])) + ((r.get("geo") or {}).get("precision") in PRECISE)) for r in records)
+    return {"0": count[0], "1": count[1], "2+": count[2]}
 
 
 def limit(folder: Path) -> float:
@@ -266,8 +273,10 @@ def attach(records: list[dict], past: list[dict], client, folder: Path, seconds:
     check_ads(records, checker)
     files, token = Path(folder), os.getenv("MAPILLARY_TOKEN", "").strip()
     borrow(records, past, checker)
-    if token:
-        _stage("rua", lambda: street.from_the_street(records, client, files, checker.deadline, token))
+    streets_found: dict = {}
+    if token:  # after the ad's photos, for every property with a position
+        _stage("rua", lambda: streets_found.update(street.from_the_street(
+            records, client, files, checker.deadline, token, files.parent / "geo" / "cnefe" / INDEX)))
     for record in records:
         record["photo"] = stage(record)
     checker.save()
@@ -276,6 +285,6 @@ def attach(records: list[dict], past: list[dict], client, folder: Path, seconds:
     report = {"stages": {s: counts[s] for s in STAGES if counts[s]},
               "verified": sum(checker.verdict(u) == "ok" for u in first), "links": len(first),
               "geo": dict(Counter(r.get("geo", {}).get("precision", "sem") for r in records)),
-              "checked": dict(checker.tally)}
+              "street": streets_found, "pictures": pictures_of(records), "checked": dict(checker.tally)}
     print(f"photos: {report}", flush=True)
     return report

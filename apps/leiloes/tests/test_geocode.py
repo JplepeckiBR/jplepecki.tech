@@ -200,10 +200,11 @@ def test_the_citys_map_answers_many_addresses_at_once(tmp_path):
     records = [at("Rua Nova, 40", "Tijuca"), at("Rua Nova, 52", "Tijuca"), at("Rua Nova, 400", "Tijuca"),
                at("Rua Um, 40"), at("Rua Nova, 40", "Bangu")]
     found = geocode.CityMap(client, tmp_path).find(records, lambda: False)
-    assert [f and f["precision"] for _, f in sorted(found.items())] == ["numero", "proximo", None, None, None]
-    assert len(client.asked) == 3  # two pages of streets, one question about doors
+    assert [f and f["precision"] for _, f in sorted(found.items())] == ["numero", "proximo", None, None, "numero"]
+    asked = len(client.asked)
+    assert asked == 5  # two pages of streets, one question about doors, two pages of lines for the street without one
     geocode.CityMap(client, tmp_path).find(records, lambda: False)
-    assert len(client.asked) == 4  # the list of streets was kept
+    assert len(client.asked) == asked + 3  # the list of streets was kept
 
 
 HIT = {"lat": "-22.9", "lon": "-43.1", "boundingbox": ["-22.9001", "-22.8999", "-43.1001", "-43.0999"],
@@ -335,3 +336,81 @@ def test_the_download_counts_against_the_time_limit(tmp_path, monkeypatch):
 def test_the_workflow_keeps_this_version_of_the_index():
     workflow = Path(__file__).parents[3] / ".github/workflows/leiloes-refresh.yml"
     assert workflow.read_text(encoding="utf-8").count(f"key: leiloes-cnefe-v{geocode.VERSION}\n") == 2
+
+
+def doors(*spots, place="CENTRO"):
+    """(number, metres north) as the register gives them."""
+    return [(n, geocode.text.norm(place), "", -22.9 + m / 111_320, -43.2) for n, m in spots]
+
+
+def test_the_number_must_stand_where_the_close_numbers_do():
+    street = doors((90, 0), (96, 20), (100, 30), (104, 45), (110, 60))
+    assert geocode._confirmed(street, 100)["precision"] == "numero"
+    # One of two spots stands among its neighbours; the other is a slip of the register.
+    twice = geocode._confirmed([*street, *doors((100, 900))], 100)
+    assert abs(twice["lat"] - street[2][3]) < 1e-4
+    # A street numbered twice proves neither.
+    assert geocode._confirmed([*street, *doors(*((n, m + 900) for n, m in ((90, 0), (96, 20), (100, 30), (110, 60))))], 100) is None
+    assert geocode._confirmed(doors((90, 0), (100, 30)), 100) is None  # one neighbour is no proof
+    assert geocode._confirmed(street, 101) is None
+
+
+def test_a_long_street_is_followed_past_the_stated_neighbourhood(register):
+    door = register.along(at("Rua Comprida, 1010", "Paciência"))
+    assert door is None  # the register has no close number there to confirm it
+    rows = [HEAD, *[["3304557", "", "NORTE" if n < 300 else "SUL", "RUA", "", "RETA", str(n), str(-22.9 - n / 1e5), "-43.6", "1"]
+                    for n in range(10, 900, 10)],
+            *[["3304557", "", "LESTE", "RUA", "", "RETA", str(n), "-22.8", str(-43.3 - n / 1e5), "1"] for n in range(500, 900, 10)]]
+    path = Path(register.db.execute("PRAGMA database_list").fetchone()[2]).with_name("reta.sqlite")
+    geocode.build(iter(rows), path)
+    other = geocode.Register(path)
+    assert other.along(at("Rua Reta, 200", "Norte"))["precision"] == "numero"
+    # Another street of this name in the town: 600 is too far from the stated neighbourhood to tell which one it is.
+    assert other.along(at("Rua Reta, 600", "Norte")) is None
+    assert other.along(at("Rua Reta, 200", "")) is None
+
+
+def test_the_citys_doors_close_in_number_must_be_close_on_the_ground():
+    def d(n, m):
+        return n, -22.9 + m / 111_320, -43.2
+    assert geocode._nearest([d(265, 0), d(261, 500), d(271, 510)], 265) is None
+    assert geocode._nearest([d(265, 0), d(261, 20), d(271, 510)], 265)["precision"] == "numero"
+    assert geocode._nearest([d(200, 0), d(280, 90)], 240)["precision"] == "proximo"
+    assert geocode._nearest([d(200, 0), d(280, 400)], 240) is None
+    assert geocode._nearest([d(200, 0)], 240) is None  # past the last door
+
+
+def test_a_new_short_street_without_doors_is_placed_on_its_line(tmp_path):
+    def answer(url):
+        if "Numero" in url:
+            return 200, {"features": []}
+        if "completo" in url:
+            return city_map(url)
+        long = 0.0005 if "000001" in url else 0.02
+        return 200, {"features": [] if "cod_trecho+%3E+0" not in url else [
+            {"attributes": {"cod_trecho": 1, "cl": c}, "geometry": {"paths": [[[-43.2, -22.9], [-43.2, -22.9 + long]]]}}
+            for c in ("000001",) if c in url]}
+    found = geocode.CityMap(Json(answer), tmp_path).find([at("Rua Nova, 40", "Tijuca"), at("Rua Nova, S/N", "Tijuca")], lambda: False)
+    assert [f["precision"] for f in found.values()] == ["rua", "rua"] and found[0]["here"]
+    assert geocode._short([(-22.9, -43.2), (-22.92, -43.2)]) is None and geocode._short([]) is None
+
+
+def test_the_citys_street_may_run_far_but_not_to_another_part_of_town(register):
+    far = {"lat": -22.95, "lon": -43.65, "precision": "numero", "source": "rio"}
+    record = at("Rua Comprida, 5000", "Paciência")
+    assert register.fits(record, far | {"here": True}) and not register.fits(record, far | {"here": False})
+    assert not register.fits(record | {"cep": "23500-005"}, far | {"here": True})
+
+
+@pytest.mark.parametrize("address,names", [
+    ("RUA LOLITA RODRIGUES (ANTIGA RUA PROJETADA 2), N. 285", ["rua lolita rodrigues 285", "rua projetada 285"]),
+    ("RUA DOUTOR ALBERT SABIN ANTIGA RUA PROJETADA A, N. SN", ["rua dr albert sabin ", "rua projetada a "]),
+    ("Rua 14 de Agosto (atual Rua Marco Antônio Chagas), nº 307, Lot", ["rua 14 agosto 307", "rua marco antonio chagas 307"]),
+    ("RUA DALVA RAPOSO N. 415 APTO. 511, BL 01", ["rua dalva raposo 415"]),
+    ("RUA PROJETADA 2 PAA 12622, N. 285", ["rua projetada 285"]),
+    ("Rua do Antigo Porto, 8", ["rua antigo porto 8"]),
+    ("Lote 5", [" "]), ("", [" "]),
+])
+def test_each_name_a_street_has_had_can_find_it(address, names):
+    found = [f"{geocode.streets.of_address(a)} {geocode.streets.number_of(a)}" for a in geocode.names_in(address)]
+    assert found == names
