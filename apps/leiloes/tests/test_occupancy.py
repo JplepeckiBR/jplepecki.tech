@@ -1,4 +1,3 @@
-from screener import text
 """Statements of residence. The names and addresses are invented."""
 import pytest
 

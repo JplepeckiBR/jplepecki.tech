@@ -1,5 +1,8 @@
+from datetime import date
+
 from screener import dedupe, documents, fields, legal
 from screener.models import Listing
+from screener.scrapers import paulobotelho, sindicato
 
 NOW = "2026-12-24 10:00"
 
@@ -83,3 +86,16 @@ def test_old_debts_the_buyer_does_not_pay():
              "do leilão.", False)):
         found = documents.debts(documents.fold(text))
         assert found["debt_condo"] == "vendedor" and (found.get("debt_iptu") == "vendedor") == both, text
+
+
+def test_a_rooftop_the_court_officer_calls_a_room_is_an_office():
+    notice = "Encontrei a cobertura fechada, tendo sido informado que a sala está desocupada."
+    assert paulobotelho._is_an_office("Avenida das Amostras, 10, cobertura 02", notice)
+    assert not paulobotelho._is_an_office("Rua das Amostras, 10, apartamento 101", notice)
+
+
+def test_a_misprinted_year_does_not_keep_a_past_auction_open():
+    body = "leilão no dia 14.12.202, às 13h, ou no dia 16.12.202, no mesmo horário"
+    assert sindicato.misprinted_and_past(body, "2026-11-20", date(2026, 12, 24))
+    assert not sindicato.misprinted_and_past(body, "2026-11-20", date(2026, 12, 15))
+    assert not sindicato.misprinted_and_past("leilão no dia 14.12.2026", "2027-01-20", date(2027, 1, 21))

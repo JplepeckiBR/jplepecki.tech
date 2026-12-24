@@ -60,6 +60,16 @@ def _house(x: Listing, description: str, notice: str) -> None:
         x.bedrooms = fields.rooms(description)[0]
 
 
+# A "cobertura" in an office block reads like a flat until the court officer calls it a room.
+_A_ROOM = re.compile(r"\bque a sala (?:esta|encontra-se|se encontra) (?:desocupad|ocupad|fechad|alugad|vazi)|"
+                     r"\bsala \d+ ?- ?nao residencial\b")
+
+
+def _is_an_office(address: str, notice: str) -> bool:
+    return (not re.search(r"\b(?:apartamento|apto?|quartos?)\b", text.norm(address))
+            and bool(_A_ROOM.search(text.norm(notice))))
+
+
 def parse_detail(html: str, card: dict) -> Listing | None:
     soup = BeautifulSoup(html, "html.parser")
     pictures = [i.get("src", "") for i in soup.select("img") if "/frontend/images/770x350/" in i.get("src", "")]
@@ -89,6 +99,8 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     x.edital_url = x.edital_url or card["url"].replace("/leiloes/", "/editais/")
     x.photos = photos(pictures, BASE)
     x.kind = kind(card["address"], description[:200])
+    if _is_an_office(card["address"], notice):
+        x.kind = "comercial"
     x.occupancy = text.occupancy(description)
     # The seizure record's remarks ("... residem no local") come after the description ends.
     if x.occupancy == "desconhecido" and text.residence(notice) == "ocupado":

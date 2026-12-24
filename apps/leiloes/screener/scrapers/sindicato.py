@@ -80,6 +80,22 @@ def _dates(t: str) -> list[tuple[str, int]]:
 _AUCTION = re.compile(r"leilao|praca|\bdia\b|encerr|abertura|pregao|hasta")
 
 
+def misprinted_and_past(body: str, published: str, today: date) -> bool:
+    """"no dia 14.12.202": the year is unreadable, yet every such day since publication has gone by."""
+    t = text.norm(body)
+    days = []
+    for m in re.finditer(r"\b(\d{1,2}) ?[./] ?(\d{1,2}) ?[./] ?20\d?(?!\d)", t):
+        if not (published and _AUCTION.search(t[max(0, m.start() - 90):m.start()])):
+            continue
+        try:
+            start = date.fromisoformat(published)
+            day = date(start.year, int(m.group(2)), int(m.group(1)))
+            days.append(day if day >= start else day.replace(year=start.year + 1))
+        except ValueError:
+            continue
+    return bool(days) and max(days) < today
+
+
 def auction_dates(body: str, published: str) -> list[str]:
     """Dates announced for the auction itself: after publication and next to auction wording."""
     t = text.norm(body)
@@ -229,10 +245,11 @@ def parse_notice(html: str, post: dict, today: date | None = None) -> list[Listi
             x.date_2 = days[1] if len(days) > 1 else ""
         elif post["published"] and post["published"] < (today - timedelta(days=UNDATED_DAYS)).isoformat():
             x.closed = True  # an undated notice this old has certainly had its auction
+        x.closed = x.closed or not days and misprinted_and_past(body, post["published"], today)
         if re.search(r"\bju[ií]z", body, re.I):
             x.modality = "judicial"
         x.auctioneer = auctioneer(body)
-        x.closed = x.closed or is_closed(title)
+        x.closed = bool(x.closed or is_closed(title))
         x.edital_url = post["url"]
         # Terms of sale and court data are shared by every property in the notice.
         finish(x, title if len(parts) == 1 else x.address, segment)
