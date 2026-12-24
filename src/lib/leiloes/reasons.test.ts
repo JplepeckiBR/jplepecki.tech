@@ -9,7 +9,7 @@ import type { Listing } from './types';
 const base: Listing = {
   id: 'x', kind: 'apartamento', sources: [], city: 'Rio de Janeiro', neighbourhood: 'Botafogo', area_private: 80,
   price: 300_000, appraisal: 900_000, sale: 'venda_online', seller: 'Caixa',
-  market: { ppm2: 12_000, n: 100, level: 'bairro', source: 'teste', ref: '2026-11', basis: 'asking' },
+  market: { ppm2: 12_000, n: 100, level: 'bairro', source: 'teste', ref: '2026-11', basis: 'asking', err: 12, err80: 26 },
 };
 const run = (over: Partial<Listing> = {}, preset: Parameters<typeof reasons>[2] = 'top') => {
   const l = { ...base, ...over };

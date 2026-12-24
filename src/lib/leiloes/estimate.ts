@@ -57,23 +57,84 @@ export const paysCondo = (l: Listing) =>
   l.kind === 'apartamento' || l.kind === 'comercial' || l.kind === 'garagem' || !!l.condo;
 
 const HAS_BUILDING: Kind[] = ['apartamento', 'casa', 'comercial', 'outro'];
-/** The reference value used never exceeds the appraisal times this. See docs/estimate.md. */
-export const APPRAISAL_CAP = 1.2;
+
+/**
+ * The seller's or court's appraisal looked at the property itself; the price model looked at registered sales.
+ * The value is a weighted (geometric) mean of the two. Caixa's appraisals alone missed by less than the mean in the
+ * one test there was, but on mass housing; no other appraiser could be tested well, so an appraisal gets half at most.
+ * Weights, limits and errors were measured: apps/leiloes/docs/market-value.md.
+ */
+export const APPRAISAL_WEIGHT = { ownBuilding: 0.3, other: 0.5 };
+/** How far apart the two are, |ln(sales ÷ appraisal)|: agreeing, apart, far apart, and past any use. */
+const GAP = { agree: 0.35, apart: 0.5, conflict: 0.8 };
+/** Median error, in %, up to which the confidence is high, medium and low. Above the last there is no estimate. */
+export const ERROR_LIMITS = { alta: 13, media: 22, baixa: 35 };
+
+/** Data published before the errors were measured. */
+const OLD_ERRORS: Record<NonNullable<Listing['market']>['level'], [number, number]> = {
+  predio: [13, 27], rua: [19, 37], faixa: [23, 43], bairro: [26, 54], cidade: [30, 50], regiao: [40, 60],
+};
+
+export interface Valuation {
+  value: number;
+  /** What the sales alone say, asking discount and share included. */
+  reference: number;
+  /** 0 when the listing states no appraisal. */
+  appraisalWeight: number;
+  gap: number;
+  /** Median error, and the error 4 in 5 stay within, in %. */
+  err: number;
+  err80: number;
+}
+
+/** What the property is worth, or why nobody should be told a number. */
+export function valuation(l: Listing, s: Settings): Valuation | 'area' | 'market' | 'conflict' | 'weak' {
+  const area = areaUsed(l);
+  const m = l.market;
+  if (!area) return 'area';
+  if (!m?.ppm2) return 'market';
+  const discount = m.basis === 'transaction' ? 0 : s.askingDiscount / 100;
+  const reference = m.ppm2 * area.m2 * (1 - discount) * ((l.share ?? 100) / 100);
+  const [usual, usual80] = OLD_ERRORS[m.level] ?? OLD_ERRORS.regiao;
+  let err = m.err ?? usual;
+  let err80 = m.err80 ?? usual80;
+  let value = reference;
+  let appraisalWeight = 0;
+  let gap = 0;
+  if (l.appraisal) {
+    gap = Math.abs(Math.log(reference / l.appraisal));
+    if (gap > GAP.conflict) return 'conflict';
+    const own = m.level === 'predio';
+    appraisalWeight = own ? APPRAISAL_WEIGHT.ownBuilding : APPRAISAL_WEIGHT.other;
+    value = Math.exp((1 - appraisalWeight) * Math.log(reference) + appraisalWeight * Math.log(l.appraisal));
+    if (gap <= GAP.agree) {
+      if (!own) [err, err80] = [err * 0.86, err80 * 0.75];
+    } else if (gap <= GAP.apart) [err, err80] = [Math.max(err, 26), Math.max(err80, 40)];
+    else [err, err80] = [Math.max(err, 30), Math.max(err80, 45)];
+  }
+  if (err > ERROR_LIMITS.baixa) return 'weak';
+  return { value, reference, appraisalWeight, gap, err: Math.round(err), err80: Math.round(err80) };
+}
+
+/** Why a listing has no estimate, or null when it has one. */
+export function noEstimate(l: Listing, s: Settings): 'price' | 'area' | 'market' | 'conflict' | 'weak' | null {
+  const v = valuation(l, s);
+  if (typeof v === 'string') return v;
+  return l.price && l.price > 0 ? null : 'price';
+}
 
 // Caixa's online and direct sales have no auctioneer; its licitação aberta charges 5% like an auction.
 const NO_AUCTIONEER = ['venda_online', 'venda_direta'];
 
 export function estimate(listing: Listing, settings: Settings): Estimate | null {
   const s = settings;
-  const { market, price: bid, kind } = listing;
+  const { price: bid, kind } = listing;
   const area = areaUsed(listing);
-  if (!market?.ppm2 || !bid || bid <= 0 || !area) return null;
+  const valued = valuation(listing, s);
+  if (typeof valued === 'string' || !bid || bid <= 0 || !area) return null;
 
   const share = (listing.share ?? 100) / 100;
-  const discount = market.basis === 'transaction' ? 0 : s.askingDiscount / 100;
-  // What the reference median says, and the cautious value the estimate uses.
-  const reference = market.ppm2 * area.m2 * (1 - discount) * share;
-  const marketValue = listing.appraisal ? Math.min(reference, APPRAISAL_CAP * listing.appraisal) : reference;
+  const marketValue = valued.value;
 
   const occupied = listing.occupancy === 'ocupado';
   const baseMonths = months(s.holdMonths, DEFAULTS.holdMonths, ...HOLD_RANGE);
@@ -197,6 +258,12 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
 
   return {
     marketValue,
+    valuation: {
+      ...valued,
+      // An error of e% is measured on the price paid, so the price paid is between these two.
+      low: marketValue / (1 + valued.err80 / 100),
+      high: marketValue / (1 - valued.err80 / 100),
+    },
     costs,
     totalCost,
     profit,
@@ -209,106 +276,52 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
     maxBidParts,
     room: maxBid - bid,
     redFlags,
-    ...judge(listing, area, reference, ratio),
+    ...judge(listing, area, valued, ratio),
   };
 }
 
-// From this (p75 − p25) / median on, the backtest's error is about twice the typical one (docs/market.md).
-export const WIDE_SPREAD = 0.5;
-
-// With no appraisal to check it, a narrow figure this many times the neighbourhood's median is not trusted.
-export const FAR_ABOVE_HOOD = 1.5;
-
 const reais = (v: number) => `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+const RANK: Confidence[] = ['baixa', 'media', 'alta'];
 
-const COMPARABLES: Partial<Record<NonNullable<Listing['market']>['level'], string>> = {
-  predio: 'no prédio',
-  rua: 'na rua',
-  faixa: 'no bairro e de tamanho parecido',
-};
-
-function judge(l: Listing, area: { m2: number; exact: boolean }, reference: number, ratio: number) {
-  // Set by market.py: `area` is the typical size in the reference sample (absent for some sources), `units` how
-  // many lots share this street number (only when there are many).
-  const m = l.market! as NonNullable<Listing['market']> & { area?: number; units?: number };
-  const low: string[] = [];
-  const mid: string[] = [];
+/** Every text here has its English in i18n.ts (REASONS). */
+function judge(l: Listing, area: { m2: number; exact: boolean }, v: Valuation, ratio: number) {
+  const m = l.market!;
   const flags = new Set(l.flags ?? []);
-  // A street or size-band figure is one of the neighbourhood, only narrower. It is published from 8 sales on, and
-  // the backtest's error does not fall with more of them, so the thresholds on the count do not apply to it.
-  const narrow = m.level === 'predio' || m.level === 'rua' || m.level === 'faixa';
-  const local = narrow || m.level === 'bairro';
-  const median = m.level === 'rua' ? 'a mediana da rua' : 'a mediana do bairro';
+  let confidence: Confidence = v.err <= ERROR_LIMITS.alta ? 'alta' : v.err <= ERROR_LIMITS.media ? 'media' : 'baixa';
+  const why: string[] = [];
+  /** Something the measured error does not see: it can only lower the label. */
+  const cap = (most: Confidence, text: string) => {
+    if (RANK.indexOf(most) < RANK.indexOf(confidence)) confidence = most;
+    why.push(text);
+  };
 
   if (flags.has('uso_e_posse') || flags.has('direitos'))
-    low.push('Vende-se posse ou direitos, não a propriedade: o preço de imóveis comuns não vale para isto.');
+    cap('baixa', 'Vende-se posse ou direitos, não a propriedade: o preço de imóveis comuns não vale para isto.');
   if ((l.share ?? 100) < 100 || flags.has('fracao'))
-    low.push('Só uma fração do imóvel está à venda: fração vale menos que a parte proporcional.');
-  if (ratio > 2) low.push('Retorno acima de 200%: quase sempre é dado errado. Confira a área e o preço.');
-
+    cap('baixa', 'Só uma fração do imóvel está à venda: fração vale menos que a parte proporcional.');
+  if (ratio > 2) cap('baixa', 'Retorno acima de 200%: quase sempre é dado errado. Confira a área e o preço.');
+  if (flags.has('area_divergente')) cap('baixa', 'As fontes divergem sobre a área.');
   if (m.units)
-    (m.units >= 10 ? low : mid).push(
-      m.level === 'predio'
-        ? `${m.units} imóveis à venda no mesmo endereço: tantos de uma vez podem não alcançar o preço das vendas anteriores.`
-        : `${m.units} imóveis à venda no mesmo endereço: ${median} pode não representar este prédio.`,
-    );
+    cap(m.units >= 10 && m.level !== 'predio' ? 'baixa' : 'media',
+      `${m.units} imóveis à venda no mesmo endereço: tantos de uma vez podem não alcançar o preço das vendas anteriores.`);
+  if (m.area && (area.m2 > 4 * m.area || area.m2 < m.area / 4))
+    cap('baixa', `Área de ${Math.round(area.m2)} m², muito diferente da típica do bairro (${m.area} m²).`);
+  // In the capital the registry's area and the advertised one are the same number for the same flat (docs/market-value.md).
+  if (!area.exact && l.city !== 'Rio de Janeiro') cap('media', 'Área privativa não informada: a conta usa a área total.');
 
-  let capped = '';
-  if (!l.appraisal) {
-    (local ? mid : low).push('Sem avaliação para conferir o valor estimado.');
-    const times = m.ppm2_hood ? m.ppm2 / m.ppm2_hood : 0;
-    if (times > FAR_ABOVE_HOOD)
-      low.push(
-        `Sem avaliação, e o preço de referência é ${times.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} vezes a mediana do bairro.`,
-      );
-  } else {
-    const times = reference / l.appraisal;
-    const shown = times.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-    if (times > APPRAISAL_CAP)
-      capped =
-        `Pela mediana valeria ${reais(reference)}, ${shown} vezes a avaliação. ` +
-        `A conta usa no máximo 1,2 vez a avaliação: ${reais(APPRAISAL_CAP * l.appraisal)}.`;
-    if (times > 1.6) low.push(capped);
-    else if (times > 1.3) mid.push(capped);
-    else if (times < 1 / 3) low.push('A mediana dá menos de um terço da avaliação: confira os dados.');
-    else if (times < 0.7) mid.push(`A mediana fica bem abaixo da avaliação (${shown} vez).`);
+  const measured = m.basis === 'transaction';
+  why.push(measured
+    ? `Em testes com vendas reais, metade das estimativas como esta errou até ${v.err}%, e 4 em cada 5, até ${v.err80}%.`
+    : `Aqui não há registro público de vendas para testar. Pela comparação com avaliações de bancos, conte com erro de ${v.err}% ou mais.`);
+  if (m.n !== undefined)
+    why.push(m.level === 'predio' ? `Vendas registradas neste prédio: ${m.n}.`
+      : m.level === 'rua' ? `Nenhum preço deste prédio; vendas registradas na rua: ${m.n}.`
+        : m.level === 'cidade' || m.level === 'regiao' ? `Sem preço do bairro; imóveis na amostra da cidade: ${m.n}.`
+          : `Poucas vendas nesta rua ou nenhuma; imóveis na amostra do bairro: ${m.n}.`);
+  if (!l.appraisal) why.push('Sem avaliação para conferir o valor estimado.');
+  else {
+    const text = `${measured ? 'As vendas' : 'Os anúncios'} apontam ${reais(v.reference)} e a avaliação diz ${reais(l.appraisal)}`;
+    why.push(v.gap > GAP.agree ? `${text}: estão longe uma da outra, e por isso a confiança cai.` : `${text}: o valor usado fica entre as duas.`);
   }
-
-  if (m.area && (area.m2 > 2 * m.area || area.m2 < m.area / 2))
-    low.push(`Área de ${Math.round(area.m2)} m², muito diferente da típica da amostra (${m.area} m²).`);
-  if (flags.has('area_divergente')) low.push('As fontes divergem sobre a área.');
-
-  if (!area.exact) {
-    if (l.kind === 'apartamento' || l.kind === 'comercial')
-      low.push('Área privativa não informada: a conta usa a área total, que inclui partes comuns.');
-    else mid.push('Área privativa não informada: a conta usa a área total.');
-  }
-
-  if (l.kind === 'terreno' && !local) low.push('Terreno avaliado pela mediana da cidade inteira.');
-  else if (m.level === 'regiao') low.push('Preço de referência de uma região ampla, não do bairro.');
-  else if (m.level === 'cidade') mid.push('Preço de referência da cidade inteira, não do bairro.');
-
-  if (l.kind === 'terreno') mid.push('Preço de terreno varia muito de um lote para outro.');
-  if (l.kind === 'comercial') mid.push('Preço de salas e lojas varia muito conforme o ponto.');
-
-  // Measured on registered sales only.
-  if (m.basis === 'transaction' && m.p25 && m.p75 && (m.p75 - m.p25) / m.ppm2 > WIDE_SPREAD)
-    mid.push(`Preços muito diferentes entre si: metade das vendas vai de ${reais(m.p25)} a ${reais(m.p75)} por m².`);
-
-  if (m.dominated) mid.push('Um só prédio tem mais da metade das vendas usadas na referência.');
-
-  if (m.n === undefined) mid.push('A fonte não informa quantos imóveis entraram na média.');
-  else if (narrow) {
-    // Enough by construction.
-  } else if (m.n < 10) low.push(`Só ${m.n} imóveis comparáveis.`);
-  else if (m.n < 30) mid.push(`Poucos imóveis comparáveis (${m.n}).`);
-
-  const confidence: Confidence = low.length ? 'baixa' : mid.length ? 'media' : 'alta';
-  const confidenceReasons =
-    confidence === 'alta'
-      ? [`${m.n} imóveis comparáveis do mesmo tipo ${COMPARABLES[m.level] ?? 'no bairro'}, área conhecida e valor compatível com a avaliação.`]
-      : [...low, ...mid];
-  // A capped value is always said, even when the gap is too small to lower the confidence.
-  if (capped && !confidenceReasons.includes(capped)) confidenceReasons.push(capped);
-  return { confidence, confidenceReasons };
+  return { confidence, confidenceReasons: why };
 }

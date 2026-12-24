@@ -5,7 +5,7 @@
 import SiteHeader from '../../../components/layout/SiteHeader.astro';
 import Legend from '../../../components/tools/leiloes/Legend.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import { DEFAULTS, RED_FLAGS, estimate } from '../../../lib/leiloes/estimate';
+import { DEFAULTS, ERROR_LIMITS, RED_FLAGS, estimate } from '../../../lib/leiloes/estimate';
 import { money, percent, number } from '../../../lib/leiloes/format';
 import { byId } from '../../../lib/leiloes/glossary';
 import { STRINGS } from '../../../lib/leiloes/i18n';
@@ -87,7 +87,7 @@ const figure = (id: keyof typeof shots) => shots[id].markers.map((m, i) => {
 // ---- the worked example (invented property) ----
 const example: Listing = {
   id: 'exemplo', kind: 'apartamento', neighbourhood: 'Tijuca', city: 'Rio de Janeiro', sources: [],
-  area_private: 70, price: 220000, appraisal: 400000, sale: 'leilao', occupancy: 'ocupado', debts: { iptu: 'vendedor' },
+  area_private: 70, price: 220000, sale: 'leilao', occupancy: 'ocupado', debts: { iptu: 'vendedor' },
   market: { ppm2: 6000, n: 2000, level: 'bairro', source: 'exemplo', ref: '2026-11', basis: 'transaction' },
 };
 const r = estimate(example, DEFAULTS)!;
@@ -366,7 +366,7 @@ const toc = [
       <section class="lx-sheet" id="estimativa">
         <h2>Como a estimativa funciona</h2>
         <p class="cf-lead"><b>Lucro = valor de mercado − todos os custos.</b></p>
-        <p>Exemplo inventado: apartamento de {example.area_private} m² na Tijuca, <b>ocupado</b>, avaliação de {brl(example.appraisal!)} e lance mínimo de {brl(example.price!)}. O edital diz que o IPTU atrasado não passa ao comprador e não fala do condomínio. Preço de referência: {brl(example.market!.ppm2)} por m².</p>
+        <p>Exemplo inventado: apartamento de {example.area_private} m² na Tijuca, <b>ocupado</b>, sem avaliação no anúncio e com lance mínimo de {brl(example.price!)}. O edital diz que o IPTU atrasado não passa ao comprador e não fala do condomínio. Preço de referência: {brl(example.market!.ppm2)} por m².</p>
 
         <svg class="cf-svg" viewBox={`0 0 300 ${steps.length * 46}`} role="img" aria-labelledby="calc-title calc-desc">
           <title id="calc-title">Do valor de mercado ao lucro</title>
@@ -416,17 +416,17 @@ const toc = [
         <ul>{Object.values(RED_FLAGS).map((flag) => <li>{flag}</li>)}</ul>
 
         <h3>A confiança</h3>
-        <p>Diz se os <b>dados de entrada</b> são bons. Não diz se o negócio é bom.</p>
+        <p>É o <b>erro medido</b> do valor de mercado. Testamos a conta em mais de 11 mil vendas registradas que ela não tinha visto. Confiança alta não quer dizer que o negócio é bom.</p>
         <dl class="cf-dl">
-          <div><dt>Alta</dt><dd>30 ou mais imóveis comparáveis do bairro, ou preço do prédio, da rua ou da faixa de tamanho (8 ou mais vendas); sem preços muito espalhados nem um prédio dominante; área privativa conhecida e valor estimado perto da avaliação.</dd></div>
-          <div><dt>Média</dt><dd>De 10 a 29 comparáveis, ou fonte que não diz quantos são; imóvel sem avaliação; vendas com preços muito diferentes entre si; um prédio com mais da metade das vendas usadas; preço da cidade e não do bairro; casa sem área privativa; terreno ou comercial; valor estimado mais de 1,3 vez a avaliação, ou abaixo de 0,7; de 5 a 9 imóveis à venda no mesmo endereço.</dd></div>
-          <div><dt>Baixa</dt><dd>Menos de 10 comparáveis (no preço do bairro ou da cidade); sem avaliação e com preço de prédio, rua ou faixa acima de 1,5 vez o do bairro; só uma fração, a posse ou direitos à venda; apartamento ou loja sem área privativa; área muito diferente da típica; terreno avaliado pelo preço da cidade; imóvel sem avaliação e sem preço do bairro; preço de uma região ampla; fontes que divergem sobre a área; valor estimado mais de 1,6 vez a avaliação, ou menos de um terço dela; 10 ou mais imóveis à venda no mesmo endereço; retorno acima de 200%.</dd></div>
+          <div><dt>Alta</dt><dd>Metade das estimativas como esta errou até {ERROR_LIMITS.alta}%. Quase sempre há vendas no próprio prédio.</dd></div>
+          <div><dt>Média</dt><dd>Metade errou até {ERROR_LIMITS.media}%. Há poucas vendas no prédio, ou vendas na mesma rua, ou só no bairro com uma avaliação que concorda.</dd></div>
+          <div><dt>Baixa</dt><dd>Metade errou até {ERROR_LIMITS.baixa}%. Também é baixa se está à venda só uma fração, a posse ou direitos, se as fontes divergem sobre a área, se há muitos imóveis à venda no mesmo endereço ou se o retorno passa de 200%.</dd></div>
         </dl>
-        <p>Por cautela, o valor de mercado nunca passa de 1,2 vez a avaliação. Quando esse limite entra em ação, a ferramenta avisa.</p>
-        <p>Sem área, sem preço ou sem preço de referência, não há estimativa.</p>
+        <p>Se o anúncio traz uma avaliação, o valor fica entre ela e as vendas parecidas. Se as duas diferem mais de 2,2 vezes, uma está errada, e não mostramos número.</p>
+        <p>Também não há estimativa sem área, sem preço, sem preço de referência, ou quando o erro medido passa de {ERROR_LIMITS.baixa}%.</p>
 
         <h3>De onde vem o preço por m²</h3>
-        <p>Na cidade do Rio, das vendas registradas no ITBI, quando existem. Em outros casos, de preços <b>pedidos</b> em anúncios, publicados como mediana ou média. Sobre preço pedido, a conta tira {pct(DEFAULTS.askingDiscount)} de desconto de negociação.</p>
+        <p>Na cidade do Rio, das vendas registradas no ITBI: o preço do bairro para aquele tamanho, ajustado pela rua e pelo prédio conforme as vendas de cada um. A conta não vê vista, andar nem estado do imóvel. Em outros casos, de preços <b>pedidos</b> em anúncios, publicados como mediana ou média. Sobre preço pedido, a conta tira {pct(DEFAULTS.askingDiscount)} de desconto de negociação.</p>
 
         <h3>As premissas padrão</h3>
         <p>Mudam em “Premissas”, na página dos imóveis, e ficam salvas no aparelho.</p>

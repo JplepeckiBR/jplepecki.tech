@@ -2,6 +2,7 @@
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
+import { noEstimate } from '../../../lib/leiloes/estimate';
 import { reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import { PHOTO_LABEL, PHOTO_NOTE, SEE_MAP, mapUrl, photoSource } from '../../../lib/leiloes/photos';
@@ -40,10 +41,6 @@ const CC_BY: Record<Lang, string> = {
 const SECTIONS = ['property', 'auction', 'return', 'risks', 'docs', 'sources'] as const;
 
 const signed = (value: number, lang: Lang) => `${value > 0 ? '+' : ''}${fmt.percent(value, lang, Math.abs(value) < 10 ? 1 : 0)}`;
-
-function noEstimateKey(item: Item): 'area' | 'price' | 'market' {
-  return !item.area ? 'area' : !item.listing.price ? 'price' : 'market';
-}
 
 /** "Recreio dos Bandeirantes", or what else places it. */
 export const placeName = (l: Listing, lang: Lang) => l.neighbourhood || l.city || t(lang, 'neighbourhoodUnknown');
@@ -116,7 +113,7 @@ function bids(item: Item, c: CardContext): HTMLElement {
     h('strong', {}, price ? fmt.money(price, lang) : t(lang, 'noPrice')));
   if (!est || !price) {
     return h('div', { class: 'lx-bids' }, minimum,
-      h('p', { class: 'lx-maxbid lx-maxbid--none' }, t(lang, `noEst_${noEstimateKey(item)}`)));
+      h('p', { class: 'lx-maxbid lx-maxbid--none' }, t(lang, `noEst_${noEstimate(item.listing, c.settings) ?? 'market'}`)));
   }
   const fits = est.maxBid >= price;
   const low = est.confidence === 'baixa';
@@ -391,7 +388,7 @@ function returns(item: Item, c: CardContext): Value[] {
   const l = item.listing;
   const { lang, estimate: est } = c;
   const change = h('button', { type: 'button', class: 'lx-btn', click: c.onSettings }, t(lang, 'changeAssumptions'));
-  if (!est) return [h('p', {}, t(lang, `noEstimate_${noEstimateKey(item)}`)), change];
+  if (!est) return [h('p', {}, t(lang, `noEstimate_${noEstimate(l, c.settings) ?? 'market'}`)), change];
   const money = (v: number) => fmt.money(v, lang);
   const m = l.market!;
   const reference = [
@@ -401,6 +398,13 @@ function returns(item: Item, c: CardContext): Value[] {
     m.ref && t(lang, 'refMonth', { v: m.ref }),
   ].filter(Boolean).join(' · ');
   const source = fmt.safeUrl(m.url);
+  const times = (v?: number) => v && signed((v - 1) * 100, lang);
+  const parts = m.ppm2_hood && [
+    t(lang, 'valueParts', { hood: money(m.ppm2_hood) }),
+    m.x_street && t(lang, 'partStreet', { v: times(m.x_street)! }),
+    m.x_building && t(lang, 'partBuilding', { v: times(m.x_building)! }),
+    m.hood && t(lang, 'pricedIn', { hood: m.hood }),
+  ].filter(Boolean).join(' · ');
 
   const table = h('table', { class: 'lx-costs' },
     h('tbody', {}, ...est.costs.filter((line) => line.amount > 0).map((line) => h('tr', { class: line.assumed ? 'is-assumed' : '' },
@@ -417,7 +421,9 @@ function returns(item: Item, c: CardContext): Value[] {
       h('p', { class: 'lx-estimate__tag' }, `${t(lang, 'estimate')} · `, term('confianca', lang, t(lang, `conf_${est.confidence}`))),
       rows({ ...l, origin: {} }, lang, [
         ['marketValue', `≈ ${money(est.marketValue)}`],
+        ['valueRange', `${money(est.valuation.low)} – ${money(est.valuation.high)}`],
         ['reference', h('span', { class: 'lx-long' }, `${reference} · `,
+          parts && `${parts} · `,
           source ? h('a', { href: source, target: '_blank', rel: 'noopener nofollow' }, `${m.source} ↗`) : m.source,
           // CC BY asks for the licence and for a note that the figure was changed.
           /CC BY 4\.0/.test(m.source) && h('span', {}, ' · ',
