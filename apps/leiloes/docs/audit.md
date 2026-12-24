@@ -11,6 +11,7 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 ### Em resumo
 
 - **Serve para achar e descartar imóveis. Não serve, sozinha, para decidir um lance.**
+- **Nenhum dos 9 imóveis que passavam na conta resistiu à leitura completa do edital.** 3 estavam errados e 6 eram duvidosos (seção 2).
 - **É mais fraca justo nos imóveis caros.** Dos 141 imóveis a partir de R$ 1 milhão, só 7 têm estimativa de confiança média ou alta.†
 - **Quase nada passa na conta.** Com as premissas padrão, 5 de 1.651 estimativas de confiança média ou alta têm lance mínimo dentro do lance máximo.†
 - **Os anúncios de leiloeiros têm erros.** 12% das datas e rodadas conferidas estavam erradas, e 4% dos lances mínimos. Confira os dois na página do leiloeiro.
@@ -72,6 +73,21 @@ Os juízes foram modelos de IA, com citação da página para cada valor certo d
 - **Dívidas:** faltavam em 8 de 20. Em um caso o sentido estava invertido: o anúncio diz que a dívida não sai do preço.
 - **LeilãoVip (43 imóveis) não foi medido:** o site pediu menos acessos.
 
+**Os imóveis que passam na conta**, lidos um a um com o edital inteiro (dados de 24/12/2026, 04:50 UTC, com as correções):
+
+| Quantos | O que o edital ou a matrícula diz |
+|---|---|
+| 2 | Alguém mora ou morava no imóvel. Ocupado, o lance máximo cai e a conta não fecha |
+| 1 | A avaliação será atualizada no dia do leilão, então o mínimo não é final |
+| 1 | Há recursos pendentes |
+| 1 | Cláusula de inalienabilidade ainda na matrícula |
+| 1 | Só um terço do imóvel foi penhorado |
+| 1 | Outra pessoa alega ter a posse |
+| 2 | Ocupação sem confirmação |
+
+Todos os 9 deixam de passar se estiverem ocupados. Em 5, a folga é menor que 3%, bem abaixo do erro da própria estimativa.
+**Passar na conta é um convite para ler o edital, não um sinal para dar lance.** A leitura foi feita por IA e não é parecer jurídico.
+
 **Preço de mercado**, testado em vendas de agosto a outubro de 2026 no Rio:
 
 | Caso | Erro mediano |
@@ -88,26 +104,27 @@ A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, os Top picks
 
 ### 3. O que falta, por valor para o comprador
 
-1. **Aviso de imóvel novo ou de preço que caiu.** Quase todos os concorrentes têm.
+1. **Alertas jurídicos do edital:** recursos, parte do imóvel, só direitos, cláusulas na matrícula, avaliação que vai mudar. Derrubaram a maioria dos imóveis que passavam na conta.
 2. **Ocupação confiável**, com o custo de desocupar. Hoje só contamos o tempo (12 meses).
-3. **Mais imóveis no alvo.** Entre R$ 4 e 15 milhões, há só 6 casas, apartamentos ou terrenos na Barra, Leblon e Ipanema.†
-4. **As vendas usadas como comparação**, uma por uma, para o comprador julgar.
-5. **Andamento do processo judicial**, com recursos que podem anular o leilão.
-6. **Resultado dos leilões passados:** por quanto vendeu, ou se ninguém comprou.
-7. **Mapa.**
-8. **Financiamento na conta.** Hoje a conta supõe pagamento à vista.
-9. **Anotações e favoritos em mais de um aparelho.** Hoje ficam só no navegador.
+3. **Aviso automático de imóvel novo ou de preço que caiu.** Quase todos os concorrentes têm. O Resumo já traz o texto, mas ninguém recebe.
+4. **Mais imóveis no alvo.** Entre R$ 4 e 15 milhões, há só 6 casas, apartamentos ou terrenos na Barra, Leblon e Ipanema.†
+5. **As vendas usadas como comparação**, uma por uma, para o comprador julgar.
+6. **Andamento do processo judicial**, com recursos que podem anular o leilão.
+7. **Resultado dos leilões passados:** por quanto vendeu, ou se ninguém comprou.
+8. **Mapa.**
+9. **Financiamento na conta.** Hoje a conta supõe pagamento à vista.
+10. **Anotações e favoritos em mais de um aparelho.** Hoje ficam só no navegador.
 
 ### 4. O que confunde ou sobra
 
-- **Retorno verde ao lado de "acima do máximo".** Um cartão pode dizer "+46% em 36 meses" e, ao mesmo tempo, que o lance não compensa. Os dois estão certos, porque a meta é maior, mas parece contradição. Mostrar só a folga no cartão e deixar o retorno para dentro.
-- **O "mínimo" do cartão é o da 2ª data**, mesmo antes da 1ª. Se alguém comprar na 1ª, esse preço nunca chega. Mostrar os dois.
-- **"Flip rápido" traz 340 imóveis†**, quase todos acima do lance máximo. Exigir a folga ou mudar o nome.
-- **"Alto padrão" é por bairro, não por preço.** Aparecem apartamentos de R$ 350 mil. Pôr um preço mínimo.
-- **"Confiança alta" fala dos dados, não do negócio.** Trocar por "dados completos".
-- **Controles demais antes do primeiro imóvel** no celular. Juntar ícones e bairros dentro de "Filtros".
-- **"Top picks" e "Flip"** são inglês numa página em português.
-- **Duas fileiras de ícones** pedem uma legenda. A de quem vende poderia ser só texto.
+O redesenho de 24/12/2026 já resolveu várias queixas: um veredito por imóvel, as duas datas com os dois preços, nomes em português e filtros num só lugar. Continua:
+
+- **"Cabem no seu lance máximo" promete demais**, pelo que mostra a seção 2. Dizer "passam na primeira conta". (Pedido feito.)
+- **Folga pequena não é folga.** Abaixo do erro da estimativa, devia aparecer como "perto". (Pedido feito.)
+- **"Alto padrão" é por bairro, não por preço.** Há apartamentos de R$ 325 mil. Pôr um preço mínimo.
+- **"Revenda rápida" traz centenas de imóveis**, quase todos acima do lance máximo.†
+- **Hoje e Resumo repetem** os mesmos melhores imóveis. Dá para juntar.
+- **Muitas premissas em Ajustes.** Reforma, prazo e meta mudam o resultado; as outras podiam ficar num "avançado".
 
 ### 5. Ideias novas, por valor contra esforço
 
@@ -163,6 +180,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 ### In short
 
 - **It is good for finding and ruling out properties. On its own, it is not good enough to decide a bid.**
+- **None of the 9 listings that passed the sum survived a full reading of the notice.** 3 were wrong and 6 doubtful (section 2).
 - **It is weakest exactly where prices are high.** Of the 141 listings at R$1 million or more, only 7 have a medium- or high-confidence estimate.†
 - **Almost nothing passes the sum.** With the default assumptions, 5 of 1,651 medium- or high-confidence estimates have a minimum bid within the maximum bid.†
 - **Auctioneer listings contain errors.** 12% of the dates and rounds checked were wrong, and 4% of the minimum bids. Check both on the auctioneer's page.
@@ -224,6 +242,21 @@ The judges were AI models, with a quote from the page for every correct auctione
 - **Debts:** missing in 8 of 20. In one case the meaning was reversed: the ad says the debt does not come out of the price.
 - **LeilãoVip (43 listings) was not measured:** the site asked for fewer requests.
 
+**The listings that pass the sum**, read one by one with the whole notice (data of 24 Dec 2026, 04:50 UTC, with the fixes):
+
+| How many | What the notice or registry says |
+|---|---|
+| 2 | Someone lives or lived there. If occupied, the maximum bid drops and the sum fails |
+| 1 | The appraisal will be updated on the auction day, so the minimum is not final |
+| 1 | Appeals are pending |
+| 1 | A clause against selling is still on the registry |
+| 1 | Only a third of the property was seized |
+| 1 | Someone else claims possession |
+| 2 | Occupancy could not be confirmed |
+
+All 9 stop passing if occupied. In 5 the margin is under 3%, well below the error of the estimate itself.
+**Passing the sum is a reason to read the notice, not a signal to bid.** The reading was done by AI and is not legal advice.
+
 **Market price**, tested on sales from August to October 2026 in Rio:
 
 | Case | Median error |
@@ -240,26 +273,27 @@ Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, Top 
 
 ### 3. What is missing, by value to a buyer
 
-1. **Alerts for new listings and price drops.** Nearly every competitor has them.
+1. **Legal warnings from the notice:** appeals, part shares, rights only, clauses on the registry, an appraisal that will change. They sank most of the listings that passed the sum.
 2. **Reliable occupancy**, with the cost of eviction. Today only the time is counted (12 months).
-3. **More properties in the target range.** Between R$4 and 15 million there are only 6 homes or plots in Barra, Leblon and Ipanema.†
-4. **The comparable sales themselves**, one by one, so the buyer can judge.
-5. **Progress of the court case**, including appeals that could void the auction.
-6. **Results of past auctions:** the sale price, or that nobody bought.
-7. **A map.**
-8. **Financing in the sum.** Today it assumes cash.
-9. **Notes and favourites on more than one device.** Today they stay in the browser.
+3. **Automatic alerts for new listings and price drops.** Nearly every competitor has them. The Resumo screen writes the text, but nobody receives it.
+4. **More properties in the target range.** Between R$4 and 15 million there are only 6 homes or plots in Barra, Leblon and Ipanema.†
+5. **The comparable sales themselves**, one by one, so the buyer can judge.
+6. **Progress of the court case**, including appeals that could void the auction.
+7. **Results of past auctions:** the sale price, or that nobody bought.
+8. **A map.**
+9. **Financing in the sum.** Today it assumes cash.
+10. **Notes and favourites on more than one device.** Today they stay in the browser.
 
 ### 4. What confuses or could go
 
-- **A positive return next to "above the maximum".** A card can say "+46% in 36 months" and also that the bid is not worth it. Both are right, because the goal is higher, but it looks like a contradiction. Show only the margin on the card and keep the return inside.
-- **The card's "minimum" is the second round's**, even before the first. If someone buys in the first round, that price never comes. Show both.
-- **"Flip rápido" returns 340 listings†**, nearly all above the maximum bid. Require the margin or rename it.
-- **"Alto padrão" goes by neighbourhood, not price.** Flats at R$350,000 appear. Add a price floor.
-- **"High confidence" is about the data, not the deal.** Call it "complete data".
-- **Too many controls before the first listing** on a phone. Move the icons and neighbourhoods into "Filters".
-- **"Top picks" and "Flip"** are English words on a Portuguese page.
-- **Two rows of icons** need a legend. The seller row could be plain text.
+The redesign of 24 Dec 2026 already solved several complaints: one verdict per listing, both dates with both prices, names in Portuguese and filters in one place. Still open:
+
+- **"Fit your maximum bid" promises too much**, given section 2. Say "pass a first calculation". (Requested.)
+- **A small margin is not a margin.** Below the estimate's own error it should read "close". (Requested.)
+- **"Alto padrão" goes by neighbourhood, not price.** It includes flats at R$325,000. Add a price floor.
+- **"Revenda rápida" returns hundreds of listings**, nearly all above the maximum bid.†
+- **Hoje and Resumo repeat** the same best listings. They could be merged.
+- **Too many assumptions in Ajustes.** Renovation, months and goal change the result; the rest could sit under "advanced".
 
 ### 5. New ideas, by value against effort
 
