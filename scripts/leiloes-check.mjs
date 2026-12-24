@@ -170,6 +170,7 @@ step('Hoje: how many fit, the best of them, the next auction, and a hint shown o
   const page = await visit({ ...HOME, hint: true });
   assert.match(await page.locator('[data-hoje] h1').innerText(), /Hoje há 1 imóvel que cabe no seu lance máximo/);
   assert.deepEqual(await page.locator('[data-hoje] .lx-list > li').evaluateAll((all) => all.map((li) => li.dataset.id)), ['aaaaaaaaaaaa']);
+  assert.match(await page.locator('[data-hoje]').innerText(), /só a primeira conta/);
   assert.equal(await page.locator('.lx-stat').count(), 3);
   assert.match(await page.locator('.lx-next').innerText(), /Próximo leilão[\s\S]*Leblon[\s\S]*10 jan, 11h/);
   await page.locator('.lx-hint button').click();
@@ -510,6 +511,13 @@ step('unknown occupancy: a listing that fits only if vacant is not green, and sa
   const vacant = await at(between);
   assert.equal(await mark(vacant), 'room');
   assert.equal(await vacant.locator('[data-occupied]').count(), 0, 'stated vacant');
+  assert.match(await unknown.locator('[data-check]').innerText(), /Confira antes[\s\S]*Quem mora lá/);
+  assert.doesNotMatch(await vacant.locator('[data-check]').innerText(), /Quem mora lá/);
+  const thin = await at(Math.round((await figure(vacant, 'max')) * 0.98));
+  assert.equal(await mark(thin), 'tight', 'less room than the value is usually off by');
+  const over = await at(max * 2);
+  assert.equal(await over.locator('[data-check]').isVisible(), false, 'nothing to check on what does not fit');
+  await Promise.all([thin, over].map((page) => page.context().close()));
   await Promise.all([cheap, unknown, vacant].map((page) => page.context().close()));
 });
 
