@@ -203,7 +203,7 @@ async function photoOf(card) {
 
 /** What the narration has words for. Its warnings are told; one it cannot explain rules the listing out. */
 const ALERTS = {
-  penhora_parcial: 'Atenção: a penhora, o bloqueio da Justiça, atinge só parte do imóvel.',
+  penhora_parcial: 'Atenção: a penhora, bloqueio da Justiça, só atinge parte do imóvel.',
   fracao: 'Atenção: está à venda só uma parte do imóvel.',
   direitos: 'Atenção: vendem-se direitos, não a propriedade.',
   acao_judicial: 'Atenção: há uma ação judicial sobre o imóvel.',
@@ -361,14 +361,14 @@ function script(f) {
   const resale = reais(f.resale);
   const area = Math.round(l.area_private || l.area_total);
   const house = l.kind === 'casa';
-  const sale = f.direct ? `É uma venda direta${l.modality === 'judicial' ? ' autorizada pela Justiça' : ''}: sem leilão, por proposta.`
+  const sale = f.direct ? `Venda direta${l.modality === 'judicial' ? ' autorizada pela Justiça' : ''}: sem leilão, por proposta.`
     : l.modality === 'judicial' ? 'É um leilão judicial: por ordem de um juiz.'
     : 'É um leilão extrajudicial: sem juiz, a pedido do credor.';
-  const court = l.modality === 'judicial' ? 'o valor fixado no processo' : 'o valor dado pelo vendedor';
+  const court = l.modality === 'judicial' ? 'Avaliação no processo' : 'Avaliação do vendedor';
   const occupancy = l.occupancy === 'livre' ? 'O anúncio diz que está desocupado.'
     : l.occupancy === 'ocupado' ? 'O anúncio diz que está ocupado.'
       // More months to sell, for getting someone out, is what lowers the maximum bid.
-      : `O anúncio não diz se está ocupado.${f.maximum[1] < f.maximum[0] ? ' Se houver alguém morando, o lance máximo cai.' : ' É preciso confirmar.'}`;
+      : `O anúncio não diz se está ocupado.${f.maximum[1] < f.maximum[0] ? ' Se houver alguém morando, o lance máximo cai.' : ''}`;
   const place = `${/^(Barra|Gávea|Lagoa)/.test(f.hood) ? 'na' : /^(Flamengo|Leblon|Recreio|Joá|Leme|Itanhangá)/.test(f.hood) ? 'no' : 'em'} ${f.hood}`;
   const trend = (a, b) => (b < a ? 'cai para' : b > a ? 'sobe para' : 'fica em');
   // Said once, at the first period whose maximum does not reach the minimum.
@@ -406,10 +406,9 @@ function script(f) {
   return [
     { id: 'problem', drawn: true, cues: [
       cue('p1', 'Antes de um lance, é preciso juntar anúncios, ler documentos e fazer contas.'),
-      cue('p2', 'É o trabalho que um intermediário faria.'),
     ] },
     { id: 'hoje', kicker: 'Hoje', cues: [
-      cue('h1', `Esta ferramenta faz boa parte dele ${f.morning ? 'toda manhã' : 'todo dia'}.`),
+      cue('h1', `Esta ferramenta faz boa parte disso ${f.morning ? 'toda manhã' : 'todo dia'}.`),
       cue('h2', `Este perfil: ${range(br)}, em ${hoods} bairros de alto padrão.`, `Este perfil: de ${words(from)} a ${words(to)} milhões de reais, em ${words(hoods)} bairros de alto padrão.`),
       cue('h3', `${n(f.followed, 'Um imóvel aberto', `${br(f.followed)} imóveis abertos`)}. ${f.fitting ? `${br(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo.'}${left}`,
         `${n(f.followed, 'Um imóvel aberto', `${words(f.followed)} imóveis abertos`)}. ${f.fitting ? `${words(f.fitting)} ${n(f.fitting, 'cabe', 'cabem')} no lance máximo.` : 'Hoje, nenhum cabe no lance máximo.'}${sayLeft}`),
@@ -423,19 +422,19 @@ function script(f) {
       cue('c1', sale),
       appraised ? cue('c2', `Avaliação de ${appraised}: ${appraisal.text}. Ela será atualizada, e o mínimo pode subir.`,
         `Avaliação de ${words(appraised)}: ${appraisal.say}. Ela será atualizada, e o mínimo pode subir.`)
-        : cue('c2', `Avaliação, ${court}: ${appraisal.text}.`, `Avaliação, ${court}: ${appraisal.say}.`),
+        : cue('c2', `${court}: ${appraisal.text}.`, `${court}: ${appraisal.say}.`),
       cue('c3', occupancy),
       ...(alarm ? [cue('c4', alarm)] : []),
     ] },
     { id: 'months', kicker: f.direct ? 'O máximo a pagar' : 'Lance máximo', cues: [
-      cue('s1', `${f.direct ? 'O máximo a pagar' : 'O lance máximo'} é o teto para render ${f.baseRate} ao mês${alert.text}.`,
-        `${f.direct ? 'O máximo a pagar' : 'O lance máximo'} é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
-      cue('s2', `É uma estimativa${f.confidence === 'baixa' ? ' de confiança baixa' : ''}: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.text}.`,
-        `É uma estimativa${f.confidence === 'baixa' ? ' de confiança baixa' : ''}: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.say}.`),
+      cue('s1', `${f.direct ? 'O máximo' : 'O lance máximo'} é o teto para render ${f.baseRate} ao mês${alert.text}.`,
+        `${f.direct ? 'O máximo' : 'O lance máximo'} é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
+      cue('s2', `${f.confidence === 'baixa' ? 'Confiança baixa' : 'É uma estimativa'}: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.text}.`,
+        `${f.confidence === 'baixa' ? 'Confiança baixa' : 'É uma estimativa'}: supõe ${f.renovation ? 'reforma e revenda' : 'revenda'} por ${resale.say}.`),
       level ? cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}, praticamente o mínimo. Não há folga para disputar.`,
         `Vendendo em ${words(f.months[0])} meses: ${max[0].say}, praticamente o mínimo. Não há folga para disputar.`)
-        : short ? cue('s3', `Parece barato, mas em ${f.months[0]} meses o teto é de ${max[0].text}, abaixo do ${floor}.`,
-        `Parece barato, mas em ${words(f.months[0])} meses o teto é de ${max[0].say}, abaixo do ${floor}.`)
+        : short ? cue('s3', `Vendendo em ${f.months[0]} meses, o teto é de ${max[0].text}, abaixo do ${floor}.`,
+        `Vendendo em ${words(f.months[0])} meses, o teto é de ${max[0].say}, abaixo do ${floor}.`)
         : cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}.`, `Vendendo em ${words(f.months[0])} meses: ${max[0].say}.`),
       level ? { ...cue('s4', `Se vender em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}.`,
         `Se vender em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}.`), arrives: f.months[1] }
@@ -445,13 +444,13 @@ function script(f) {
         `Se levar ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}${first === 2 ? ', abaixo do mínimo' : ''}.`), arrives: f.months[2] }
         : f.fitsUntil ? { ...cue('s5', `A conta só fecha vendendo em até ${f.fitsUntil} meses: ${max[2].text}.`,
         `A conta só fecha vendendo em até ${words(f.fitsUntil)} meses: ${max[2].say}.`), arrives: f.fitsUntil }
-        : f.never ? { ...cue('s5', `Em ${f.months[2]} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].text}. Em nenhum prazo a conta fecha.`,
-        `Em ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}. Em nenhum prazo a conta fecha.`), arrives: f.months[2] }
+        : f.never ? { ...cue('s5', `Em ${f.months[2]} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].text}. Nenhum prazo fecha a conta.`,
+        `Em ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}. Nenhum prazo fecha a conta.`), arrives: f.months[2] }
         : { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
     ] },
     { id: 'registry', kicker: 'Matrícula', cues: [
-      cue('m1', 'A matrícula é o registro do imóvel no cartório. O número fica aqui, coberto neste vídeo.'),
-      cue('m2', 'O botão Pedir matrícula leva ao site oficial dos cartórios.'),
+      cue('m1', 'A matrícula é o registro do imóvel no cartório.'),
+      cue('m2', 'O botão leva ao site oficial dos cartórios.'),
     ] },
     { id: 'close', drawn: true, cues: [
       cue('e1', 'Estimativas não são garantia.'),
@@ -699,7 +698,7 @@ const SCENES = {
     await c.until(0.3);
     await c.tap(await need('Pedir matrícula', screen.locator('[data-registry]')));
     const number = screen.locator('[data-section="auction"]').getByText(mask(byId.get(f.example).matricula), { exact: true }).first();
-    await point(c, at[0] + 2.6, number.locator('..'));
+    await point(c, at[0] + 1.4, number.locator('..'));
     await point(c, at[1] - 0.2, null);
     const order = await need('the link to the registry offices', screen.locator('[data-order="ready"]').getByRole('link', { name: /pedir matrícula/i }));
     // The tap is real, but the page stays: the link is told not to open.

@@ -2,6 +2,8 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
+**The video was filmed again on the buyer's profile (item 20); see `docs/video.md`.** What follows is the first version.
+
 **All three items are done.** The final video was recorded on the live site on 24 Dec 2026, 10:05 UTC, with the 06:59 data
 (88.4 s, 7.2 and 7.0 MB), after the neighbourhood filter learned to look at the city (PR 51). A reviewer who had not made it
 checked it twice. Nobody has judged the voice by ear.
