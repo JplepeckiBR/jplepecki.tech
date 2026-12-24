@@ -1,0 +1,848 @@
+{
+ "updated": "2026-12-23T23:58+00:00",
+ "listings": 5500,
+ "past": 337,
+ "merged": 450,
+ "fill": {
+  "area": 97.7,
+  "kind": 99.7,
+  "price": 99.9,
+  "dates": 12.9,
+  "occupancy": 5.2,
+  "bedrooms": 81.2,
+  "neighbourhood": 99.0,
+  "photo": 11.7
+ },
+ "sources": [
+  {
+   "name": "Alexandre Costa Leilões",
+   "ok": true,
+   "count": 20,
+   "open": 1,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 20,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Biasi Leilões",
+   "ok": true,
+   "count": 22,
+   "open": 9,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 22,
+   "fill": {
+    "area": 55.6,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 100.0,
+    "bedrooms": 22.2,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Caixa",
+   "ok": true,
+   "count": 5029,
+   "open": 5029,
+   "note": "arquivo da Caixa de 22/12/2026; o site não entregou a lista agora (Blocked)",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 5029,
+   "fill": {
+    "area": 99.9,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 5.9,
+    "occupancy": 1.6,
+    "bedrooms": 87.8,
+    "neighbourhood": 100.0,
+    "photo": 3.9
+   }
+  },
+  {
+   "name": "De Paula Leilões",
+   "ok": true,
+   "count": 6,
+   "open": 5,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 6,
+   "fill": {
+    "area": 60.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 20.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 80.0,
+    "photo": 60.0
+   }
+  },
+  {
+   "name": "Destak Leilões",
+   "ok": true,
+   "count": 10,
+   "open": 10,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 10,
+   "fill": {
+    "area": 80.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 10.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Edgar Carvalho",
+   "ok": true,
+   "count": 1,
+   "open": 1,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 1,
+   "fill": {
+    "area": 0.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Emgea",
+   "ok": false,
+   "count": 0,
+   "open": 0,
+   "note": "a Emgea suspendeu as ofertas; os 154 imóveis do RJ na página não estão à venda",
+   "last_ok": "",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Erika Maciel Leiloeira",
+   "ok": true,
+   "count": 0,
+   "open": 0,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Fabiano Ayupp",
+   "ok": true,
+   "count": 19,
+   "open": 19,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 19,
+   "fill": {
+    "area": 52.6,
+    "kind": 89.5,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 10.5,
+    "bedrooms": 0.0,
+    "neighbourhood": 89.5,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Façanha Leilões",
+   "ok": true,
+   "count": 0,
+   "open": 0,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Fidalgo Leilões",
+   "ok": true,
+   "count": 0,
+   "open": 0,
+   "note": "nenhum lote no RJ",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Franco Leilões",
+   "ok": true,
+   "count": 80,
+   "open": 79,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 80,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 100.0,
+    "bedrooms": 83.5,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Frazão Leilões",
+   "ok": true,
+   "count": 30,
+   "open": 0,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 30,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Grupo Lance",
+   "ok": true,
+   "count": 26,
+   "open": 26,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 26,
+   "fill": {
+    "area": 92.3,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 30.8,
+    "bedrooms": 23.1,
+    "neighbourhood": 96.2,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Gustavo Lourenço",
+   "ok": true,
+   "count": 20,
+   "open": 8,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 20,
+   "fill": {
+    "area": 100.0,
+    "kind": 87.5,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 62.5,
+    "bedrooms": 12.5,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "HD Leilões",
+   "ok": true,
+   "count": 3,
+   "open": 3,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 3,
+   "fill": {
+    "area": 33.3,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 33.3,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Lance no Leilão",
+   "ok": true,
+   "count": 13,
+   "open": 13,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 13,
+   "fill": {
+    "area": 15.4,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 0.0,
+    "occupancy": 84.6,
+    "bedrooms": 0.0,
+    "neighbourhood": 92.3,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Leilão Brasil",
+   "ok": true,
+   "count": 21,
+   "open": 21,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 21,
+   "fill": {
+    "area": 38.1,
+    "kind": 100.0,
+    "price": 90.5,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 9.5,
+    "neighbourhood": 85.7,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Leilões JÁ",
+   "ok": true,
+   "count": 1,
+   "open": 1,
+   "note": "1 lote(s) ilegíveis",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 1,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "MV Leilões",
+   "ok": true,
+   "count": 13,
+   "open": 13,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 13,
+   "fill": {
+    "area": 15.4,
+    "kind": 76.9,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 7.7,
+    "neighbourhood": 84.6,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Mega Leilões",
+   "ok": true,
+   "count": 53,
+   "open": 53,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 53,
+   "fill": {
+    "area": 96.2,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 98.1,
+    "occupancy": 83.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 96.2,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Mondaini Leilões",
+   "ok": true,
+   "count": 11,
+   "open": 9,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 11,
+   "fill": {
+    "area": 55.6,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 11.1,
+    "bedrooms": 22.2,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "NS Leilões",
+   "ok": true,
+   "count": 0,
+   "open": 0,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Nakakogue Leilões",
+   "ok": true,
+   "count": 103,
+   "open": 103,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 103,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 85.4,
+    "neighbourhood": 100.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "PW Leilões",
+   "ok": true,
+   "count": 119,
+   "open": 118,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 119,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 95.8,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Paulo Botelho",
+   "ok": true,
+   "count": 49,
+   "open": 48,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 49,
+   "fill": {
+    "area": 87.5,
+    "kind": 89.6,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 12.5,
+    "bedrooms": 16.7,
+    "neighbourhood": 87.5,
+    "photo": 83.3
+   }
+  },
+  {
+   "name": "Portal Bayit",
+   "ok": true,
+   "count": 0,
+   "open": 0,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  },
+  {
+   "name": "Portal Zuk",
+   "ok": true,
+   "count": 27,
+   "open": 25,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 27,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 96.0,
+    "dates": 36.0,
+    "occupancy": 96.0,
+    "bedrooms": 4.0,
+    "neighbourhood": 88.0,
+    "photo": 96.0
+   }
+  },
+  {
+   "name": "Portella Leilões",
+   "ok": true,
+   "count": 25,
+   "open": 24,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 25,
+   "fill": {
+    "area": 62.5,
+    "kind": 91.7,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 16.7,
+    "bedrooms": 25.0,
+    "neighbourhood": 75.0,
+    "photo": 91.7
+   }
+  },
+  {
+   "name": "Rafael Coutinho",
+   "ok": true,
+   "count": 140,
+   "open": 138,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 140,
+   "fill": {
+    "area": 79.7,
+    "kind": 98.6,
+    "price": 100.0,
+    "dates": 84.1,
+    "occupancy": 56.5,
+    "bedrooms": 11.6,
+    "neighbourhood": 89.1,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Rio Leilões",
+   "ok": true,
+   "count": 23,
+   "open": 23,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 23,
+   "fill": {
+    "area": 82.6,
+    "kind": 95.7,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 26.1,
+    "bedrooms": 8.7,
+    "neighbourhood": 82.6,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Rodrigo Costa",
+   "ok": true,
+   "count": 2,
+   "open": 2,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 2,
+   "fill": {
+    "area": 50.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 50.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Rymer Leilões",
+   "ok": true,
+   "count": 17,
+   "open": 17,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 17,
+   "fill": {
+    "area": 82.4,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 17.6,
+    "bedrooms": 23.5,
+    "neighbourhood": 88.2,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Schulmann Leilões",
+   "ok": true,
+   "count": 8,
+   "open": 7,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 8,
+   "fill": {
+    "area": 85.7,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 42.9,
+    "bedrooms": 28.6,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Seu Imóvel BB",
+   "ok": true,
+   "count": 19,
+   "open": 19,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 19,
+   "fill": {
+    "area": 10.5,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 0.0,
+    "occupancy": 84.2,
+    "bedrooms": 0.0,
+    "neighbourhood": 84.2,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Sevidanes Leiloeira",
+   "ok": true,
+   "count": 1,
+   "open": 1,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 1,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Silas e Anderson Leiloeiros",
+   "ok": true,
+   "count": 34,
+   "open": 14,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 34,
+   "fill": {
+    "area": 85.7,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 35.7,
+    "bedrooms": 21.4,
+    "neighbourhood": 92.9,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Silva Leilões",
+   "ok": true,
+   "count": 1,
+   "open": 1,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 1,
+   "fill": {
+    "area": 100.0,
+    "kind": 100.0,
+    "price": 100.0,
+    "dates": 100.0,
+    "occupancy": 100.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 100.0,
+    "photo": 100.0
+   }
+  },
+  {
+   "name": "Sindicato dos Leiloeiros RJ",
+   "ok": true,
+   "count": 341,
+   "open": 51,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 341,
+   "fill": {
+    "area": 82.4,
+    "kind": 100.0,
+    "price": 98.0,
+    "dates": 98.0,
+    "occupancy": 27.5,
+    "bedrooms": 19.6,
+    "neighbourhood": 88.2,
+    "photo": 74.5
+   }
+  },
+  {
+   "name": "Teles Leilões",
+   "ok": true,
+   "count": 0,
+   "open": 0,
+   "note": "",
+   "last_ok": "2026-12-23",
+   "last_ok_count": 0,
+   "fill": {
+    "area": 0.0,
+    "kind": 0.0,
+    "price": 0.0,
+    "dates": 0.0,
+    "occupancy": 0.0,
+    "bedrooms": 0.0,
+    "neighbourhood": 0.0,
+    "photo": 0.0
+   }
+  }
+ ],
+ "history": [
+  {
+   "updated": "2026-12-23T23:58+00:00",
+   "listings": 5500,
+   "past": 337,
+   "merged": 450,
+   "sources": {
+    "Alexandre Costa Leilões": 20,
+    "Biasi Leilões": 22,
+    "Caixa": 5029,
+    "De Paula Leilões": 6,
+    "Destak Leilões": 10,
+    "Edgar Carvalho": 1,
+    "Emgea": 0,
+    "Erika Maciel Leiloeira": 0,
+    "Fabiano Ayupp": 19,
+    "Façanha Leilões": 0,
+    "Fidalgo Leilões": 0,
+    "Franco Leilões": 80,
+    "Frazão Leilões": 30,
+    "Grupo Lance": 26,
+    "Gustavo Lourenço": 20,
+    "HD Leilões": 3,
+    "Lance no Leilão": 13,
+    "Leilão Brasil": 21,
+    "Leilões JÁ": 1,
+    "MV Leilões": 13,
+    "Mega Leilões": 53,
+    "Mondaini Leilões": 11,
+    "NS Leilões": 0,
+    "Nakakogue Leilões": 103,
+    "PW Leilões": 119,
+    "Paulo Botelho": 49,
+    "Portal Bayit": 0,
+    "Portal Zuk": 27,
+    "Portella Leilões": 25,
+    "Rafael Coutinho": 140,
+    "Rio Leilões": 23,
+    "Rodrigo Costa": 2,
+    "Rymer Leilões": 17,
+    "Schulmann Leilões": 8,
+    "Seu Imóvel BB": 19,
+    "Sevidanes Leiloeira": 1,
+    "Silas e Anderson Leiloeiros": 34,
+    "Silva Leilões": 1,
+    "Sindicato dos Leiloeiros RJ": 341,
+    "Teles Leilões": 0
+   },
+   "fill": {
+    "area": 97.7,
+    "kind": 99.7,
+    "price": 99.9,
+    "dates": 12.9,
+    "occupancy": 5.2,
+    "bedrooms": 81.2,
+    "neighbourhood": 99.0,
+    "photo": 11.7
+   },
+   "possible_duplicates": 1
+  }
+ ],
+ "possible_duplicates": 1,
+ "possible_duplicates_in_catalogues": 0,
+ "possible_duplicate_pairs": [
+  [
+   "11f018966afb",
+   "e8b903db0f81",
+   "matrícula"
+  ]
+ ]
+}
