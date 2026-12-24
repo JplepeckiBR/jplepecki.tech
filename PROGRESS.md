@@ -1,3 +1,26 @@
+# Leilões Screener: addendum (started 23 Dec 2026, 19:25, unattended)
+
+**Next step if this stops:** merge the open `leiloes/add-*` branches in the order of the table, then continue with the first row that is not "live".
+
+| # | Item | Before this run | State |
+|---|---|---|---|
+| 1 | Appraisal on every card | discount shown, appraisal only inside; 237 of 471 non-Caixa have one | in progress (`leiloes/add-data`) |
+| 2 | Matrícula: copy and one-tap request | number and cartório shown, no button | in progress (`leiloes/add-matricula`) |
+| 3 | Top picks and Flip rápido, with reasons | a flip preset existed, no Top picks, no reasons | in progress (`leiloes/add-engine`) |
+| 4 | Maximum bid | computed and shown inside, with a different formula; not on the card | in progress (`leiloes/add-engine`) |
+| 5, 9 | Sale-type icons, filters, legend | text and form filters only | in progress (`leiloes/add-icons`) |
+| 6 | Demo video | none | after 1–5 are live |
+| 7 | Everything on GitHub | v2 is merged | continuous |
+| 8 | Audit in PT and EN | none | last |
+
+## Decisions (addendum)
+
+- The two return formulas are unified on the one asked for: the red-flag premium is now added to the monthly hurdle, not to the total.
+- An auction whose page does not say judicial or extrajudicial gets the "?" icon. It is not guessed.
+- The refresh of 23 Dec was started by hand in another session. The first scheduled run is due at 08:40 UTC on 24 Dec.
+
+---
+
 # Leilões Screener v2 (started 23 Dec 2026, unattended)
 
 **Next step if this stops:** check that the workflow "leiloes-refresh" ran by itself (daily, 08:40 UTC), then point the README of `leiloes-screener` here.
