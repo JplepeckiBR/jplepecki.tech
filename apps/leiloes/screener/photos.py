@@ -279,6 +279,7 @@ def attach(records: list[dict], past: list[dict], client, folder: Path, seconds:
             records, client, files, checker.deadline, token, files.parent / "geo" / "cnefe" / INDEX)))
     for record in records:
         record["photo"] = stage(record)
+        (record.get("geo") or {}).pop("door", None)  # only for the street stage
     checker.save()
     counts = Counter(r["photo"] for r in records)
     first = [r["photos"][0] for r in records if r.get("photos")]
