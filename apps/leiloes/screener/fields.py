@@ -367,21 +367,37 @@ _REGISTRY = re.compile(
 # name notaries and court offices, so they count only right beside the property's matrícula.
 _CITY = r"(?!(?i:sob|n[º°.])\b)[A-ZÀ-Ü][\wÀ-ü]+(?:\s+(?:(?i:de|da|do|das|dos)\s+)?(?!(?i:sob)\b)[A-ZÀ-Ü][\wÀ-ü]+){0,3}"
 _OFFICE = (rf"(?<![\d.,])\b\d{{1,2}}\s*[º°ªo]\.?\s*(?i:of[íi]cio(?:\s+de\s+justi[çc]a)?|circunscri[çc][ãa]o)"
+           rf"(?:\s*\((?i:registro\s+de\s+im[óo]veis)\))?"
            rf"(?:\s+(?i:da\s+comarca\s+)?(?i:d[aeo])\s+{_CITY})?(?:\s*[/-]\s*RJ\b)?")
 _NUMBER = r"(?:(?i:n)\.?\s?[º°o]?\.?\s*)?\d[\d.]*\d(?:-[A-Z])?"
+# "... do Serviço Notarial e de Registro de Imóveis do 3º Ofício"
+_SERVICE = r"(?:(?i:servi[çc]o\s+(?:notarial|registral)(?:\s+e(?:\s+de)?\s+(?:registral|registro(?:\s+de\s+im[óo]veis)?|notarial))?)\s+(?i:do)\s+)?"
 _BESIDE_MATRICULA = (
     re.compile(rf"(?i:matr[íi]cula(?:d[oa])?)\s+(?:(?i:sob)\s+)?(?:(?i:o)\s+)?{_NUMBER}\s*,?\s*(?:(?i:expedida\s+pelo|junto\s+ao|d[oa]|no))\s+"
-               rf"(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?({_OFFICE})"),
-    re.compile(rf"(?i:matriculad[oa])\s+(?:(?i:junto)\s+)?(?i:ao|no)\s+(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?({_OFFICE})\s+(?i:sob)\b"),
+               rf"(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?{_SERVICE}({_OFFICE})"),
+    re.compile(rf"(?i:matriculad[oa])\s+(?:(?i:junto)\s+)?(?i:ao|no)\s+(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?{_SERVICE}({_OFFICE})\s*,?\s+(?i:sob)\b"),
 )
 _CIRCUMSCRIPTION = re.compile(rf"(?:(?i:registro\s+de\s+im[óo]veis)|\bRI\b|\bRGI\b)\s+(?i:da)\s+(\d{{1,2}}\s*ª\s*(?i:circunscri[çc][ãa]o)"
                               rf"(?:\s+(?i:de)\s+{_CITY})?(?:\s*/\s*RJ\b)?)")
+
+
+# Caixa's way, which other sites copy: "Matrícula: 469293 Ofício: 9."
+_NUMBERED_OFFICE = re.compile(r"\bmatr[íi]cula(?:\(s\))?\s*:\s*[\d.]+(?:-[A-Z])?\s+of[íi]cio\s*:\s*0?(\d{1,2})\b", re.I)
 
 
 def cartorio(text: str) -> str:
     text = " ".join(text.split())
     if m := _REGISTRY.search(text):
         return m.group(0)
+    if found := cartorio_beside(text):
+        return found
+    offices = {m.group(1) for m in _NUMBERED_OFFICE.finditer(text) if int(m.group(1))}
+    return f"{offices.pop()}º Ofício" if len(offices) == 1 else ""
+
+
+def cartorio_beside(text: str) -> str:
+    """The office named together with the matrícula, which is safe to take from a whole notice."""
+    text = " ".join(text.split())
     for pattern in (*_BESIDE_MATRICULA, _CIRCUMSCRIPTION):
         if found := {m.group(1) for m in pattern.finditer(text)}:
             return found.pop() if len(found) == 1 else ""

@@ -82,6 +82,7 @@ def complete(x: Listing, description: str = "", *notice: str) -> Listing | None:
     if x.share is None and (m := re.match(r"\s*1/([2-9])\b", x.title)):
         x.share = round(100 / int(m.group(1)), 2)
     finish(x, x.title, description)
+    x.cartorio = x.cartorio or fields.cartorio_beside(" . ".join(notice))
     for name, value in fields.debts(" . ".join(notice)).items():
         if getattr(x, name) in (None, ""):
             setattr(x, name, value)

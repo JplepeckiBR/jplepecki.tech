@@ -274,3 +274,16 @@ def test_matricula_keeps_its_letter(text, expected):
 def test_who_pays_the_debts(text, expected):
     found = fields.debts(text)
     assert (found.get("debt_iptu"), found.get("debt_condo")) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Matriculado no Cartório do 2º Ofício de Justiça (Registro de Imóveis) da Comarca de Campos dos Goytacazes, sob o nº 4.353",
+     "2º Ofício de Justiça (Registro de Imóveis) da Comarca de Campos dos Goytacazes"),
+    ("matriculado sob nº 10.621 do Serviço Notarial e de Registro de Imóveis do 3º Ofício de Macaé/RJ", "3º Ofício de Macaé/RJ"),
+    ("matrícula nº 3.402 do Serviço Notarial e Registral do 2º Ofício de Justiça de Resende/RJ.",
+     "2º Ofício de Justiça de Resende/RJ"),
+    ("IPTU: 351 Matrícula: 469293 Ofício: 9. FORMAS DE PAGAMENTO", "9º Ofício"),
+    ("Certidão do 3º Ofício de Notas.", ""),
+])
+def test_cartorio_beside_the_matricula(text, expected):
+    assert fields.cartorio(text) == expected
