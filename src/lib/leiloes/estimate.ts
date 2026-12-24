@@ -24,10 +24,12 @@ export const RED_FLAGS = {
   occupied: 'Imóvel ocupado',
   debts: 'Dívidas por conta do comprador ou não informadas',
   dispute: 'Há ação judicial sobre o imóvel',
+  elsewhere: 'Outra vara já levou este imóvel a leilão: confira o resultado',
   appeal: 'Há recurso pendente no processo',
   clause: 'A matrícula tem cláusula de inalienabilidade, sem baixa encontrada',
   possession: 'Outra pessoa diz ter a posse do imóvel',
   share: 'Só uma fração do imóvel está à venda',
+  partSeized: 'A penhora atinge só uma parte: confira o que está à venda',
   rights: 'Vende-se posse ou direitos, não a propriedade',
   areaMismatch: 'As fontes divergem sobre a área',
   priceMismatch: 'As fontes divergem sobre o preço',
@@ -215,10 +217,13 @@ function work(listing: Listing, settings: Settings): Estimate | null {
   if (occupied) redFlags.push(RED_FLAGS.occupied);
   if (debtRisk) redFlags.push(RED_FLAGS.debts);
   if (flags.has('acao_judicial')) redFlags.push(RED_FLAGS.dispute);
+  if (flags.has('outro_leilao')) redFlags.push(RED_FLAGS.elsewhere);
   if (flags.has('recurso_pendente')) redFlags.push(RED_FLAGS.appeal);
   if (flags.has('inalienabilidade')) redFlags.push(RED_FLAGS.clause);
   if (flags.has('posse_disputada')) redFlags.push(RED_FLAGS.possession);
   if (share < 1 || flags.has('fracao')) redFlags.push(RED_FLAGS.share);
+  // Not a partial sale: with several owners the whole property may be sold over one owner's share. The value is not scaled.
+  if (flags.has('penhora_parcial')) redFlags.push(RED_FLAGS.partSeized);
   if (flags.has('uso_e_posse') || flags.has('direitos')) redFlags.push(RED_FLAGS.rights);
   if (flags.has('area_divergente')) redFlags.push(RED_FLAGS.areaMismatch);
   if (flags.has('preco_divergente')) redFlags.push(RED_FLAGS.priceMismatch);

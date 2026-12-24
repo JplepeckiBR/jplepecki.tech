@@ -41,3 +41,32 @@ test('a stale file moves finished rounds on, and finished auctions out', () => {
   assert.equal(timing(l, '2027-02-01 00:00').past, true);
   assert.equal(timing({ ...base, price: 10, sale: 'venda_direta' }, '2027-02-01 00:00').past, false);
 });
+
+test('a direct sale in phases is judged by the phase on now, not by the cheaper one to come', () => {
+  const sale: Listing = { ...base, sale: 'venda_direta', price: 490, price_round: 2, rounds: [
+    { n: 1, start: '2027-01-02', date: '2027-01-07 08:00', min: 980 }, { n: 2, date: '2027-02-07 08:00', min: 490 }] };
+  const at = (now: string, l = sale) => { const { listing, next, past, phase } = timing(l, now); return { price: listing.price, round: listing.price_round, next, past, phase }; };
+  const later = { n: 2, min: 490, from: undefined, after: '2027-01-07 08:00' };
+  assert.deepEqual(at('2026-12-24 10:00'), { price: 980, round: 1, next: '2027-01-02', past: false, phase: { n: 1, opens: '2027-01-02', until: '2027-01-07 08:00', later } });
+  assert.deepEqual(at('2027-01-02 00:01'), { price: 980, round: 1, next: '2027-01-07 08:00', past: false, phase: { n: 1, opens: undefined, until: '2027-01-07 08:00', later } });
+  assert.deepEqual(at('2027-01-07 08:01'), { price: 490, round: 2, next: '2027-02-07 08:00', past: false, phase: { n: 2, opens: undefined, until: '2027-02-07 08:00', later: undefined } });
+  assert.equal(at('2027-03-01 00:00').phase, undefined);
+  // An auction still shows its cheaper date.
+  assert.equal(at('2027-01-03 00:00', { ...sale, sale: 'leilao' }).price, 490);
+});
+
+test('phases: ends, equal prices, no dates, no price', () => {
+  const at = (now: string, ...rounds: NonNullable<Listing['rounds']>) => timing({ ...base, sale: 'venda_direta', price: 5, price_round: 2, rounds }, now);
+  const phase = (...rounds: NonNullable<Listing['rounds']>) => at('2027-01-03 10:00', ...rounds).phase!;
+  assert.deepEqual(phase({ n: 1, date: '2027-01-07', min: 9 }, { n: 2, min: 5 }).later, { n: 2, min: 5, from: undefined, after: '2027-01-07' });
+  assert.deepEqual(phase({ n: 1, date: '2027-01-07', min: 9 }, { n: 2, start: '2027-01-10', min: 5 }).later, { n: 2, min: 5, from: '2027-01-10', after: undefined });
+  assert.equal(phase({ n: 1, min: 9 }, { n: 2, min: 5 }).later!.after, undefined);
+  assert.equal(phase({ n: 1, date: '2027-01-07', min: 9 }, { n: 2, date: '2027-02-07', min: 9 }).until, '2027-02-07');
+  assert.equal(phase({ n: 1, date: '2027-01-07', min: 9 }, { n: 2, date: '2027-01-05 08:00', min: 9 }).until, '2027-01-07', 'the latest end, not the last phase\'s');
+  assert.equal(phase({ n: 1, date: '2027-01-07', min: 9 }, { n: 2, date: '2027-01-07 08:00', min: 9 }).until, '2027-01-07');
+  assert.equal(phase({ n: 1, date: '2027-01-07', min: 9 }), undefined);
+  const unpriced = at('2027-01-03 10:00', { n: 1, date: '2027-01-07' }, { n: 2, min: 5 });
+  assert.deepEqual([unpriced.listing.price, unpriced.phase!.n, unpriced.phase!.later], [undefined, 1, undefined], 'no price is not the later price');
+  const early = at('2027-01-06 10:00', { n: 1, date: '2027-01-07', min: 9 }, { n: 2, start: '2027-01-05', min: 5 });
+  assert.deepEqual([early.listing.price, early.phase!.n], [5, 2], 'it has opened already');
+});

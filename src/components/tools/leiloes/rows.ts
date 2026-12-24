@@ -3,11 +3,11 @@ import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import type { Item } from '../../../lib/leiloes/filter';
 import { t } from '../../../lib/leiloes/i18n';
-import { PHOTO_LABEL, PHOTO_NOTE, photoSource } from '../../../lib/leiloes/photos';
+import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
-import { dateOf } from '../../../lib/leiloes/rounds';
+import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
-import { fits, verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
+import { doubts, fits, verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
 import { h } from './dom';
 
 export interface RowContext {
@@ -19,17 +19,67 @@ export interface RowContext {
 
 export const safePhotos = (l: Listing): string[] => [...new Set((l.photos ?? []).flatMap((u) => fmt.safeUrl(u) ?? []))].slice(0, 8);
 
-/** The first picture that loads, with its source written on it. */
+export function pin(): SVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, String(v));
+  for (const d of ['M12 22s-7-7.2-7-12.5a7 7 0 0 1 14 0C19 14.8 12 22 12 22z', 'M14.5 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z']) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/** The ring that marks the door on an aerial view centred on it. */
+export const ring = (url: string, l: Listing) => photoSource(url, l) === 'aerea' && spot(l)!.precision === 'numero' && h('span', { class: 'lx-ring', 'aria-hidden': 'true' });
+
+/** How long an aerial server gets before the next one is tried. */
+const LIMIT = 12_000;
+
+/**
+ * An image that answers once: loaded or failed. A `timed` one also fails after LIMIT on or near the screen;
+ * leaving the screen, or the page, stops the clock.
+ */
+export function picture(attrs: Record<string, string | number>, timed: boolean, loaded: () => void, failed: () => void): HTMLImageElement {
+  let over = false;
+  let clock = 0;
+  let watch: IntersectionObserver | undefined;
+  const settle = (then: () => void) => {
+    if (over) return;
+    over = true;
+    clearTimeout(clock);
+    watch?.disconnect();
+    then();
+  };
+  const img: HTMLImageElement = h('img', { ...attrs, load: () => settle(() => { img.classList.add('is-in'); loaded(); }), error: () => settle(failed) });
+  if (timed) {
+    watch = new IntersectionObserver((entries) => {
+      clearTimeout(clock);
+      if (entries[entries.length - 1].isIntersecting) clock = window.setTimeout(() => settle(() => { img.removeAttribute('src'); failed(); }), LIMIT);
+    }, { rootMargin: '200px' });
+    watch.observe(img);
+  }
+  return img;
+}
+
+/** The first picture that loads, with its source written on it; the aerial views after every photo, then a pin, which also waits behind each. */
 export function thumb(l: Listing, lang: Lang): HTMLElement {
   const box = h('span', { class: 'lx-thumb' });
+  const name = l.neighbourhood || l.city;
+  const placeholder = () => h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name));
   const show = ([src, ...others]: string[]) => {
-    if (!src) return void box.replaceChildren(h('span', {}, t(lang, 'noPhoto')));
+    if (!src) {
+      box.classList.add('lx-thumb--pin');
+      return void box.replaceChildren(placeholder());
+    }
     const source = photoSource(src, l);
-    box.replaceChildren(
-      h('img', { src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', error: () => show(others) }),
-      h('span', { class: 'lx-photo__source', title: PHOTO_NOTE[source][lang] }, PHOTO_LABEL[source][lang]));
+    const under = placeholder();
+    box.replaceChildren(under, picture({ src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }, source === 'aerea', () => {
+      under.remove();
+      box.append(...[ring(src, l), h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, thumbLabel(source, lang))].filter((node) => !!node));
+    }, () => show(others)));
   };
-  show(safePhotos(l));
+  show([...safePhotos(l), ...aerialUrls(l)]);
   return box;
 }
 
@@ -41,8 +91,12 @@ export function verdictNode(v: Verdict, lang: Lang): HTMLElement {
 /** "23 fev" never splits between lines. */
 const solid = (text: string) => text.replace(/ /g, '\u00a0');
 
+/** The same for prices and dates inside a longer text, which itself may wrap. */
+const solidDates = (text: string) => text.replace(/(R\$|\d) (?=\S)/g, '$1\u00a0');
+
 function when(item: Item, lang: Lang): string {
   if (item.past) return item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past');
+  if (item.phase) return solidDates(phaseText(item.phase, lang));
   // The day of the price shown, which may be the second date's; the property screen has both.
   const { date, round } = dateOf(item);
   return date || !round ? solid(fmt.dayShort(date, lang)) : t(lang, 'roundNoDay', { n: round });
@@ -50,16 +104,20 @@ function when(item: Item, lang: Lang): string {
 
 /** The very next date of a listing, for lists about what comes soon. */
 export function nextNote(item: Item, lang: Lang): string {
+  const occupied = item.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase();
+  if (item.phase) return [solidDates(phaseText(item.phase, lang)), occupied].filter(Boolean).join(' · ');
   const rounds = (item.listing.rounds ?? []).filter((r) => r.date);
   const round = rounds.find((r) => r.date === item.next);
   return [rounds.length > 1 && round && t(lang, 'roundShort', { n: round.n }), solid(fmt.dayShort(item.next, lang, true)),
-    item.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ');
+    occupied].filter(Boolean).join(' · ');
 }
 
 /** `note` replaces the line under the place, where a list has something of its own to say. */
 export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
   const l = item.listing;
   const { lang } = c;
+  const est = item.past ? null : c.estimate(item);
+  const doubt = item.past ? null : doubts(l, est, lang);
   const how = item.how === 'desconhecido' ? t(lang, `kind_${l.kind}`) : t(lang, `cap_${item.how}`);
   const link = h('a', { class: 'lx-row', href: `#${encodeURIComponent(l.id)}` },
     thumb(l, lang),
@@ -68,7 +126,8 @@ export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
       h('span', { class: 'lx-row__sub' }, note ?? [l.kind !== 'apartamento' && t(lang, `kind_${l.kind}`), how !== t(lang, `kind_${l.kind}`) && how, when(item, lang), l.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · '))),
     h('span', { class: 'lx-row__deal' },
       h('strong', {}, l.price ? fmt.short(l.price, lang) : t(lang, 'noPrice')),
-      !item.past && verdictNode(verdict(l, c.estimate(item)), lang)));
+      !item.past && verdictNode(verdict(l, est), lang)),
+    !!doubt?.text && h('span', { class: `lx-row__doubt${doubt.serious ? ' lx-row__doubt--serious' : ''}`, 'data-doubt': true }, doubt.text));
   link.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();
