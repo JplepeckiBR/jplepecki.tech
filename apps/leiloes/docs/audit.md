@@ -31,6 +31,11 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 | 29 imóveis do Itaú com o vendedor errado | Revisor independente | corrigido |
 | Um lançamento ditava o preço da rua inteira | Conferência manual da Prudente de Morais | corrigido |
 | O preço do próprio prédio era ignorado quando baixo; a regra previa 2,18 vezes o valor pago | Revisor independente e teste com vendas reais | corrigido |
+| Duas unidades do mesmo prédio poderiam ser juntadas pela correção de repetidos; não aconteceu nos dados | Revisor independente, com casos inventados | em correção |
+| Uma correção nossa trocou um mínimo certo de R$ 450 mil por R$ 300 mil; barrada antes de ir ao ar | Revisor independente, na página oficial | em correção |
+| Cartório de Minas Gerais numa casa da Barra; o erro está na página de origem | Conferência manual | em correção |
+| Fatos já conhecidos sumiam quando faltava tempo para reler documentos (27 valores) | Comparação antes e depois da atualização | em correção |
+| Ao juntar repetidos, o favorito e o link da cópia removida deixam de funcionar (até 12 imóveis) | Revisor independente | aberto |
 | Nove sites recusam os servidores do GitHub. Seus imóveis somem depois de 14 dias | Registro da atualização | aberto |
 | Dois imóveis repetidos: Av. Rio Branco 142 e Praia de Botafogo 384 (e talvez Rua Equador 43)† | Busca por endereço, área e preço iguais | aberto |
 
@@ -62,6 +67,11 @@ Os juízes foram modelos de IA, com citação da página para cada valor certo d
 - **Caixa:** nenhum erro ao copiar a lista. Isso não testa se a lista da Caixa está certa: as páginas dela pedem CAPTCHA e não são lidas.
 - **230 valores não puderam ser conferidos** e não contam como certos.
 
+**Sites novos**, medidos à parte: 34 imóveis de 6 sites, coletados em 24/12/2026, 03:31 UTC. Errados: 22 de 438 valores (5%). Faltando: 19 de 457 (4%).
+- **Datas:** 16 de 32 erradas. Em 9 delas, a ferramenta mostrava "28/12/2026" como data da venda, mas o site diz que é só uma referência, que vai mudando.
+- **Dívidas:** faltavam em 8 de 20. Em um caso o sentido estava invertido: o anúncio diz que a dívida não sai do preço.
+- **LeilãoVip (43 imóveis) não foi medido:** o site pediu menos acessos.
+
 **Preço de mercado**, testado em vendas de agosto a outubro de 2026 no Rio:
 
 | Caso | Erro mediano |
@@ -91,6 +101,7 @@ A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, os Top picks
 ### 4. O que confunde ou sobra
 
 - **Retorno verde ao lado de "acima do máximo".** Um cartão pode dizer "+46% em 36 meses" e, ao mesmo tempo, que o lance não compensa. Os dois estão certos, porque a meta é maior, mas parece contradição. Mostrar só a folga no cartão e deixar o retorno para dentro.
+- **O "mínimo" do cartão é o da 2ª data**, mesmo antes da 1ª. Se alguém comprar na 1ª, esse preço nunca chega. Mostrar os dois.
 - **"Flip rápido" traz 340 imóveis†**, quase todos acima do lance máximo. Exigir a folga ou mudar o nome.
 - **"Alto padrão" é por bairro, não por preço.** Aparecem apartamentos de R$ 350 mil. Pôr um preço mínimo.
 - **"Confiança alta" fala dos dados, não do negócio.** Trocar por "dados completos".
@@ -172,6 +183,11 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | 29 Itaú properties with the wrong seller type | Independent reviewer | fixed |
 | One new development set the price for its whole street | Manual check of Prudente de Morais | fixed |
 | A building's own low price was ignored; the rule predicted 2.18 times what was paid | Independent reviewer, then a test on real sales | fixed |
+| Two units in one building could be merged by the fix for repeats; it did not happen in the data | Independent reviewer, with made-up cases | being fixed |
+| One of our fixes changed a correct minimum of R$450,000 to R$300,000; stopped before going live | Independent reviewer, on the official page | being fixed |
+| A registry office in Minas Gerais for a house in Barra; the error is on the source page | Manual check | being fixed |
+| Known facts vanished when there was no time to re-read documents (27 values) | Comparing the data before and after a refresh | being fixed |
+| When repeats are merged, a favourite or link to the removed copy stops working (up to 12 listings) | Independent reviewer | open |
 | Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
 | Two repeated properties: Av. Rio Branco 142 and Praia de Botafogo 384 (and perhaps Rua Equador 43)† | Searching for equal address, area and price | open |
 
@@ -203,6 +219,11 @@ The judges were AI models, with a quote from the page for every correct auctione
 - **Caixa:** no errors copying its list. That does not test whether the list itself is right: its pages ask for a CAPTCHA and are not read.
 - **230 values could not be checked** and are not counted as correct.
 
+**New sites**, measured separately: 34 listings from 6 sites, collected on 24 Dec 2026 at 03:31 UTC. Wrong: 22 of 438 values (5%). Missing: 19 of 457 (4%).
+- **Dates:** 16 of 32 wrong. In 9 of them the tool showed "28/12/2026" as the sale date, but the site says it is only a reference, and it keeps moving.
+- **Debts:** missing in 8 of 20. In one case the meaning was reversed: the ad says the debt does not come out of the price.
+- **LeilãoVip (43 listings) was not measured:** the site asked for fewer requests.
+
 **Market price**, tested on sales from August to October 2026 in Rio:
 
 | Case | Median error |
@@ -232,6 +253,7 @@ Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, Top 
 ### 4. What confuses or could go
 
 - **A positive return next to "above the maximum".** A card can say "+46% in 36 months" and also that the bid is not worth it. Both are right, because the goal is higher, but it looks like a contradiction. Show only the margin on the card and keep the return inside.
+- **The card's "minimum" is the second round's**, even before the first. If someone buys in the first round, that price never comes. Show both.
 - **"Flip rápido" returns 340 listings†**, nearly all above the maximum bid. Require the margin or rename it.
 - **"Alto padrão" goes by neighbourhood, not price.** Flats at R$350,000 appear. Add a price floor.
 - **"High confidence" is about the data, not the deal.** Call it "complete data".

@@ -263,3 +263,104 @@ Each cell: wrong / missed / checked. A dot means nothing to check. At most 6 lis
 | 3cb8777d1b85 | Rymer Leilões | rounds | 1:2027-01-01 23:59=4500000 | no date (Em Breve) | placeholder date published |
 | 5d028ac53248 | Rymer Leilões | rounds | 1:2027-01-30 23:59=100000; 2:2027-01-30 08:00=100000 | 1:2026-05-02 08:00; 2:2027-01-30 | two rounds built on the second-phase date |
 | 066889f7f0c4 | Schulmann Leilões | rounds | 1:2027-02-04 11:30=318000; 2:2027-02-04 11:30=318000 | 1:2027-01-28 11:10-11:30; 2:2027-02-04 | round 1 given the end of the header range (04/02) instead of 28/01 |
+
+
+# Second check: the new sources
+
+
+Sample: 34 listings x 18 fields = 612 rows. Leiloeiro Público (LP) 15 of 121, Sold 8 of 31, D1Lance 6 of 16,
+Ricart 2, Fábio 2, Alexandro 1. LeilãoVip (43 listings, 31 linked first) is unmeasured: nothing was requested from it.
+Same rules as the first check. Every verdict was typed one by one with a verbatim quote; no defaults. One judge, no independent second judge.
+Rates: wrong = wrong/(correct+wrong); missed = missed/(correct+wrong+missed). Unverifiable is never counted correct.
+**Every per-source figure rests on a small sample** (at most 15 listings).
+
+| source | rows | correct | wrong | missed | absent | unverifiable | wrong rate | miss rate |
+|---|---|---|---|---|---|---|---|---|
+| all | 612 | 416 | 22 | 19 | 143 | 12 | 22/438 | 19/457 |
+| Leiloeiro Público | 270 | 179 | 15 | 7 | 66 | 3 | 15/194 | 7/201 |
+| Sold | 144 | 104 | 2 | 5 | 33 | 0 | 2/106 | 5/111 |
+| D1Lance | 108 | 76 | 1 | 6 | 24 | 1 | 1/77 | 6/83 |
+| Fábio | 36 | 21 | 2 | 1 | 7 | 5 | 2/23 | 1/24 |
+| Ricart | 36 | 26 | 2 | 0 | 5 | 3 | 2/28 | 0/28 |
+| Alexandro | 18 | 10 | 0 | 0 | 8 | 0 | 0/10 | 0/10 |
+
+| field | wrong | missed |
+|---|---|---|
+| price / price_round | 1/34 each | 0/34 |
+| rounds | 16/32 | 2/34 |
+| debts | 1/12 | 8/20 |
+| cartorio | 0/24 | 4/28 |
+| matricula | 0/29 | 2/31 |
+| neighbourhood | 0/28 | 2/30 |
+| occupancy | 0/15 | 1/16 |
+| area_total | 1/21 | 0/21 |
+| photos | 2/32 | 0/32 |
+| appraisal, kind, city, address, area_private, bedrooms, modality, seller | 0 | 0 |
+
+9 of the 16 wrong `rounds` are only the placeholder date (below). The page does print it; it is counted wrong because we show it as
+the sale date. Without that judgement: rounds 7/32, all fields 13/438.
+
+### Leiloeiro Público questions
+**28/12/2026 is not a closing date. It is a rolling reference date** (PGFN "Comprei" direct sale, venda 22.190).
+- Page: "Data: | Até 28/12/2026". Terms on the same page: "As datas descritas para Compra ou Proposta(s) são referenciais e poderão
+  sofrer alterações sem prévios avisos, prevalecendo sempre as datas vigentes na Plataforma Comprei PGFN".
+- Archived copies of lot pages (web.archive.org) always showed a date 0-3 days after the capture: captured 30/04/2025 "Até 30/04/2025";
+  09/10/2025 "11/10/2025"; 18/11/2025 "21/11/2025"; 15/01/2026 "16/01/2026"; 18/04/2026 "20/04/2026"; 09/06/2026 "10/06/2026".
+  Six captures of four lots.
+- The edital gives no sale date; it says a good stays on Comprei for at most 360 days, and in the first 30 days of proposals nothing
+  below appraisal closes.
+- In the data: 112 of 121 LP listings carry 2026-12-28 (71 as their only date, 41 with a second round added from another site).
+- **judicial + venda_direta is right**: page header "22.190 (Judicial; Venda Direta; Online)".
+- **The page speaks of no rounds.** It has one "Proposta Mínima". `price_round 1` was counted correct only as "the only price".
+- Statuses differ: several pages say "Instruir" instead of "Em Venda Direta (aberto na Plataforma Comprei)" (e.g. a235a660ea4f).
+  Whether those accept offers yet could not be checked: comprei.pgfn.gov.br needs JavaScript.
+
+### Listings on two or more sites
+- Sample (13 multi-site): price agrees with the first link 13/13; date agrees 12/13. 6e78aeeab326 shows 17/02 14:00, the first link
+  has 18/02 (proposals run 17/02 to 18/02).
+- Agreeing on the headline is not the whole story: 5 LP-first listings and d3898267c781 also show a "round 2" taken from another
+  site's closing date, which the first link does not mention.
+- Whole data set, stored values only (pages not opened): 433 multi-site listings. 101 of the 118 that link Caixa first show a price
+  lower than the one stored for Caixa (the other site's second round; Caixa's record has only one price). 6 show a date the first
+  link's record does not have.
+
+### Photos (lead plus up to two more viewed)
+- No lead picture is a bare banner or logo.
+- All 14 sampled LP Comprei listings, and d3898267c781, lead with a real street or site picture under a large auctioneer promo
+  overlay (logo, name, slogan) covering the middle. Marked illustrative by the source. Counted correct.
+- Lead is a satellite map, counted wrong: 5d028ac53248 (labelled map), 9c3e5aed4de1 (file name contains "mapa_lote").
+- 403eda1c4a41: annotated aerial view; its second photo link is dead.
+
+### Systematic bugs
+1. Placeholder date as sale date. bc861cca13fb: "Até 28/12/2026".
+2. Another site's closing date added as round 2. 588669d9aec1: our 01/08/2027 comes from the second site; the LP page has no rounds.
+3. D1Lance debts never read, 6/6. d763a197c5ae: "os débitos do imóvel são do comprador"; f51ba0b6fc77: "o imóvel é vendido livre de
+   débitos". In the data 13 of 16 D1Lance listings have no debts.
+4. LP matrícula with a letter suffix drops matrícula and registry office, 2/15. 5660c5c2ea45: "Matrícula | 36524-A";
+   42e069b52f8f: "238272BB".
+5. Sold second praça dropped. 3f2a654398a2: "Fechamento: 08/jan/2027 ... R$ 159.938,36"; we show R$ 319.876,72, round 1.
+6. Registry office under "RGI:" or "Cartório:" on Sold not read (3f2a654398a2, becc55b58dfd). becc55b58dfd also lacks occupancy
+   although the page says "Status da Ocupação: OCUPADO".
+
+### Other findings
+- a42c35f12670 (Fábio): condo debt is inverted. We say the seller pays; edital: "Eventuais dívidas relativas a cotas condominiais
+  não se sub-rogam no preço". Serious, one case.
+- a42c35f12670 also lists four direct-sale cycles (07/01, 08/01, 25/01, 10/02); we show one.
+- 403eda1c4a41: buyer pays IPTU and condo ("despesas propter rem ... responsabilidade exclusiva do COMPRADOR"); field empty.
+- 57dc4327214a: page says "Metragem construída 122", our 112 is the edital's figure.
+- d3898267c781: the Ricart page shows appraisal 8.500.000,00 and closing 14/05/2027; the first link shows 1.700.000,00.
+- LP debts (not counted as misses, the page text names no IPTU): the Comprei edital says IPTU and condo are paid out of the price,
+  but only 3 of 14 sampled listings show it.
+- Four Sold "Tomada de preço" lots carry a lower `currentMinBid` in the site's data than the price shown (e.g. 01b56612af35:
+  200.000 vs 250.000). We match the displayed price field; what the lower number means was not established.
+
+### Not checked
+- LeilãoVip: all of it, including LeilãoVip-hosted photos on merged listings.
+- Fábio lot pages (lot data sits in a database that robots.txt disallows): judged from the auction API, edital and matrícula;
+  a42c35f12670 photos refused (host's robots.txt).
+- Comprei platform pages (JavaScript only). Sold matrícula attachments were not opened.
+- Sold is a JavaScript site: judged from its public offer API, not the rendered page.
+- alexandroleiloeiro, ricartleiloes, fabioleiloes and d1lance have robots.txt rules against named AI crawlers; the project's client
+  ignores AI-only rules by the owner's documented decision.
+
+Scripts, verdict sources and page cache: `new/`. The cache holds raw pages that contain personal data; delete it when done.
