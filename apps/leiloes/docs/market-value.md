@@ -161,8 +161,8 @@ agosto–outubro (coluna "Modelo" da tabela acima).
 
 | Bairro | Abertos | Com estimativa | R$/m² antes | R$/m² depois | Lance máximo mediano antes | depois | Erro em apartamentos: bairro → modelo |
 |---|--:|--:|--:|--:|--:|--:|---|
-| Leblon | 4 | 2 | 53.704 | 40.114 | 7.533.202 | 5.433.998 | 18% → 14% |
-| Ipanema | 5 | 4 | 22.911 | 30.623 | 1.451.682 | 1.391.533 | 27% → 16% |
+| Leblon | 4 | 2 | 37.567 | 30.614 | 4.194.070 | 3.136.772 | 18% → 14% |
+| Ipanema | 5 | 4 | 21.306 | 24.560 | 1.059.602 | 1.005.543 | 27% → 16% |
 | Lagoa | 2 | 1 | 16.515 | 19.121 | 1.669.818 | 1.973.598 | 18% → 13% |
 | Gávea | 1 | 1 | 13.963 | 15.569 | 1.710.141 | 1.958.248 | 24% → 10% |
 | Jardim Botânico | 0 | 0 | – | – | – | – | 19% → 15% |
