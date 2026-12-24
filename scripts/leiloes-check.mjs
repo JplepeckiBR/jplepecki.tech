@@ -269,6 +269,7 @@ await step('an opened listing: sections, safe links, text stays text, settings a
   assert.match(await card.innerText(), /matrícula/);
   assert.match(await card.innerText(), /não informado: verificar no edital/);
   assert.match(await card.locator('.lx-photo').first().innerText(), /sem foto/);
+  assert.equal(await card.locator('.lx-photo__source, .lx-gallery img').count(), 0); // a photo that fails leaves no label behind
   const before = await card.locator('.lx-return strong').innerText();
   await card.getByRole('button', { name: 'Mudar premissas' }).click();
   await page.locator('[data-settings] [name="renovationPerM2"]').fill('9000');

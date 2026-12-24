@@ -11,16 +11,20 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
-from .common import company, finish, keep, photos, plain
+from .common import company, finish, illustrative, keep, photos, plain, street_address
 from .suporte import _embedded, _number, next_page
 
 # name: (home page, search filter)
 SITES = {
     "Leilão Brasil": ("http://www.leilaobrasil.com.br", "uf=RJ&"),
     "Façanha Leilões": ("https://www.facanhaleiloes.com.br", ""),  # its state filter finds nothing
+    "Alexandro Leiloeiro": ("https://www.alexandroleiloeiro.com.br", "uf=RJ&"),  # its search is empty: read from the home page
+    "Ricart Leilões": ("https://www.ricartleiloes.com.br", ""),
 }
 MAX_PAGES = 40
 _LOT = re.compile(r'href="((?:https?://[^"/]+)?/eventos/leilao/[^"]*?/lote/\d+/[^"#?]+)"')
+_EVENT = re.compile(r'href="((?:https?://[^"/]+)?/eventos/leilao/\d+/[^"#?]+)"')
+_LOT_PATH = re.compile(r"/eventos/leilao/[^\s\"'/?&]+/lote/\d+/[^\s\"'?&#<]+")
 _NOT_PROPERTY = re.compile(r"\b(veiculo|placa|chassi|renavam|motocicleta|caminhao|sucata|bombas?|mobilia|itens|equipamentos?|maquinas?)\b")
 
 
@@ -32,6 +36,14 @@ def discover(client, base: str, query: str) -> list[str]:
         lots.update(dict.fromkeys(new))
         if not new or not next_page(html, page):
             break
+    if not lots:  # the home page shows every auction, and an auction page names its lots
+        events = dict.fromkeys(urljoin(base, h) for h in _EVENT.findall(client.get(f"{base}/")))
+        for url in events:
+            if not _NOT_PROPERTY.search(text.norm(url).replace("-", " ")):
+                try:
+                    lots.update(dict.fromkeys(urljoin(base, p.replace("%25", "%")) for p in _LOT_PATH.findall(client.get(url))))
+                except Missing:
+                    continue
     return list(lots)
 
 
@@ -65,6 +77,9 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
     body = soup.get_text("\n", strip=True)
     heading = soup.select_one("h1")
     title = (bem.get("siteTitulo") or plain(heading) or leilao.get("titulo") or "").strip()
+    own = plain(lote.get("descricao") or "")
+    if not bem.get("siteTitulo") and len(own) < 120 and (k := text.kind(own)) != text.kind(title) and k in text.norm(title):
+        title = own  # an auction of several lots: the page's heading names them all
     description = plain(bem.get("siteDescricao") or "") or _section(body, "Descrição", "Observações|Formas de pagamento")
     notes = _section(body, "Observações", "Formas de pagamento|Histórico de Lances|Envie sua Proposta")
     flat = text.norm(f"{title} {description[:300]}")
@@ -117,12 +132,18 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
                 x.registry_url = urljoin(url, href)
     pictures = [u for u in pictures if re.search(r"suporteleiloes.*/(?:bens/\d+|lotes/imagens)/", u)]
     x.photos = photos(pictures)
+    x.photos_illustrative = illustrative(body)
     # A later revaluation is written below the first one, each with its month.
     valuations = re.findall(r"Avalia[çc][ãa]o\s*:?\s*R\$\s*([\d.]+,\d{2})\s*\((\w+)/(\d{4})\)", f"{description} {notes} {body}")
     if valuations:
         latest = max(valuations, key=lambda v: (int(v[2]), _month(v[1])))
         x.appraisal = fields.number(latest[0])
-    return finish(x, title, description, notes)
+    if x.appraisal and x.price_1 and abs(x.appraisal - 10 * x.price_1) < 0.01:
+        x.appraisal = None  # exactly ten times the minimum: a zero too many, seen on Ricart
+    finish(x, title, description, notes)
+    if not x.address:  # the auction's heading or the first line of the text may hold it
+        x.address = next((a for t in (leilao.get("titulo") or "", description[:200]) if (a := street_address(t))), "")
+    return x
 
 
 def scrape(client, source: str) -> tuple[list[Listing], int, str]:

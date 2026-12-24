@@ -14,7 +14,8 @@ import httpx
 
 USER_AGENT = "leiloes-screener/0.1 (personal research tool)"
 MAX_BYTES = 40 * 1024 * 1024
-# A site that shuts these out does not want automated AI-built readers. This tool is one.
+# Rules that shut out only these are not about this tool, a personal scraper that names itself honestly (the owner's
+# decision, 23 Dec 2026). They are noted in Client.names_ai; a rule for every robot, or for us, still applies.
 AI_CRAWLERS = {"claudebot", "claude-web", "claude-user", "claude-searchbot", "anthropic-ai", "gptbot",
                "chatgpt-user", "oai-searchbot", "ccbot"}
 
@@ -72,6 +73,7 @@ class Client:
         self.http = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=40, follow_redirects=True)
         self._robots: dict[str, RobotFileParser] = {}
         self._robots_lock = threading.Lock()
+        self.names_ai: dict[str, str] = {}  # host -> an AI crawler its robots.txt shuts out
         self._last = _LastRequest()
 
     def _fetch(self, url: str, data: dict | None = None) -> httpx.Response:
@@ -98,7 +100,8 @@ class Client:
             if parts.netloc not in self._robots:
                 r = self._fetch(f"{parts.scheme}://{parts.netloc}/robots.txt")
                 rp = RobotFileParser()
-                rp.ai_ban = bans_ai(r.text) if r.status_code == 200 else ""
+                if r.status_code == 200 and (named := bans_ai(r.text)):
+                    self.names_ai[parts.netloc] = named
                 if r.status_code in (401, 403, 429) or r.status_code >= 500:
                     rp.parse(["User-agent: *", "Disallow: /"])
                     rp.refused = r.status_code
@@ -106,8 +109,6 @@ class Client:
                     rp.parse(r.text.splitlines() if r.status_code == 200 else [])
                 self._robots[parts.netloc] = rp
             rp = self._robots[parts.netloc]
-        if rp.ai_ban:
-            raise Blocked(f"robots.txt of {parts.netloc} shuts out AI crawlers ({rp.ai_ban})")
         if status := getattr(rp, "refused", 0):
             raise Blocked(f"{parts.netloc} refused us its robots.txt (HTTP {status})")
         if not rp.can_fetch(USER_AGENT, url):
@@ -116,9 +117,7 @@ class Client:
     def _allowed(self, url: str) -> bool:
         try:
             self._check(url)
-        except Blocked as e:
-            if "AI crawlers" in str(e):
-                raise
+        except Blocked:
             return False
         return True
 

@@ -186,3 +186,28 @@ test('Caixa caps the condominium debt the buyer pays at 10% of the appraisal', (
   const debts = { iptu: 'vendedor' as const, condo: 'parcial' as const, condo_amount: 200_000 };
   assert.equal(cost(run({ seller: 'Caixa', debts }), 'debts'), 90_000);
 });
+
+test('a street or size-band figure is at least as good as a neighbourhood one', () => {
+  const market = { ppm2: 12_000, n: 9, source: 'teste', ref: '2026-11', basis: 'transaction' as const };
+  const at = (level: 'rua' | 'faixa' | 'bairro', extra = {}) =>
+    estimate({ ...base, appraisal: 1_000_000, price: 800_000, market: { ...market, level, ...extra } }, DEFAULTS)!;
+  assert.equal(at('bairro').confidence, 'baixa'); // 9 comparables
+  for (const level of ['rua', 'faixa'] as const) assert.equal(at(level).confidence, 'alta');
+  assert.match(at('rua').confidenceReasons[0], /na rua/);
+  const wide = at('rua', { p25: 8_000, p75: 15_000 });
+  assert.equal(wide.confidence, 'media');
+  assert.match(wide.confidenceReasons[0], /Preços muito diferentes/);
+  assert.equal(at('rua', { p25: 10_000, p75: 15_000 }).confidence, 'alta');
+});
+
+test('a narrow figure far above the neighbourhood needs an appraisal, and a dominated group is never alta', () => {
+  const market = { ppm2: 30_000, ppm2_hood: 18_000, n: 20, level: 'rua' as const, source: 'teste', ref: '2026-11', basis: 'transaction' as const };
+  const bare = estimate({ ...base, appraisal: undefined, price: 1_500_000, market }, DEFAULTS)!;
+  assert.equal(bare.confidence, 'baixa');
+  assert.ok(bare.confidenceReasons.some((r) => r.includes('vezes a mediana do bairro')));
+  const near = estimate({ ...base, appraisal: undefined, price: 1_500_000, market: { ...market, ppm2_hood: 25_000 } }, DEFAULTS)!;
+  assert.equal(near.confidence, 'media');
+  const sound = { ...base, appraisal: 2_400_000, price: 1_500_000, market };
+  assert.equal(estimate(sound, DEFAULTS)!.confidence, 'alta');
+  assert.equal(estimate({ ...sound, market: { ...market, dominated: true } }, DEFAULTS)!.confidence, 'media');
+});

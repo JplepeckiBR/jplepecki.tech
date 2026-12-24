@@ -18,7 +18,7 @@ The single agreement between scrapers, pipeline, return estimate and page.
 - **No personal data.** Never export names, CPF or contacts of debtors, owners or occupants, nor raw text
   that may hold them. Case number, matrícula number and company names (bank, auctioneer) are fine.
 - **Links** are exported only when they start with `https://` or `http://`. Photos are links, never copies.
-- **Blocked sources** (403, CAPTCHA, login, robots.txt, or rules naming AI crawlers) are skipped and logged.
+- **Blocked sources** (403, CAPTCHA, login, or a robots.txt rule that covers us) are skipped and logged.
 
 ## One record in `leiloes.json`
 
@@ -46,11 +46,12 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `financing` `fgts` | `true` or `false`; absent when not stated |
 | `matricula` `cartorio` `case_number` | Registry and court references. `cartorio` keeps the source's spelling |
 | `registry_office` | `{office, city}`, `cartorio` normalised: `9º Ofício de Registro de Imóveis`, `2º Ofício de Justiça` (towns where it registers property) or `1ª Circunscrição de Registro de Imóveis`. Only when the ordinal and the town are certain: the ordinal must be an office of that town (the list in `matricula.md`), or 1 to 3 where there is no list. A `cartorio` that names no town takes the listing's only in the capital (offices 1º to 12º) |
-| `photos` | Up to 6 links |
+| `photos` | Up to 6 links, Caixa's last. The page writes the source on each one (`src/lib/leiloes/photos.ts`) |
+| `photos_illustrative` | Those of `photos` whose site says they are only illustrative |
 | `edital_url` `registry_url` | Documents |
 | `furnished` `luxury` | `true` only when the text says so |
 | `flags` | Red flags: `fracao` `uso_e_posse` `direitos` `acao_judicial` `area_divergente` `preco_divergente` `data_divergente` |
-| `market` | `{ppm2, n, level, source, ref, basis, url}`. `ppm2` R$/m²; `level` `bairro`, `cidade` or `regiao`; `n` number of comparables, absent when the source does not publish it; `ref` reference month `YYYY-MM`; `area` the typical size in the reference sample, `units` the number of lots on sale at the same street number; `basis` `asking` (advertised prices) or `transaction` (prices paid, no asking discount applied); `url` source page; always for the listing's own property type. See `market.md` |
+| `market` | `{ppm2, n, level, source, ref, basis, url}`. `ppm2` R$/m²; `level` `predio` (the listing's own building, flats only), `rua` (the listing's street, at its size band when that has enough sales), `faixa` (neighbourhood and size band), `bairro`, `cidade` or `regiao`; `rua` and `faixa` exist only in the city of Rio, from registered sales (`predio` and `rua` for flats only, `faixa` for flats and houses); `ppm2_hood` the neighbourhood's median when one of these replaced it; `dominated` true when one building has more than half of the sales of the group; `p25`/`p75` quartiles of R$/m² of the same sample, where the source gives them; `n` number of comparables, absent when the source does not publish it; `ref` reference month `YYYY-MM`; `area` the typical size in the reference sample, `units` the number of lots on sale at the same street number; `basis` `asking` (advertised prices) or `transaction` (prices paid, no asking discount applied); `url` source page; always for the listing's own property type. See `market.md` |
 | `sources` | `[{name, url, price_1, price_2, date_1, date_2}]`, one per place it was found |
 | `origin` | `{field: provenance}`, only for values that are not from `anuncio` |
 | `first_seen` | Date it first appeared here |
