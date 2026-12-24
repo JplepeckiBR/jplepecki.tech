@@ -45,10 +45,15 @@ const open = [
 ];
 const data = (listings) => JSON.stringify({ updated: new Date().toISOString(), caixa_date: '2026-12-21', sources: [{ name: 'Fonte A', ok: true, count: listings.length }, { name: 'Fonte B', ok: false, count: 0 }], listings });
 
+// Stands in for every picture that loads: a plain 16:10 street plan.
+const STUB = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#7d8a72"/><path d="M0 120h640M260 0v400" stroke="#cfc9bb" stroke-width="36"/></svg>' };
+const CITY = 'pgeo3.rio.rj.gov.br';
+const ESRI = 'services.arcgisonline.com';
+
 const browser = await chromium.launch();
 const problems = [];
 
-async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-list] > li', listings = open, changes, hint = false, budget = { min: 0, max: 1e9 } } = {}) {
+async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-list] > li', listings = open, changes, hint = false, budget = { min: 0, max: 1e9 }, down = [], prepare } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 700 });
   context.setDefaultTimeout(10000);
   const page = await context.newPage();
@@ -61,6 +66,8 @@ async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-lis
     body: data(route.request().url().includes('passados') ? [flat('gggggggggggg', { rounds: [{ n: 1, date: '2020-05-05', min: 1500000 }] })] : listings),
   }));
   await page.route('https://example.invalid/**', (route) => route.abort());
+  for (const host of [CITY, ESRI, 'fotos.invalid']) await page.route(`https://${host}/**`, (route) => (down.includes(host) ? route.abort() : route.fulfill(STUB)));
+  await prepare?.(page);
   await page.goto(url);
   await page.locator(ready).first().waitFor();
   return page;
@@ -414,7 +421,7 @@ step('a property: safe links, text stays text, nothing empty is listed, settings
   const text = await detail(page).innerText();
   assert.match(text, /matrícula/);
   assert.doesNotMatch(text, /não informad[oa](?! *:?.*(IPTU|Ocupação))\s*$/m, 'no line only to say there is nothing');
-  assert.match(await page.locator('.lx-hero-photo').innerText(), /sem foto/);
+  assert.match(await page.locator('.lx-hero-photo').innerText(), /sem imagem/);
   assert.equal(await page.locator('.lx-photo__source').count(), 0); // a photo that fails leaves no label behind
   const max = async () => Number(await page.locator('[data-max]').getAttribute('data-max'));
   const before = await max();
@@ -802,6 +809,169 @@ step('on a phone the deals are in sight, the tabs stay put, and nothing hides be
   assert.ok(Math.abs(tabs.y + tabs.height - 844) < 1);
   assert.ok(last.y + last.height <= 844 + 1 && last.height > 64, 'the footer can be read');
   assert.equal(await page.locator('.skip-link').evaluate((el) => el.getBoundingClientRect().bottom < 0), true, 'the skip link waits for the keyboard');
+  await page.context().close();
+});
+
+const at = (precision = 'numero', source = 'cadastro') => ({ geo: { lat: -22.984, lon: -43.223, precision, source } });
+const broken = ['https://example.invalid/a.jpg', 'https://example.invalid/b.jpg'];
+
+step('when every photo fails the address is shown from above, credited, and Esri stands in for the city', async () => {
+  for (const [down, host, credit] of [[[], CITY, /Imagem: Prefeitura do Rio \/ IPP, 2025/], [[CITY], ESRI, /Imagem: Esri, Vantor, Earthstar Geographics e comunidade GIS/]]) {
+    for (const width of [320, 1440]) {
+      const listings = [one({ photos: broken, ...at('numero', 'nominatim') })];
+      const page = await visit({ width, url: `${PAGE}?p=tudo`, listings, down });
+      const thumb = row(page).locator('.lx-thumb');
+      await thumb.locator(`img[src*="${host}"].is-in`).waitFor();
+      assert.equal(await thumb.locator('.lx-photo__source').innerText(), 'aérea');
+      assert.ok(await thumb.locator('.lx-photo__source').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)) >= 9);
+      assert.equal(await thumb.locator('.lx-ring').count(), 1);
+      assert.equal(await thumb.locator('.lx-photo__source').evaluate((el) => el.scrollWidth <= el.clientWidth), true, 'the label is whole');
+      await row(page).locator('a').click();
+      const hero = page.locator('.lx-hero-photo');
+      await hero.locator(`img[src*="${host}"].is-in`).waitFor();
+      assert.equal(await hero.locator('.lx-photo__source').innerText(), 'vista aérea');
+      assert.equal(await hero.locator('img').count(), 1);
+      assert.equal(await hero.locator('.lx-ring').count(), 1);
+      const written = await page.locator('.lx-credit').innerText();
+      assert.match(written, credit);
+      assert.match(written, /Vista aérea do endereço/);
+      assert.match(written, /Posição: © OpenStreetMap contributors/);
+      await healthy(page, `aerial ${width}`);
+      await page.context().close();
+    }
+  }
+  const near = await property(one(at('proximo')));
+  await near.locator('.lx-hero-photo img.is-in').waitFor();
+  assert.equal(await near.locator('.lx-ring').count(), 0, 'no door is marked when the position is approximate');
+  assert.match(await near.locator('.lx-credit').innerText(), /posição é aproximada/);
+  await near.context().close();
+});
+
+step('no photo and no aerial view: a pin and the place, never a grey box', async () => {
+  for (const [extra, down] of [[{}, []], [at('bairro'), []], [at(), [CITY, ESRI]]]) {
+    const listings = [one({ photos: broken, address: 'Rua Um, 10', ...extra })];
+    const page = await visit({ url: `${PAGE}?p=tudo`, listings, down });
+    const thumb = row(page).locator('.lx-thumb');
+    await row(page).locator('.lx-thumb--pin svg').waitFor();
+    assert.equal((await thumb.innerText()).trim(), 'Leblon');
+    assert.equal(await thumb.locator('img, .lx-photo__source').count(), 0);
+    await row(page).locator('a').click();
+    const none = page.locator('.lx-hero-photo__none');
+    await none.locator('svg').waitFor();
+    assert.match(await none.innerText(), /Ainda sem imagem deste imóvel[\s\S]*ver no mapa/);
+    assert.equal(await page.locator('.lx-credit').isVisible(), false);
+    await healthy(page, 'pin');
+    await page.context().close();
+  }
+});
+
+step('Street View from the door, marked when approximate, and the map search without a position', async () => {
+  for (const [precision, approximate] of [['numero', false], ['proximo', true], ['rua', true]]) {
+    const page = await property(one({ address: 'Rua Um, 10', ...at(precision) }));
+    const button = page.getByRole('link', { name: 'Ver no Street View' });
+    assert.equal(await button.getAttribute('href'), 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-22.984,-43.223');
+    assert.equal(await page.locator('.lx-street', { hasText: 'posição aproximada' }).count(), approximate ? 1 : 0);
+    await healthy(page, `street view ${precision}`);
+    await page.context().close();
+  }
+  for (const extra of [{}, at('bairro')]) {
+    const page = await property(one({ address: 'Rua Um, 10', ...extra }));
+    assert.equal(await page.getByRole('link', { name: 'Ver no Street View' }).count(), 0);
+    await unfold(page, 'property');
+    assert.match(await section(page, 'property').getByRole('link', { name: 'ver no mapa' }).getAttribute('href'), /maps\/search/);
+    await page.context().close();
+  }
+});
+
+step('a stage the page does not know is only a photo, and a street photo is credited', async () => {
+  for (const [stage, label, credit] of [['ainda_nao_existe', 'foto', ''], ['predio', 'prédio', ''], ['rua', 'rua', 'Foto da rua: Mapillary, CC BY-SA 4.0']]) {
+    const url = 'https://fotos.invalid/mapillary-987.jpg';
+    const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one({ photos: [url], photo_sources: { [url]: stage } })] });
+    await row(page).locator('.lx-photo__source').waitFor();
+    assert.equal(await row(page).locator('.lx-photo__source').innerText(), label);
+    await row(page).locator('a').click();
+    assert.equal(await page.locator('.lx-hero-photo .lx-photo__source').innerText(), label);
+    await page.locator('.lx-hero-photo img.is-in').waitFor();
+    assert.equal((await page.locator('.lx-credit').textContent()), credit);
+    if (credit) {
+      assert.deepEqual(await page.locator('.lx-credit a[target="_blank"][rel="noopener nofollow"]').evaluateAll((all) => all.map((a) => a.href)),
+        ['https://www.mapillary.com/app/?pKey=987', 'https://creativecommons.org/licenses/by-sa/4.0/']);
+    }
+    await page.context().close();
+  }
+});
+
+step('when Esri has nothing that fine, a wider view is the last try', async () => {
+  const page = await property(one({ city: 'Niterói', ...at('numero') }), {
+    prepare: (p) => p.route(`https://${ESRI}/**`, (route) => (route.request().url().includes('size=400,250') ? route.fulfill({ status: 500 }) : route.fallback())),
+  });
+  await page.locator('.lx-hero-photo img[src*="size=640,400"].is-in').waitFor();
+  assert.equal(await page.locator('.lx-hero-photo .lx-ring').count(), 1);
+  assert.match(await page.locator('.lx-credit').innerText(), /Imagem: Esri/);
+  await page.context().close();
+});
+
+step('a picture that fails late leaves the reader on the one in view', async () => {
+  const photos = ['a', 'b', 'c'].map((name) => `https://late.invalid/${name}.jpg`);
+  for (const [view, seen] of [[2, 'c'], [1, 'c']]) {
+    let held;
+    const page = await property(one({ photos }), {
+      prepare: (p) => p.route('https://late.invalid/**', (route) => { if (route.request().url().endsWith('b.jpg')) held = route; else return route.fulfill(STUB); }),
+    });
+    const strip = page.locator('.lx-swipe');
+    await strip.evaluate((el, i) => { el.scrollLeft = i * el.clientWidth; }, view);
+    await strip.locator('a').nth(view).focus();
+    while (!held) await page.waitForTimeout(50);
+    await held.abort();
+    await page.waitForFunction(() => document.querySelectorAll('.lx-swipe > a').length === 2);
+    await page.waitForTimeout(200);
+    const now = await strip.evaluate((el) => {
+      const slide = el.children[Math.round(el.scrollLeft / el.clientWidth)];
+      return { seen: slide.getAttribute('href').slice(-5, -4), focused: document.activeElement === slide };
+    });
+    assert.deepEqual(now, { seen, focused: true }, `in view: ${view}`);
+    await strip.locator('img.is-in').nth(1).waitFor();
+    assert.deepEqual(await strip.locator('.lx-photo__source').allInnerTexts(), ['1 de 2 · anúncio', '2 de 2 · anúncio']);
+    await page.context().close();
+  }
+});
+
+step('a picture that never answers: a pin while waiting, no label, and the next aerial view after 12 s', async () => {
+  const listings = Array.from({ length: 30 }, (_, i) => ({ ...one(at()), id: `hung000000${String(i).padStart(2, '0')}` }));
+  const page = await visit({
+    url: `${PAGE}?p=tudo`, listings,
+    prepare: async (p) => {
+      // Counts the 12 s clocks that are running.
+      await p.addInitScript(() => {
+        const [set, clear] = [window.setTimeout.bind(window), window.clearTimeout.bind(window)];
+        window.clocks = new Set();
+        window.setTimeout = (run, ms, ...rest) => {
+          const id = set((...args) => { window.clocks.delete(id); run(...args); }, ms, ...rest);
+          if (ms === 12000) window.clocks.add(id);
+          return id;
+        };
+        window.clearTimeout = (id) => { window.clocks.delete(id); clear(id); };
+      });
+      await p.route(`https://${CITY}/**`, () => {});
+    },
+  });
+  const first = cards(page).first().locator('.lx-thumb');
+  const last = cards(page).last().locator('.lx-thumb');
+  await first.locator('.lx-pin svg').waitFor();
+  assert.equal(await first.locator('.lx-photo__source, .lx-ring').count(), 0);
+  await first.locator(`img[src*="${ESRI}"].is-in`).waitFor({ timeout: 20000 });
+  assert.equal(await first.locator('.lx-photo__source').innerText(), 'aérea');
+  assert.equal(await first.locator('.lx-pin').count(), 0);
+  assert.match(await last.locator('img').getAttribute('src'), new RegExp(CITY), 'off screen, the clock has not started');
+  await cards(page).nth(10).locator('a').click();
+  const hero = page.locator('.lx-hero-photo');
+  await hero.locator('.lx-under svg').waitFor();
+  assert.equal(await hero.locator('.lx-photo__source').isVisible(), false);
+  await page.waitForFunction(() => window.clocks.size === 1); // the hero's: the hidden list's have stopped
+  await page.goBack();
+  await cards(page).first().waitFor();
+  await go(page, 'ajustes');
+  await page.waitForFunction(() => window.clocks.size === 0);
   await page.context().close();
 });
 
