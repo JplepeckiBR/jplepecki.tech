@@ -914,6 +914,11 @@ step('on a phone the deals are in sight, the tabs stay put, and nothing hides be
   const [last, tabs] = [await page.locator('.site-footer').boundingBox(), await page.locator('.lx-tabs').boundingBox()];
   assert.ok(Math.abs(tabs.y + tabs.height - 844) < 1);
   assert.ok(last.y + last.height <= 844 + 1 && last.height > 64, 'the footer can be read');
+  const from = await page.locator('.lx-pictures-from').boundingBox();
+  assert.ok(from.y + from.height <= tabs.y, 'the credit of the pictures can be read');
+  await cards(page).first().locator('a').first().click();
+  await page.locator('.lx-hero-photo').waitFor();
+  assert.ok(!(await page.locator('.lx-pictures-from').isVisible()), 'a property has its own credits, and no line under its fixed bar');
   assert.equal(await page.locator('.skip-link').evaluate((el) => el.getBoundingClientRect().bottom < 0), true, 'the skip link waits for the keyboard');
   await page.context().close();
 });

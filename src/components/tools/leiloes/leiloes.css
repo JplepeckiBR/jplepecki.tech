@@ -130,6 +130,8 @@
 
 .lx-pictures-from { margin-top: 24px; }
 .lx-pictures-from a { color: inherit; }
+/* A property credits its own pictures, and its fixed bar would cover this line. */
+@media (max-width: 799px) { .lx[data-open-listing] .lx-pictures-from { display: none; } }
 
 /* ---- explore ---- */
 .lx-explore__top { display: flex; flex-direction: column; gap: 10px; }
