@@ -244,8 +244,7 @@ def share_on_sale(text: str) -> float | None:
 
 
 _FLAGS = (
-    ("direitos", r"penhora\s+(?:em\s+\d\D{0,3}?grau\s+)?(?:sobre\s+os\s+|dos\s+)direitos\s+(?:[àa]\s+compra|aquisitivos)|"
-                 r"direitos?\s+e\s+a[çc](?:[ãa]o|[õo]es)\b|direitos?\s+aquisitivos|\bnua[- ]propriedade|"
+    ("direitos", r"direitos?\s+e\s+a[çc](?:[ãa]o|[õo]es)\b|direitos?\s+aquisitivos|\bnua[- ]propriedade|"
                  r"\bdireitos\s+(?:sobre|ao\s+im[óo]vel|do\s+im[óo]vel|heredit[áa]rios|possess[óo]rios)|"
                  r"\bdireitos\s+d[oa]s?\s+(?:devedora?\s+fiduci|fiduciante|promitente\s+comprador|compromiss[áa]ri)"),
     ("uso_e_posse", r"\buso\s+e\s+(?:da\s+)?posse\b|\bdireitos?\s+(?:de|à)\s+posse\b|\bapenas\s+a\s+posse\b"),
@@ -297,6 +296,10 @@ _ALL_CLEARED = re.compile(
 # The wording of the federal Comprei platform.
 _COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[^.]{0,120}?desembara[çc]ado\s+e\s+livre\s+de\s+"
                               r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)
+
+
+def comprei_cleared(text: str) -> bool:
+    return bool(_COMPREI_CLEARED.search(text))
 
 
 _TOPIC = {"iptu": r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)",

@@ -62,7 +62,10 @@ def test_an_appraisal_to_be_updated():
 
 
 def test_seized_rights_and_a_seized_part():
-    assert fields.flags("PENHORA EM 1º GRAU DOS DIREITOS à compra do imóvel") == ["direitos"]
+    head = "Matrícula 1. IMÓVEL: sala 1 da Rua das Amostras, 10. PENHORA EM 1º GRAU DOS DIREITOS à compra do imóvel."
+    lot = Listing(source="s", url="u", title="t", address="Rua das Amostras, 10")
+    assert documents.from_matricula(head, lot)["flags"] == ["direitos"]
+    assert "flags" not in documents.from_matricula(head + " Penhora em 2º grau do imóvel.", lot)
     registry = ("Matrícula 1. IMÓVEL: sala 1 da Rua das Amostras, 10. R-9 penhora: fica registrada a penhora da parte "
                 "ideal correspondente a 1/3 do imóvel objeto desta matrícula.")
     found = documents.from_matricula(registry, Listing(source="s", url="u", title="t", address="Rua das Amostras, 10"))

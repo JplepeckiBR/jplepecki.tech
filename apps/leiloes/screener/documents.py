@@ -723,9 +723,11 @@ def from_matricula(text: str, listing: Listing) -> dict:
     if words and not any(re.search(_stem(w), folded) for w in words):
         return {}
     out = {"matricula": value, "cartorio": cartorio(folded[:1500])}
-    # Of the owners' history only what still binds the property: clauses, and a seizure of rights or of a part.
+    # Of the owners' history only what still binds the property: clauses, a seized part, and rights where no seizure
+    # of the property itself stands beside theirs.
     seized = ["direitos"] if re.search(r"\bpenhora\s+(?:em \d\D{0,3}?grau )?(?:sobre os |dos )direitos (?:a compra|aquisitivos)",
-                                      folded) else []
+                                      folded) and not re.search(r"\bpenhora (?:em \d\D{0,3}?grau )?d[oe] (?:imovel|apartamento)\b",
+                                                                folded) else []
     out["flags"] = seized + legal.warnings(folded, registry=True) or None
     start = re.search(r"\bimovel\b\s*[:\-–—.]?", folded)
     if start:
