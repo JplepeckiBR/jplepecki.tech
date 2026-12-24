@@ -282,6 +282,17 @@ def test_the_higher_price_stands_while_sources_disagree_on_the_phase():
     assert [r["date"] for r in record["rounds"]] == ["2026-12-28 08:00", "2027-01-14 08:00"]
 
 
+def test_stated_openings_and_ends_win_over_a_bare_auction_date():
+    portal, today = _comprei(date_1="2027-01-02 08:00", date_2="2027-02-03 08:00", start_1="2027-01-01 12:00",
+                             start_2="2027-01-02 08:00")
+    bare = _ad(source="Rafael Coutinho", url="https://x.example/3", price_1=900000.0, price_2=450000.0,
+               date_1="2027-01-11 08:00", date_2="2027-02-11 08:00")
+    record = _merged(portal, today, bare)
+    assert [(r["date"], r.get("start")) for r in record["rounds"]] == [
+        ("2027-01-02 08:00", "2027-01-01 12:00"), ("2027-02-03 08:00", "2027-01-02 08:00")]
+    assert "data_divergente" in record["flags"]
+
+
 def test_no_drop_below_the_floor_is_promised():
     portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00")
     today.price_1 = 600000.0

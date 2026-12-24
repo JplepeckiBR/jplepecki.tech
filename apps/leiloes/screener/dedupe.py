@@ -818,9 +818,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
                 if later_price < first_price * 0.999:
                     phased = two
         if phased:
-            # The first phase ends on the latest day any ad gives, the higher price standing until then; the second
-            # on the earliest day after it.
-            end_1 = max(x.date_1 for x in dated)
+            # An ad that states when the phases open and end says when the first ends, over a bare auction date. With
+            # none, it ends on the latest day any ad gives, the higher price standing until then. The second ends on
+            # the earliest day after it.
+            stated = [x.date_1 for x in dated if x.start_1]
+            end_1 = min(stated) if stated else max(x.date_1 for x in dated)
             ends_2 = [x.date_2 for x in dated if x.date_2 > end_1]
             end_2 = min(ends_2) if ends_2 else max(x.date_2 for x in dated)
             opens_1 = max((x.start_1 for x in dated if x.start_1 and x.start_1 < end_1), default="")
