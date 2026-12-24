@@ -1,6 +1,6 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** nothing is left to build. Check that a refresh starts by itself after 11:08 UTC on 25 Dec (PR 66), then answer the questions below.
+**Next step if this stops:** nothing is left to build. Check that a full refresh runs by itself after 11:08 UTC on 25 Dec (PR 66); starting one by hand before then moves that time, then answer the questions below.
 
 | # | Item | State | Session |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | 19 | Property facts (bathrooms, floor, year, fees) | live (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
 | 20 | Demo video filmed again on a profile listing | live at `/tools/leiloes/como-funciona/#video` (PR 67), filmed on the 15:08 UTC data; voice not judged by ear | facts |
 | 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
-| | Daily refresh | works by hand; fix for the automatic start merged (PR 66), not yet seen working | this one |
+| | Daily refresh | works by hand; first scheduled start seen 24 Dec, 15:54 UTC, skipped as the data was fresh; a full automatic refresh not yet seen | this one |
 | 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
 | 7 | Everything on GitHub | done with this PR (68) | all |
 
@@ -55,7 +55,7 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 - Accuracy, last measured on 80 auctioneer listings nobody had checked (data of 11:59 UTC): 28 of 1,013 values wrong (2.8%, against 3.2% in the first check of 151) and 49 of 1,062 missing (4.6%, against 4.3%). These differences are too small to prove a change in the overall rate. Minimum bid wrong in 2 of 73, dates and rounds in 3 of 66. PR 65 fixed the causes it lists; areas and photos remain partly open. The 15:08 data was not measured again. AI did the checking.
 - Three pairs of listings share a matrícula and may be the same property; the page keeps them apart. Av. Rio Branco 142 also looks repeated.
 - "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
-- No scheduled refresh has ever started: on 24 Dec the times 08:40, 11:10 and 13:50 UTC all passed without a run. GitHub drops most scheduled runs of this repo; the hourly deploy starts only 1 to 5 times a day. The fix (PR 66) lets each of those deploys start a refresh when the data is 20 hours old. Replayed on the real deploy times since 10 Nov, that gives a refresh every 26 hours (median), 36 at worst. The first one can only come after 11:08 UTC on 25 Dec.
+- A full automatic refresh has not been seen yet. On 24 Dec nothing had started by itself by 15:09 UTC, after the times 08:40, 11:10 and 13:50; the first scheduled run started at 15:54 and skipped the refresh, as it should, because the data was fresh. GitHub drops most scheduled runs of this repo; the hourly deploy starts only 1 to 5 times a day. The fix (PR 66) lets each of those deploys start a refresh when the data is 20 hours old. Replayed on the real deploy times since 10 Nov, that gives a refresh every 26 hours (median), 36 at worst. The first one can only come after 11:08 UTC on 25 Dec.
 - Five of the 8 properties in the buyer's profile have no estimate: in 3 the expected error is too large, in 1 the area is missing, in 1 the reference price. The other 3 are far above their maximum bid.
 - Some ad pictures are only a map or a banner; the known ones are counted in the audit.
 - Not tested: a real phone, long-press on the icons, a screen reader, and anything after the RI Digital login.
