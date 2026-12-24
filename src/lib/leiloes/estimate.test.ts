@@ -33,7 +33,7 @@ test('market value and costs', () => {
   assert.equal(e.profit, e.marketValue - e.totalCost);
   assert.equal(e.returnPct, (e.profit / (e.totalCost - cost(e, 'selling'))) * 100);
   assert.ok(Math.abs((1 + e.returnMonthPct / 100) ** 24 - 1 - e.returnPct / 100) < 1e-9);
-  assert.ok(Math.abs(e.hurdlePct - (1.011 ** 24 - 1) * 100) < 1e-9);
+  assert.ok(Math.abs(e.hurdlePct - (1.011 ** 24 - 1) * 100) < 0.006);
   assert.equal(e.confidence, 'alta');
   assert.deepEqual(e.redFlags, []);
 });
@@ -50,29 +50,30 @@ test('at the maximum bid, sale net / total invested equals (1+h)^X', () => {
     assert.ok(e.maxBid > 0);
     // Total invested at that bid: the fixed costs stay as they are, the fees follow the bid.
     const invested = e.maxBid * p.divisor + p.fixedCosts;
-    assert.ok(Math.abs(p.saleNet / invested - (1 + p.hurdleMonthPct / 100) ** p.months) < 1e-9);
+    assert.ok(Math.abs(p.saleNet / invested - (1 + p.hurdleMonthPct / 100) ** p.months) < 1e-4); // rounded to whole reais
     assert.equal(e.room, e.maxBid - base.price!);
+    assert.ok(Number.isInteger(e.maxBid));
   }
   const at = run({ price: run().maxBid });
-  assert.ok(Math.abs(at.returnPct - at.hurdlePct) < 1e-6);
-  assert.ok(Math.abs(at.excessMonthPct) < 1e-9);
+  assert.ok(Math.abs(at.returnPct - at.hurdlePct) < 0.02);
+  assert.ok(Math.abs(at.excessMonthPct) < 1e-3);
   assert.ok(run({ price: run().maxBid + 1000 }).returnPct < at.hurdlePct);
 });
 
-test('the parts add up to the maximum bid, line by line', () => {
+test('the parts add up to the maximum bid, line by line, with the printed roundings', () => {
   const e = run({ occupancy: 'ocupado', debts: undefined });
   const p = e.maxBidParts;
-  assert.equal(p.saleNet, e.marketValue * 0.94);
+  assert.equal(p.saleNet, Math.round(e.marketValue) - Math.round(e.marketValue * 0.06));
   assert.deepEqual([p.baseMonths, p.evictionMonths, p.months], [24, 12, 36]);
   assert.equal(p.flagCount, 2);
   assert.ok(Math.abs(p.hurdleMonthPct - (1.1 + 2 * 0.2)) < 1e-9);
-  assert.equal(p.factor, (1 + p.hurdleMonthPct / 100) ** 36);
-  assert.equal(p.presentValue, p.saleNet / p.factor);
+  assert.equal(p.factor, Number(((1 + p.hurdleMonthPct / 100) ** 36).toFixed(4)));
+  assert.equal(p.presentValue, Math.round(p.saleNet / p.factor));
   // 5% of the minimum bid: a fixed amount, not a share of the maximum.
   assert.equal(p.debts, 25_000);
   assert.equal(p.fixedCosts, p.debts + p.renovation + p.holding);
   assert.equal(p.divisor, 1 + (p.commissionPct + p.itbiPct + p.registryPct) / 100);
-  assert.equal(e.maxBid, (p.presentValue - p.fixedCosts) / p.divisor);
+  assert.equal(e.maxBid, Math.round((p.presentValue - p.fixedCosts) / p.divisor));
   assert.equal(e.excessMonthPct, e.returnMonthPct - p.hurdleMonthPct);
   assert.deepEqual([p.assumed.debts, p.assumed.commission, p.assumed.itbi], [true, true, false]);
 });
@@ -107,7 +108,7 @@ test('occupied: longer hold, flag and premium', () => {
   const e = run({ occupancy: 'ocupado' });
   assert.equal(e.holdMonths, 36);
   assert.deepEqual(e.redFlags, [RED_FLAGS.occupied]);
-  assert.ok(Math.abs(e.hurdlePct - (1.013 ** 36 - 1) * 100) < 1e-9);
+  assert.ok(Math.abs(e.hurdlePct - (1.013 ** 36 - 1) * 100) < 0.006);
 });
 
 test('debts: stated amount or reserve; houses outside a condo have no condo fee', () => {

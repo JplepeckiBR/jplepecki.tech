@@ -152,13 +152,15 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
   // maximum bid = (saleNet / (1 + h)^X − fixed costs) / (1 + commission + ITBI + registry).
   // It comes from the market value, so it is only as good as it is: a low confidence value gives a low confidence bid.
   const hurdleMonthPct = s.hurdleMonth + redFlags.length * s.flagPremiumMonth;
-  const factor = Math.pow(1 + hurdleMonthPct / 100, holdMonths);
-  const saleNet = marketValue - selling;
+  // Rounded the way the page prints them (factor to 4 decimals, money to whole reais), so that
+  // anyone can redo the sum on a calculator and reach the same number.
+  const factor = Math.round(Math.pow(1 + hurdleMonthPct / 100, holdMonths) * 1e4) / 1e4;
+  const saleNet = Math.round(marketValue) - Math.round(selling);
   const line = (key: CostLine['key']) => lines.find((c) => c.key === key)!;
-  const fixedCosts = debtFixed + renovation + holding;
+  const fixedCosts = Math.round(debtFixed) + Math.round(renovation) + Math.round(holding);
   const divisor = 1 + line('commission').rate + line('itbi').rate + line('registry').rate;
-  const presentValue = saleNet / factor;
-  const maxBid = Math.max(0, (presentValue - fixedCosts) / divisor);
+  const presentValue = Math.round(saleNet / factor);
+  const maxBid = Math.max(0, Math.round((presentValue - fixedCosts) / divisor));
 
   const maxBidParts: MaxBidParts = {
     sellingPct: s.sellingCost,
@@ -172,9 +174,9 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
     hurdleMonthPct,
     factor,
     presentValue,
-    debts: debtFixed,
-    renovation,
-    holding,
+    debts: Math.round(debtFixed),
+    renovation: Math.round(renovation),
+    holding: Math.round(holding),
     fixedCosts,
     commissionPct: line('commission').rate * 100,
     itbiPct: line('itbi').rate * 100,

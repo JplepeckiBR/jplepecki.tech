@@ -133,7 +133,7 @@ condomínio. Preço de referência: R$ 6.000/m² (vendas registradas no ITBI, 2.
 | **Lucro** | 420.000 − 391.040 | **R$ 28.960** |
 
 - Retorno: 28.960 ÷ (391.040 − 25.200) = **7,9% em 36 meses** (24 + 12 porque está ocupado), ou 0,21% ao mês.
-- Meta: 1,1% + 2 × 0,2 (dois alertas: ocupado e dívida) = **1,5% ao mês**; em 36 meses, 1,015^36 = 1,70914.
+- Meta: 1,1% + 2 × 0,2 (dois alertas: ocupado e dívida) = **1,5% ao mês**; em 36 meses, 1,015^36 = 1,7091 (quatro casas).
 - Retorno contra o risco: 0,21 − 1,5 = **−1,29 ponto ao mês**.
 
 O lance máximo, linha a linha:
@@ -141,21 +141,25 @@ O lance máximo, linha a linha:
 | Linha | Conta | Valor |
 |---|---|---|
 | Venda líquida | 420.000 − 6% | R$ 394.800 |
-| Trazida a hoje | 394.800 ÷ 1,70914 | R$ 230.993 |
+| Trazida a hoje | 394.800 ÷ 1,7091 | R$ 230.999 |
 | Custos fixos | 5.500 + 84.000 + 36.540 | R$ 126.040 |
-| Sobra para o lance e as taxas | 230.993 − 126.040 | R$ 104.953 |
+| Sobra para o lance e as taxas | 230.999 − 126.040 | R$ 104.959 |
 | Divisor | 1 + 5% + 3% + 1% | 1,09 |
-| **Lance máximo** | 104.953 ÷ 1,09 | **R$ 96.288** |
+| **Lance máximo** | 104.959 ÷ 1,09 | **R$ 96.293** |
 
-Ao lance mínimo de R$ 220.000 (folga de −R$ 123.712), este imóvel não compensa, apesar de o preço parecer pouco
+Ao lance mínimo de R$ 220.000 (folga de −R$ 123.707), este imóvel não compensa, apesar de o preço parecer pouco
 mais da metade do mercado.
 
 ## Buscas que usam a conta
 
-- **Melhores opções** (a busca padrão): o lance mínimo cabe no lance máximo, confiança média ou alta, ordenados pelo
-  retorno contra o risco.
-- **Flip rápido**: o mesmo, com margem de 30% ou mais para o valor de mercado ((valor − lance mínimo) ÷ valor), venda
-  de banco ou extrajudicial, sem os ocupados, sem dívida declarada para o comprador e sem alerta no anúncio.
+- **Alto padrão Rio** (a busca padrão): apartamentos e casas em 15 bairros, dos mais caros para os mais baratos.
+- **Top picks**: o lance mínimo cabe no lance máximo, confiança média ou alta, ordenados pelo retorno contra o risco.
+- **Flip rápido**: margem de 30% ou mais para o valor de mercado ((valor − lance mínimo) ÷ valor), retorno
+  estimado sem prejuízo, sem os ocupados, sem dívida declarada para o comprador nem alerta no anúncio, venda de banco
+  ou extrajudicial. Quem não informa ocupação ou dívidas entra e precisa ser conferido.
+
+Para o número da tela poder ser refeito na calculadora, o fator é arredondado em quatro casas e os valores em
+reais inteiros antes de cada passo.
 
 A reforma pesa muito: com as premissas padrão, poucos imóveis passam. Em bairros baratos, R$ 1.200 por m² é uma
 parte grande do valor do imóvel; quem vai reformar menos deve mudar a premissa.

@@ -18,7 +18,7 @@ export const PRESETS: Record<PresetId, Filters> = {
   // The minimum fits under the maximum bid. Low confidence is held back, as in every search about the estimate.
   top: filters({ room: true, sort: 'ajustado' }),
   // Most sources do not say whether anyone lives there: only the stated occupied ones are left out.
-  flip: filters({ marginMin: 30, occupancy: ['livre', 'desconhecido'], fewDebts: true, quick: true, room: true, sort: 'ajustado' }),
+  flip: filters({ marginMin: 30, returnMin: 0, occupancy: ['livre', 'desconhecido'], fewDebts: true, quick: true, sort: 'ajustado' }),
   alto: filters({ hoods: HIGH_END_HOODS, kinds: ['apartamento', 'casa'], sort: 'preco_desc' }),
   terrenos: filters({ kinds: ['terreno'] }),
   retorno2: filters({ returnMin: 30, horizon: 24, sort: 'retorno' }),
@@ -27,7 +27,7 @@ export const PRESETS: Record<PresetId, Filters> = {
 };
 
 export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
-export const DEFAULT_PRESET: PresetId = 'top';
+export const DEFAULT_PRESET: PresetId = 'alto';
 
 /** What makes two searches the same one. Sorting and "show the unknown ones" are not part of it. */
 export function signature(f: Filters): string {

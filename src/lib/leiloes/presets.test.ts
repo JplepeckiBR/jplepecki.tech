@@ -26,11 +26,15 @@ test('an address without a search gives nothing', () => {
   assert.equal(fromQuery('?utm_source=x'), null);
 });
 
-test('the default is the top picks: within the maximum bid, solid, best against risk', () => {
-  assert.deepEqual(PRESET_IDS.slice(0, 2), ['top', 'flip']);
-  assert.equal(DEFAULT_PRESET, 'top');
+test('high-end is the default; the two short lists come first', () => {
+  assert.deepEqual(PRESET_IDS.slice(0, 3), ['top', 'flip', 'alto']);
+  assert.equal(DEFAULT_PRESET, 'alto');
   assert.deepEqual(PRESETS.top, filters({ room: true, sort: 'ajustado' }));
-  assert.deepEqual([PRESETS.flip.marginMin, PRESETS.flip.room, PRESETS.flip.fewDebts, PRESETS.flip.quick], [30, true, true, true]);
+});
+
+test('quick flip: a wide margin and no estimated loss, not tied to the maximum bid', () => {
+  const f = PRESETS.flip;
+  assert.deepEqual([f.marginMin, f.returnMin, f.room, f.fewDebts, f.quick, f.sort], [30, 0, false, true, true, 'ajustado']);
 });
 
 test('high-end shows every home in those neighbourhoods, dearest first', () => {
