@@ -14,9 +14,12 @@ interface Callout {
 interface Props {
   items: Callout[];
   label?: string;
+  /** Slugs of projects that now sit on the desk. */
+  built?: string[];
 }
 
-const { items, label = 'The whole desk, with numbered callouts' } = Astro.props;
+const { items, label = 'The whole desk, with numbered callouts', built = [] } = Astro.props;
+const has = (slug: string) => Array.isArray(built) && built.includes(slug);
 const positions = [
   { x: 18, y: 9 },
   { x: 49, y: 7 },
@@ -62,7 +65,8 @@ const safeLabel = cleanText(label);
       <span class="callout-map__object callout-map__call-pad" aria-hidden="true"></span>
       <span class="callout-map__object callout-map__notebook" aria-hidden="true"></span>
       <span class="callout-map__object callout-map__loop-card" aria-hidden="true"></span>
-      <span class="callout-map__slot" aria-hidden="true"></span>
+      {has('talaria') ? <span class="callout-map__object callout-map__pod" aria-hidden="true"></span> : <span class="callout-map__slot" aria-hidden="true"></span>}
+      {has('leiloes-screener') && <span class="callout-map__object callout-map__list" aria-hidden="true"></span>}
 
       {safeItems.map((item) =>
         item.href ? (
@@ -167,6 +171,16 @@ const safeLabel = cleanText(label);
     top: 66%; left: 58%; width: 9%; height: 30%;
     border: 1.5px dashed var(--text); border-radius: 50% 50% 42% 42%;
     box-shadow: none; opacity: 0.6;
+  }
+
+  .callout-map__pod {
+    top: 68%; left: 57%; width: 8%; height: 14%;
+    border: 3px solid #262b29; border-radius: 5px; background: #d9d5c9; transform: rotate(-3deg);
+  }
+
+  .callout-map__list {
+    top: 36%; right: 5%; width: 13%; height: 17%;
+    background-color: var(--paper); background-image: var(--texture-paper); transform: rotate(-3deg);
   }
 
   .callout-map__target {

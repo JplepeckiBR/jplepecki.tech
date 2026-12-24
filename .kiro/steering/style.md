@@ -25,6 +25,11 @@ hero sections, bouncing hover effects.
 - Desktop home (≥1100px) is the desk. Below 1100px it is the callout map + parts list.
 - WCAG AA contrast, every object a real link or button, `prefers-reduced-motion` respected.
 
+## Workbench v2 (Dec 2026)
+
+See `docs/workbench-v2.md`: the lamp, the parts tray, the punch card, the phone strip, label tape
+(`.dymo`) and how one project list drives every view. All published content comes from Notion or /admin.
+
 ## Tokens
 
 ink #0D0F0E · mat #2E5C48 · grid major rgba(255,255,255,.30)/100px · grid minor rgba(255,255,255,.13)/20px
