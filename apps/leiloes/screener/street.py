@@ -78,9 +78,11 @@ def _angle(image: dict) -> tuple[float | None, bool]:
     return reckoned, compass is None or abs((reckoned - compass + 180) % 360 - 180) <= 60
 
 
-def rank(images: list[dict], door: tuple[float, float], exact: bool, same_street=lambda camera: True) -> list[tuple[dict, str]]:
-    """The pictures worth trying, best first, each with its label. "rua": the camera faces the very door from close by.
-    "rua_proxima": the nearest pictures on the same street, whatever they show of it."""
+def rank(images: list[dict], door: tuple[float, float], exact: bool, same_street=lambda camera: True,
+         second: tuple[float, float] | None = None) -> list[tuple[dict, str]]:
+    """The pictures worth trying, best first, each with its label. "rua": the camera faces the very door from close by,
+    by both registers of doors: they stand some 17 m apart, as far as the camera from the house, so one alone proves
+    nothing. "rua_proxima": the other pictures of the same street, those that face the one known door first."""
     front, near = [], []
     for i in images:
         camera, (angle, sure) = _camera(i), _angle(i)
@@ -90,9 +92,13 @@ def rank(images: list[dict], door: tuple[float, float], exact: bool, same_street
         if away > NEARBY or not daylight(i.get("captured_at")):
             continue
         # How near it is and how straight it looks at the door, as most cameras look down the road; then its age.
-        score = away + 0.8 * off + 1.5 * max(0.0, (time.time() - i.get("captured_at", 0) / 1000) / YEAR)
-        if exact and sure and 4 <= away <= STREET_REACH and off <= (45 if i.get("camera_type") == "fisheye" else 28):
-            front.append((score, i))
+        score = away + 0.8 * off + 1.5 * max(0.0, (time.time() - (i.get("captured_at") or 0) / 1000) / YEAR)
+        cone = 45 if i.get("camera_type") == "fisheye" else 28
+        if exact and sure and 4 <= away <= STREET_REACH and off <= cone:
+            if second and metres(camera, second) >= 4 and turn(camera, angle, second) <= cone:
+                front.append((score, i))
+            else:
+                near.append((score - 100, i))
         elif off <= 100 or away < 4:  # a picture that looks away from the address says nothing of it
             near.append((score, i))
     found = [(i, label) for some, label in ((front, "rua"), (near, "rua_proxima"))
@@ -149,7 +155,7 @@ def from_the_street(records: list[dict], client, folder: Path, deadline: float, 
         if (geo := record.get("geo") or {}).get("precision") in PRECISE:
             name = streets.of_address(record.get("address", ""))
             digest = hashlib.sha256(name.encode()).hexdigest()[:6]
-            places.setdefault(f"{geo['lat']:.6f},{geo['lon']:.6f},{geo['precision']},{geo.get('source')},{digest}", []).append(record)
+            places.setdefault(f"{geo['lat']:.6f},{geo['lon']:.6f},{geo['precision']},{geo.get('source')},{geo.get('door')},{digest}", []).append(record)
 
     def fine(entry) -> bool:
         return not entry["file"] or (folder / "fotos" / f"{entry['file']}.jpg").exists()
@@ -161,7 +167,8 @@ def from_the_street(records: list[dict], client, folder: Path, deadline: float, 
             geo = group[0]["geo"]
             # A place Nominatim gave may be the road, not the door (docs/photos.md).
             exact = geo["precision"] == "numero" and geo.get("source") != "nominatim"
-            wanted.append((place, (geo["lat"], geo["lon"]), exact, ways.tester(group[0])))
+            wanted.append((place, (geo["lat"], geo["lon"]), exact, ways.tester(group[0]),
+                           tuple(geo["door"]) if geo.get("door") else None))
     asked: queue.SimpleQueue = queue.SimpleQueue()
     for item in wanted:
         asked.put(item)
@@ -170,14 +177,16 @@ def from_the_street(records: list[dict], client, folder: Path, deadline: float, 
     def work() -> None:
         while not stop.is_set() and time.monotonic() < deadline:
             try:
-                place, door, exact, on_it = asked.get_nowait()
+                place, door, exact, on_it, second = asked.get_nowait()
             except queue.Empty:
                 return
             try:
                 images = _images(client, door, token)
                 with lock:
-                    choices = rank(images, door, exact, on_it)
+                    choices = rank(images, door, exact, on_it, second)
                 entry = _first_good(client, folder, choices)
+                if not entry["file"] and not ways.db:
+                    continue  # without the index no camera passes the test of the street: that is no answer
                 with lock:
                     known[place] = entry | {"asked": int(now), "v": RULES}
             except Blocked as e:
