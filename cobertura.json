@@ -1,13 +1,13 @@
 {
- "updated": "2026-12-23T23:58+00:00",
+ "updated": "2026-12-24T01:08+00:00",
  "listings": 5500,
- "past": 337,
- "merged": 450,
+ "past": 338,
+ "merged": 329,
  "fill": {
   "area": 97.7,
   "kind": 99.7,
   "price": 99.9,
-  "dates": 12.9,
+  "dates": 10.7,
   "occupancy": 5.2,
   "bedrooms": 81.2,
   "neighbourhood": 99.0,
@@ -64,7 +64,7 @@
     "area": 99.9,
     "kind": 100.0,
     "price": 100.0,
-    "dates": 5.9,
+    "dates": 3.6,
     "occupancy": 1.6,
     "bedrooms": 87.8,
     "neighbourhood": 100.0,
@@ -92,10 +92,10 @@
   },
   {
    "name": "Destak Leilões",
-   "ok": true,
-   "count": 10,
+   "ok": false,
+   "count": 0,
    "open": 10,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.destakleiloes.com.br/sitemap.xml",
    "last_ok": "2026-12-23",
    "last_ok_count": 10,
    "fill": {
@@ -149,10 +149,10 @@
   },
   {
    "name": "Erika Maciel Leiloeira",
-   "ok": true,
+   "ok": false,
    "count": 0,
    "open": 0,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.leiloeiraerikamaciel.com.br/sitemap.xml",
    "last_ok": "2026-12-23",
    "last_ok_count": 0,
    "fill": {
@@ -206,10 +206,10 @@
   },
   {
    "name": "Fidalgo Leilões",
-   "ok": true,
+   "ok": false,
    "count": 0,
    "open": 0,
-   "note": "nenhum lote no RJ",
+   "note": "bloqueada: robots.txt disallows https://www.fidalgoleiloes.com.br/pesquisa.php?classificacao=&uf=RJ&cidade=&bairro=",
    "last_ok": "2026-12-23",
    "last_ok_count": 0,
    "fill": {
@@ -237,7 +237,7 @@
     "price": 100.0,
     "dates": 100.0,
     "occupancy": 100.0,
-    "bedrooms": 83.5,
+    "bedrooms": 84.8,
     "neighbourhood": 100.0,
     "photo": 100.0
    }
@@ -361,7 +361,7 @@
    "ok": true,
    "count": 1,
    "open": 1,
-   "note": "1 lote(s) ilegíveis",
+   "note": "",
    "last_ok": "2026-12-23",
    "last_ok_count": 1,
    "fill": {
@@ -377,10 +377,10 @@
   },
   {
    "name": "MV Leilões",
-   "ok": true,
-   "count": 13,
+   "ok": false,
+   "count": 0,
    "open": 13,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://mvleiloes.com.br/",
    "last_ok": "2026-12-23",
    "last_ok_count": 13,
    "fill": {
@@ -417,27 +417,27 @@
    "name": "Mondaini Leilões",
    "ok": true,
    "count": 11,
-   "open": 9,
+   "open": 8,
    "note": "",
    "last_ok": "2026-12-23",
    "last_ok_count": 11,
    "fill": {
-    "area": 55.6,
+    "area": 50.0,
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 11.1,
-    "bedrooms": 22.2,
+    "occupancy": 12.5,
+    "bedrooms": 25.0,
     "neighbourhood": 100.0,
     "photo": 100.0
    }
   },
   {
    "name": "NS Leilões",
-   "ok": true,
+   "ok": false,
    "count": 0,
    "open": 0,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.nsleiloes.com.br/leilao/lotes/imoveis",
    "last_ok": "2026-12-23",
    "last_ok_count": 0,
    "fill": {
@@ -472,17 +472,17 @@
   },
   {
    "name": "PW Leilões",
-   "ok": true,
-   "count": 119,
+   "ok": false,
+   "count": 0,
    "open": 118,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.pwleiloes.com.br/sitemap.xml",
    "last_ok": "2026-12-23",
    "last_ok_count": 119,
    "fill": {
     "area": 100.0,
     "kind": 100.0,
     "price": 100.0,
-    "dates": 100.0,
+    "dates": 0.0,
     "occupancy": 0.0,
     "bedrooms": 95.8,
     "neighbourhood": 100.0,
@@ -510,10 +510,10 @@
   },
   {
    "name": "Portal Bayit",
-   "ok": true,
+   "ok": false,
    "count": 0,
    "open": 0,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.portalbayit.com.br/sitemap.xml",
    "last_ok": "2026-12-23",
    "last_ok_count": 0,
    "fill": {
@@ -707,11 +707,11 @@
    "last_ok": "2026-12-23",
    "last_ok_count": 34,
    "fill": {
-    "area": 85.7,
+    "area": 78.6,
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 35.7,
+    "occupancy": 28.6,
     "bedrooms": 21.4,
     "neighbourhood": 92.9,
     "photo": 100.0
@@ -719,10 +719,10 @@
   },
   {
    "name": "Silva Leilões",
-   "ok": true,
-   "count": 1,
+   "ok": false,
+   "count": 0,
    "open": 1,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.silvaleiloes.com.br/sitemap.xml",
    "last_ok": "2026-12-23",
    "last_ok_count": 1,
    "fill": {
@@ -739,11 +739,11 @@
   {
    "name": "Sindicato dos Leiloeiros RJ",
    "ok": true,
-   "count": 341,
+   "count": 340,
    "open": 51,
    "note": "",
    "last_ok": "2026-12-23",
-   "last_ok_count": 341,
+   "last_ok_count": 340,
    "fill": {
     "area": 82.4,
     "kind": 100.0,
@@ -752,15 +752,15 @@
     "occupancy": 27.5,
     "bedrooms": 19.6,
     "neighbourhood": 88.2,
-    "photo": 74.5
+    "photo": 72.5
    }
   },
   {
    "name": "Teles Leilões",
-   "ok": true,
+   "ok": false,
    "count": 0,
    "open": 0,
-   "note": "",
+   "note": "bloqueada: robots.txt disallows https://www.telesleiloes.com.br/sitemap.xml",
    "last_ok": "2026-12-23",
    "last_ok_count": 0,
    "fill": {
@@ -834,15 +834,84 @@
     "photo": 11.7
    },
    "possible_duplicates": 1
+  },
+  {
+   "updated": "2026-12-24T01:08+00:00",
+   "listings": 5500,
+   "past": 338,
+   "merged": 329,
+   "sources": {
+    "Alexandre Costa Leilões": 20,
+    "Biasi Leilões": 22,
+    "Caixa": 5029,
+    "De Paula Leilões": 6,
+    "Destak Leilões": 0,
+    "Edgar Carvalho": 1,
+    "Emgea": 0,
+    "Erika Maciel Leiloeira": 0,
+    "Fabiano Ayupp": 19,
+    "Façanha Leilões": 0,
+    "Fidalgo Leilões": 0,
+    "Franco Leilões": 80,
+    "Frazão Leilões": 30,
+    "Grupo Lance": 26,
+    "Gustavo Lourenço": 20,
+    "HD Leilões": 3,
+    "Lance no Leilão": 13,
+    "Leilão Brasil": 21,
+    "Leilões JÁ": 1,
+    "MV Leilões": 0,
+    "Mega Leilões": 53,
+    "Mondaini Leilões": 11,
+    "NS Leilões": 0,
+    "Nakakogue Leilões": 103,
+    "PW Leilões": 0,
+    "Paulo Botelho": 49,
+    "Portal Bayit": 0,
+    "Portal Zuk": 27,
+    "Portella Leilões": 25,
+    "Rafael Coutinho": 140,
+    "Rio Leilões": 23,
+    "Rodrigo Costa": 2,
+    "Rymer Leilões": 17,
+    "Schulmann Leilões": 8,
+    "Seu Imóvel BB": 19,
+    "Sevidanes Leiloeira": 1,
+    "Silas e Anderson Leiloeiros": 34,
+    "Silva Leilões": 0,
+    "Sindicato dos Leiloeiros RJ": 340,
+    "Teles Leilões": 0
+   },
+   "fill": {
+    "area": 97.7,
+    "kind": 99.7,
+    "price": 99.9,
+    "dates": 10.7,
+    "occupancy": 5.2,
+    "bedrooms": 81.2,
+    "neighbourhood": 99.0,
+    "photo": 11.7
+   },
+   "possible_duplicates": 3
   }
  ],
- "possible_duplicates": 1,
+ "possible_duplicates": 3,
  "possible_duplicates_in_catalogues": 0,
  "possible_duplicate_pairs": [
+  [
+   "0ed0065ff0f0",
+   "5b9653d6fede",
+   "processo"
+  ],
   [
    "11f018966afb",
    "e8b903db0f81",
    "matrícula"
+  ],
+  [
+   "5b9653d6fede",
+   "815d997e746d",
+   "processo"
   ]
  ]
 }
