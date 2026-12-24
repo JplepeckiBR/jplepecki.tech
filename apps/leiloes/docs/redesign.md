@@ -1,12 +1,13 @@
 # Valor de mercado, configurações e redesenho: andamento
 
-**Próximo passo:** revisar e juntar o redesenho; conferir no ar; avisar a sessão do vídeo.
+**Próximo passo:** quando o PR #28 entrar, descrever os campos novos de `market` e o `mudancas.json` em data-contract.md;
+depois da próxima atualização dos dados, conferir no ar os valores de mercado novos.
 
 | Etapa | Situação |
 |---|---|
 | Valor de mercado: diagnóstico, modelo, teste, confiança pelo erro | no ar no código (PR #30); os números novos chegam com a próxima atualização ([market-value.md](market-value.md)) |
-| Redesenho: Hoje, Explorar, Resumo, Ajustes, tela do imóvel | pronto, em revisão |
-| Configurações dentro de Ajustes | pronto, junto com o redesenho |
+| Redesenho: Hoje, Explorar, Resumo, Ajustes, tela do imóvel | no ar (PR #32) |
+| Configurações dentro de Ajustes | no ar (PR #32) |
 | Campos novos de `market` em data-contract.md | depois do PR #28, que muda o mesmo arquivo |
 
 ## As telas
@@ -23,6 +24,10 @@
 
 - **Um veredito por imóvel** (`src/lib/leiloes/verdict.ts`): verde com folga, amarelo até 10% acima, vermelho acima,
   cinza sem estimativa. Com confiança baixa a folga aparece como "incerto", nunca verde.
+- **"Cabe se vazio"** (decisão de produto, JP pode mudar): quase nenhum anúncio diz se há alguém morando, e um imóvel ocupado
+  vale bem menos para quem compra. Se a ocupação não é informada e o mínimo só cabe com o imóvel vazio, o sinal é meia
+  bolinha âmbar, não verde; a tela do imóvel mostra o máximo se estiver ocupado, e Hoje e Resumo dizem quantos dependem
+  disso. Verde fica para o que cabe dos dois jeitos ou é declarado vazio. A conta é a mesma, refeita com `ocupado`.
 - **"Hoje há N imóveis"** conta o estado todo, com confiança média ou alta: é a busca "Melhores negócios". Se nenhum
   cabe, a tela diz isso e mostra os mais perto de caber.
 - "Top picks" virou "Melhores negócios" e "Flip rápido", "Revenda rápida". Os endereços (`?p=top`, `?p=flip`) não mudaram.

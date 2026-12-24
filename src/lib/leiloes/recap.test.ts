@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULTS, estimate } from './estimate.ts';
 import { toItem, type Context, type Item } from './filter.ts';
 import { dayLong, dayShort, daysAfter, short } from './format.ts';
-import { changeText, recap, recapText, type ChangesFile } from './recap.ts';
+import { changeText, recap, recapText, vacantNote, type ChangesFile } from './recap.ts';
 import { atNext, dateOf } from './rounds.ts';
 import { verdict, verdictText } from './verdict.ts';
 import type { Listing } from './types';
@@ -93,4 +93,22 @@ test('a drop shows two different prices, and the later of two on one day', () =>
     { id: 'aaaa', date: '2027-01-10', kind: 'preco', from: 2_000_000, to: 1_140_000 }, { id: 'aaaa', date: '2027-01-10', kind: 'preco', from: 1_140_000, to: 1_060_000 }] };
   const [{ change }] = recap([make('aaaa')], file, ctx, '2027-01-10', NOW, 'dia').changes;
   assert.equal(changeText(change, 'pt').replace(/\u00a0/g, ' '), 'caiu de R$ 1,14 mi para R$ 1,06 mi');
+});
+
+test('fits only if vacant: said when the listing does not say and occupied would not fit', () => {
+  const at = (price: number, occupancy?: 'livre' | 'ocupado') => { const l = make('a', { price, occupancy, rounds: undefined }).listing; const est = estimate(l, DEFAULTS)!; return { est, v: verdict(l, est) }; };
+  const occupied = at(600_000, 'ocupado').est.maxBid;
+  const { est, v } = at(600_000);
+  assert.ok(occupied < est.maxBid);
+  assert.equal(est.maxBidOccupied, occupied, 'the same sum as for one stated occupied');
+  const between = Math.round((occupied + est.maxBid) / 2);
+  assert.deepEqual([at(between).v.mark, at(between, 'livre').v.mark, at(occupied - 20_000).v.mark, v.mark], ['vacant', 'room', 'room', occupied < 600_000 ? 'vacant' : 'room']);
+  assert.equal(verdictText(at(between).v, 'pt'), 'cabe se vazio');
+  assert.equal(at(between, 'livre').est.maxBidOccupied, undefined);
+
+  const price = between;
+  const r = recap([make('v', { price, occupancy: undefined, rounds: [{ n: 1, date: '2027-01-12 11:00', min: price }] })], null, ctx, '2027-01-10', NOW, 'dia');
+  assert.deepEqual([r.best.length, r.bestVacant, r.nextFit, r.nextVacant], [1, 1, 1, 1]);
+  assert.match(recapText(r, ctx, 'pt', ''), /cabe se vazio/);
+  assert.deepEqual([vacantNote(0, 3, 'pt'), vacantNote(1, 3, 'pt').slice(0, 7), vacantNote(3, 3, 'pt').slice(0, 5)], ['', '1 deles', 'Todos']);
 });

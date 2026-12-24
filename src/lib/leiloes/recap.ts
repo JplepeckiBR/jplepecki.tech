@@ -5,7 +5,7 @@ import { dayShort, daysAfter, money, number, short, type Lang } from './format.t
 import { t } from './i18n.ts';
 import { PRESETS } from './presets.ts';
 import { atNext, dateOf } from './rounds.ts';
-import { verdict, verdictText } from './verdict.ts';
+import { fits, verdict, verdictText } from './verdict.ts';
 
 /** Written by the pipeline: screener/history.py. */
 export interface Change {
@@ -34,6 +34,9 @@ export interface Recap {
   next: Item[];
   /** How many of `next` fit at that date's own minimum, medium or high confidence. */
   nextFit: number;
+  /** Of `nextFit` and `best`, the ones that fit only if nobody lives there. */
+  nextVacant: number;
+  bestVacant: number;
   /** The first of them to go to auction, however far. */
   soonest?: Item;
   /** Whole state: the minimum fits under the maximum bid, medium or high confidence. */
@@ -66,9 +69,12 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     });
 
   const until = daysAfter(now.slice(0, 10), 7);
-  const fits = (i: Item) => { const v = verdict(i.listing, ctx.estimate(i, null)); return v.mark === 'room' && !v.weak; };
+  const judge = (i: Item) => verdict(i.listing, ctx.estimate(i, null));
+  const vacantOnly = (list: Item[]) => list.filter((i) => judge(i).mark === 'vacant').length;
   const dated = [...alto].filter((i) => i.next).sort((a, b) => (a.next! < b.next! ? -1 : 1));
   const next = dated.filter((i) => i.next!.slice(0, 10) <= until).map(atNext);
+  const nextFits = next.filter((i) => fits(judge(i)) && !judge(i).weak);
+  const best = applyFilters([...open], PRESETS.top, ctx).matches;
   return {
     period,
     today: dataDay,
@@ -76,9 +82,11 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     freshAll: allNew.length,
     changes,
     next,
-    nextFit: next.filter(fits).length,
+    nextFit: nextFits.length,
+    nextVacant: vacantOnly(nextFits),
+    bestVacant: vacantOnly(best),
     soonest: dated[0],
-    best: applyFilters([...open], PRESETS.top, ctx).matches,
+    best,
     followed: alto.size,
   };
 }
@@ -128,14 +136,23 @@ export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): str
   ].join('\n').trim();
 }
 
+/** "3 deles só se estiverem vazios": how much of a count hangs on nobody living there. '' when none does. */
+export function vacantNote(vacant: number, total: number, lang: Lang): string {
+  if (!vacant) return '';
+  if (vacant === total) return t(lang, total === 1 ? 'vacant_only' : 'vacant_all');
+  return t(lang, vacant === 1 ? 'vacant_some_one' : 'vacant_some', { n: number(vacant, lang) });
+}
+
 /** One or two sentences, the way a person would say it. */
 export function recapLead(r: Recap, lang: Lang): string {
   const n = (count: number, key: string) => t(lang, (count === 1 ? `${key}_one` : key) as Parameters<typeof t>[1], { n: number(count, lang) });
   return [
     r.best.length ? n(r.best.length, 'lead_best') : t(lang, 'lead_bestNone'),
+    vacantNote(r.bestVacant, r.best.length, lang),
     r.fresh && (r.fresh.length ? n(r.fresh.length, r.period === 'dia' ? 'lead_newDay' : 'lead_newWeek') : t(lang, r.period === 'dia' ? 'lead_newDayNone' : 'lead_newWeekNone')),
     r.changes.length > 0 && n(r.changes.length, 'lead_changes'),
     r.next.length ? n(r.next.length, 'lead_next') : t(lang, 'lead_nextNone'),
     r.next.length > 0 && (r.nextFit ? n(r.nextFit, 'lead_nextFit') : t(lang, 'lead_nextFitNone')),
+    vacantNote(r.nextVacant, r.nextFit, lang),
   ].filter(Boolean).join(' ');
 }

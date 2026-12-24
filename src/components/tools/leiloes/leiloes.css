@@ -67,14 +67,15 @@
 /* ---- the verdict ---- */
 .lx-mark { display: inline-block; width: 9px; height: 9px; flex: none; }
 .lx-mark--room { border: 2px solid #2e7d45; border-radius: 50%; background: #2e7d45; }
+.lx-mark--vacant { border: 2px solid var(--near); border-radius: 50%; background: linear-gradient(90deg, var(--near) 50%, transparent 50%); }
 .lx-mark--near { background: #d9a21b; }
 .lx-mark--over { width: 0; height: 0; border: 5px solid transparent; border-top: 0; border-bottom: 9px solid #b23a2b; }
-.lx-mark--weak.lx-mark--room { border-color: var(--dnp); background: none; }
+.lx-mark--weak:is(.lx-mark--room, .lx-mark--vacant) { border-color: var(--dnp); background: none; }
 .lx-mark--none { height: 2px; background: var(--dnp); }
 .lx-verdict { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font: 12px/1.4 var(--font-mono); white-space: nowrap; }
 .lx-verdict--weak { white-space: normal; }
 .lx-verdict--room { color: var(--good); font-weight: 600; }
-.lx-verdict--near { color: var(--near); }
+.lx-verdict--near, .lx-verdict--vacant, .lx-if { color: var(--near); }
 .lx-verdict--over { color: var(--over); }
 
 /* ---- today ---- */
@@ -192,7 +193,7 @@
 .lx-hero__cell > span, .lx-hero__cell .lx-term { color: #c9c2b3; font: 12px/1.4 var(--font-mono); }
 .lx-hero__cell strong { font-size: 25px; line-height: 1.1; }
 .lx-hero__max strong { color: #9fd6a8; }
-.lx-hero__max--near strong { color: #f0cd77; }
+.lx-hero__max--near strong, .lx-hero__max--vacant strong { color: #f0cd77; }
 .lx-hero__max--over strong { color: #f2a99c; }
 .lx-hero__max--weak strong { color: #c9c2b3; font-style: italic; font-weight: 400; }
 .lx-hero .lx-verdict { align-self: flex-start; padding: 4px 10px; border-radius: 12px; background: #f4efe4; }

@@ -11,7 +11,7 @@ import { t, type Key } from '../../../lib/leiloes/i18n';
 import {
   CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery,
 } from '../../../lib/leiloes/presets';
-import { changeText, recap, recapLead, recapText, headline, type ChangesFile, type Period } from '../../../lib/leiloes/recap';
+import { changeText, recap, recapLead, recapText, headline, vacantNote, type ChangesFile, type Period } from '../../../lib/leiloes/recap';
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { detail, placeName } from './detail';
 import { h, initTooltip, read, translate, write } from './dom';
@@ -290,8 +290,9 @@ function renderToday() {
   const next = r.soonest;
   box.replaceChildren(
     h('h1', { tabindex: '-1' }, ...(n
-      ? [`${hello} ${t(lang, 'today_before')} `, h('span', { class: 'lx-good' }, n === 1 ? t(lang, 'today_n_one') : t(lang, 'today_n', { n })), ` ${t(lang, n === 1 ? 'today_after_one' : 'today_after')}`]
+      ? [`${hello} ${t(lang, 'today_before')} `, h('span', { class: r.bestVacant < n ? 'lx-good' : 'lx-if' }, n === 1 ? t(lang, 'today_n_one') : t(lang, 'today_n', { n })), ` ${t(lang, n === 1 ? 'today_after_one' : 'today_after')}`]
       : [`${hello} ${t(lang, 'today_none')}`])),
+    ...(r.bestVacant ? [h('p', { class: 'lx-lead', 'data-vacant': r.bestVacant }, vacantNote(r.bestVacant, n, lang))] : []),
     h('div', { class: 'lx-stats' },
       tile(r.followed, t(lang, 'tile_alto'), () => choose(PRESETS.alto)),
       r.freshAll && r.fresh ? tile(r.freshAll, t(lang, 'tile_new'), () => go('resumo')) : tile(openItems.filter((i) => !i.past).length, t(lang, 'tile_open'), () => choose(PRESETS.tudo)),
@@ -313,7 +314,7 @@ function hint(): HTMLElement {
   const mark = (kind: string, key: Key) => h('li', {}, h('span', { class: `lx-mark lx-mark--${kind}`, 'aria-hidden': 'true' }), t(lang, key));
   const node = h('aside', { class: 'lx-hint', 'data-hint-box': true, 'aria-label': t(lang, 'hint_title') },
     h('strong', {}, t(lang, 'hint_title')), h('p', {}, t(lang, 'hint_text')),
-    h('ul', {}, mark('room', 'hint_room'), mark('near', 'hint_near'), mark('over', 'hint_over'), mark('room lx-mark--weak', 'hint_weak')),
+    h('ul', {}, mark('room', 'hint_room'), mark('vacant', 'hint_vacant'), mark('near', 'hint_near'), mark('over', 'hint_over'), mark('room lx-mark--weak', 'hint_weak')),
     h('button', { type: 'button', class: 'lx-btn', click: () => { write(STORE.hint, true); node.remove(); } }, t(lang, 'gotIt')));
   return node;
 }

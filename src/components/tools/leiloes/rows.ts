@@ -7,7 +7,7 @@ import { PHOTO_LABEL, PHOTO_NOTE, photoSource } from '../../../lib/leiloes/photo
 import { headline } from '../../../lib/leiloes/recap';
 import { dateOf } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
-import { verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
+import { fits, verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
 import { h } from './dom';
 
 export interface RowContext {
@@ -34,7 +34,7 @@ export function thumb(l: Listing, lang: Lang): HTMLElement {
 }
 
 export function verdictNode(v: Verdict, lang: Lang): HTMLElement {
-  return h('span', { class: `lx-verdict lx-verdict--${v.weak && v.mark === 'room' ? 'weak' : v.mark}`, 'data-state': v.mark, 'data-weak': v.weak },
+  return h('span', { class: `lx-verdict lx-verdict--${v.weak && fits(v) ? 'weak' : v.mark}`, 'data-state': v.mark, 'data-weak': v.weak },
     h('span', { class: `lx-mark lx-mark--${v.mark}${v.weak ? ' lx-mark--weak' : ''}`, 'aria-hidden': 'true' }), verdictText(v, lang));
 }
 

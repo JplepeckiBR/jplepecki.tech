@@ -235,7 +235,7 @@ function breakdown(item: Item, c: DetailContext, est: Estimate): HTMLElement {
     h('p', { class: 'lx-max__result', 'data-row': 'result' },
       h('span', {}, t(lang, 'bd_result')),
       h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone'))),
-    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price <= est.maxBid ? 'maxBidAbove' : 'maxBidBelow')),
+    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price > est.maxBid ? 'maxBidBelow' : verdict(item.listing, est).mark === 'vacant' ? 'maxBidVacant' : 'maxBidAbove')),
   );
 }
 
@@ -388,6 +388,8 @@ function hero(item: Item, c: DetailContext): Node[] {
     verdictNode(v, lang),
     ...(rounds ? [rounds] : []),
     h('p', {}, t(lang, 'heroGoal', { h: fmt.percent(p.hurdleMonthPct, lang, 2), n: p.months }), p.evictionMonths > 0 && ` ${t(lang, 'heroEvict', { n: p.evictionMonths })}`),
+    ...(est.maxBidOccupied !== undefined ? [h('p', { 'data-occupied': Math.round(est.maxBidOccupied) },
+      est.maxBidOccupied > 0 ? t(lang, 'heroOccupied', { v: fmt.short(est.maxBidOccupied, lang, 2) }) : t(lang, 'heroOccupiedZero'))] : []),
     h('p', { class: 'lx-hero__conf' }, t(lang, `heroConf_${est.confidence}`, { e: est.valuation.err })),
   ];
 }
