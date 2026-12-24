@@ -5,10 +5,10 @@
 | Milestone | State |
 |---|---|
 | Repo layout, data contract, statewide search from PR 11 | live (PR 19) |
-| Phase 1: sources, duplicate merging, daily refresh | in the release PR |
-| Phase 2: market prices, return estimate, presets | in the release PR |
-| Phase 3: reading editais (text and OCR) | in the release PR |
-| Phase 4: page in PT/EN, glossary, docs page `/tools/leiloes/como-funciona/` | in the release PR |
+| Phase 1: sources, duplicate merging, daily refresh | live (PR 20) |
+| Phase 2: market prices, return estimate, presets | live (PR 20) |
+| Phase 3: reading editais (text and OCR) | live (PR 20) |
+| Phase 4: page in PT/EN, glossary, docs page `/tools/leiloes/como-funciona/` | live (PR 20) |
 
 ## Numbers (run of 23 Dec 2026)
 
@@ -58,6 +58,13 @@ Read but with nothing open in RJ: Emgea, Erika Maciel Leiloeira, Façanha Leilõ
 - **Editais:** on 32 documents set aside in advance, 98.7% of the filled values were right and 65% of the stated values were found. On a second set of 24, 98.2% and 79%. On the auctioneers added last, 25 of 30 values were right; the causes of the 5 errors are fixed, but accuracy there was not measured again.
 - **Caixa:** its list gives no occupancy, and dates only come from auctioneers who sell for it. That pulls the totals down.
 
+## Daily refresh
+
+- **First run on GitHub (started by hand, 24 Dec 2026, 00:03 UTC):** worked in 1h05, published 5,500 open properties and redeployed the site.
+- **Nine auctioneers refuse GitHub's servers** but answered from the laptop: PW, MV, Destak, Silva, Fidalgo, NS, Bayit, Erika Maciel and Teles. This is not worked around. Their last listings stay for up to 14 days and then drop out. Only PW (118), MV (13), Destak (10) and Silva (1) had open ones, and PW's are also on Caixa's list.
+- **Bug found by that run:** 118 properties on both PW and Caixa lost their dates and second-round price when PW failed. Fixed; the next run restores them.
+- **First scheduled run:** not yet seen (08:40 UTC every day).
+
 ## Decisions
 
 - Generated data lives on the branch `leiloes-data`, not on `main`, so daily refreshes do not fill the site's history.
@@ -80,6 +87,7 @@ Read but with nothing open in RJ: Emgea, Erika Maciel Leiloeira, Façanha Leilõ
 
 ## Questions for JP
 
+- Nine auctioneers refuse GitHub's servers. Do you want to ask them for permission, or leave them out? PW matters most.
 - Resale/Pagimovel is probably the biggest gap. Do you want to ask them for access?
 - Sites whose rules name AI crawlers are left out (list in `apps/leiloes/docs/sources.md`). Do you want them added?
 - There is no reference price for Itaboraí, Campos and Magé, so their listings show no return. Do you know a source?
