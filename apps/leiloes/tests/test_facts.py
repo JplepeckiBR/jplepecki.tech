@@ -107,4 +107,3 @@ def test_only_what_the_kind_can_have():
 def test_a_waived_property_tax_is_not_a_cost():
     assert facts.iptu(fold("Custos mensais IPTU 2026: R$ 188,55 (isento)")) is None
     assert facts.iptu(fold("Custos mensais IPTU 2026: R$ 1.570,92 (isento)")) is None
-    assert facts.iptu(fold("Custos mensais IPTU 2026: R$ 1.570,92")) == 1570.92

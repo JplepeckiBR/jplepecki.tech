@@ -186,7 +186,7 @@ _CONDO = (
 _TAX = (
     rf"\biptu\s*\(?\s*(?:/|por|ao)?\s*(?:ano|anual)\s*\)?\s*(?:e|:|de|no valor de|-)?\s*(?:aproximad\w+\s+)?(?:de\s+)?{_V}",
     rf"\biptu\s*(?::|de|-)?\s*{_V}\s*(?:/|por|ao)?\s*(?:ano|anual|anuais)\b",
-    rf"\biptu\s+20\d\d\s*:\s*{_V}\s*(?=\((?:em pagamento|em dia|isento|quitado|pago))",  # D1Lance's running costs
+    rf"\biptu\s+20\d\d\s*:\s*{_V}\s*(?=\((?:em pagamento|em dia|quitado|pago))",  # D1Lance's running costs
 )
 
 
