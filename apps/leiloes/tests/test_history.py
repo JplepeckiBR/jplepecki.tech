@@ -55,7 +55,7 @@ def test_nothing_is_compared_on_the_first_day_or_after_a_new_reading():
     old = {"updated": "2027-01-10T08:40:00Z", "listings": [lot(100)]}
     new = {"updated": "2027-01-11T08:40:00Z", "listings": [lot(50)]}
     told = {"id": "a", "date": "2027-01-10", "kind": "rodada"}
-    run = lambda **log: history.update(old, new, log)["changes"]  # noqa: E731
+    run = lambda **log: history.update(old, new, {"reading": history.READING, **log})["changes"]  # noqa: E731
     assert run(since="2027-01-11") == []
     assert [c["kind"] for c in run(since="2027-01-10", changes=[told])] == ["preco"], "told on the first day: dropped"
     assert run(since="2027-01-09", reading=history.READING - 1, changes=[told]) == [told], "a new reading: only the old news"
@@ -80,7 +80,7 @@ def test_the_log_keeps_eight_days_of_open_listings(tmp_path):
     write(old, "leiloes.json", {"updated": "2027-01-10T08:40:00+00:00", "listings": [lot(100), lot(9, id="gone")]})
     log = [{"id": "b", "date": "2027-01-04", "kind": "rodada"}, {"id": "b", "date": "2027-01-03", "kind": "rodada"},
            {"id": "gone", "date": "2027-01-10", "kind": "rodada"}]
-    write(old, history.NAME, {"since": "2027-01-01", "changes": log})
+    write(old, history.NAME, {"since": "2027-01-01", "reading": history.READING, "changes": log})
     history.main(old, new)
     assert json.loads((new / history.NAME).read_text()) == {"since": "2027-01-01", "reading": history.READING, "changes": [
         log[0], {"id": "a", "date": "2027-01-11", "kind": "preco", "from": 100, "to": 50}]}
