@@ -833,9 +833,10 @@ async function sheets(browser, scene, format) {
     const to = changes[i + 1] ?? scene.frames;
     const cue = scene.cues[Math.max(0, starts.findLastIndex((s) => s <= from))];
     const readout = values[from];
-    const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout, moving: readout && readout.months !== (cue.arrives ?? values[0].months) });
+    const moving = readout && readout.months !== (cue.arrives ?? values[0].months);
+    const html = scene.drawn ? art.stripCaption(format, cue.text) : art.caption(format, { kicker: scene.kicker, text: cue.text, readout, moving });
     const sheet = await still(browser, format, html, file(String(i)));
-    out.captions.push({ from, to, file: sheet.file, box: sheet.box, months: readout?.months, maximum: readout?.maximum, text: cue.text });
+    out.captions.push({ from, to, file: sheet.file, box: sheet.box, months: readout?.months, maximum: readout?.maximum, text: moving ? '' : cue.text }); // a hidden sentence is not on screen
   }
   return out;
 }
