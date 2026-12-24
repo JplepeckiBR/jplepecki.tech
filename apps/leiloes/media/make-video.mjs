@@ -190,7 +190,7 @@ async function photoOf(card) {
   for (let i = 0; i < 60; i++) {
     const ok = await card.evaluate((el) => [...el.querySelectorAll('img')].some((img) => {
       img.loading = 'eager';
-      return img.complete && img.naturalWidth > 200;
+      return img.classList.contains('is-in') && img.naturalWidth > 200; // the page shows a photo only from then on
     }));
     if (ok) return true;
     await sleep(150);
@@ -442,7 +442,7 @@ class Camera {
         const box = img.getBoundingClientRect();
         if (!img.checkVisibility() || !box.width || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) return false;
         img.loading = 'eager';
-        return !(img.complete && img.naturalWidth > 0);
+        return !(img.classList.contains('is-in') && img.naturalWidth > 0);
       })?.src);
       if (!missing) break;
       await sleep(100);
