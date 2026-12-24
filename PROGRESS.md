@@ -10,6 +10,8 @@
 | 14 | Market value | live (PR 30) | redesign |
 | 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51) | redesign |
 | 18 | Photos and coordinates | live (PR 45); pictures in notices tested, none usable; Mapillary waits for a token (PR 57) | photos |
+| 19 | Property facts (bathrooms, floor, year, fees) | in review, status in `apps/leiloes/docs/fields.md` | facts |
+| 20 | Demo video filmed again on a profile listing | waits for the refresh that carries 19 and 21 | facts |
 | 6, 12 | Demo video | live at `/tools/leiloes/como-funciona/#video` (PR 53) | round 3 |
 | | Daily refresh | four start times a day (PR 55); not yet seen working | this one |
 | 8 | Audit in Portuguese and English | last measurement running | this one |
