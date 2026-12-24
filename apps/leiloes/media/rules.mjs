@@ -12,3 +12,9 @@ export function roundsOf(listing) {
   const now = rounds.find((r) => r.n === listing.price_round);
   return complete && now?.min === listing.price ? { rounds, staged: true, now } : null;
 }
+
+/** The example's next date is at least three weeks away, so the video does not look old within days. */
+export function farEnough(listing, updated) {
+  const dates = (listing.rounds ?? []).map((r) => r.date).filter(Boolean).sort();
+  return !!dates.length && Date.parse(dates[0].slice(0, 10)) - Date.parse(updated.slice(0, 10)) >= 21 * 86_400_000;
+}

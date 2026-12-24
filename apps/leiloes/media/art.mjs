@@ -31,8 +31,8 @@ const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\
 
 /** The two videos: their size, and where the phone's screen sits. Each has its own layout. */
 export const FORMATS = {
-  '16x9': { width: 1920, height: 1080, phone: { x: 1292, y: 40, w: 462, h: 1000 } },
-  '9x16': { width: 1080, height: 1920, phone: { x: 240, y: 626, w: 600, h: 1270 } },
+  '16x9': { width: 1920, height: 1080, phone: { x: 1240, y: 40, w: 557, h: 1000 } },
+  '9x16': { width: 1080, height: 1920, phone: { x: 190, y: 626, w: 700, h: 1256 } },
 };
 
 export const matHtml = () => page('<div class="mat"></div>');

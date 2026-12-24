@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import * as art from './art.mjs';
 import { streetName, strayNumber } from './address.mjs';
-import { roundsOf } from './rules.mjs';
+import { farEnough, roundsOf } from './rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = process.env.VIDEO_SITE ?? 'https://jplepecki.tech/tools/leiloes/';
@@ -42,7 +42,7 @@ const body = await response.text();
 const data = JSON.parse(body);
 const byId = new Map(data.listings.map((l) => [l.id, l]));
 
-const PHONE_VIEW = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const PHONE_VIEW = { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const BARRA = 'Barra da Tijuca';
 /** The example listing is preferably in this price range; otherwise the dearest that meets the other rules. */
 const PREFERRED = [4e6, 15e6];
@@ -56,8 +56,8 @@ const mask = (matricula) => `${matricula.slice(0, -3)}•••`;
 
 /**
  * Runs in the page, on the recording only: the video does not point at one front door. An address keeps its street
- * and neighbourhood; the complement, condominium and CEP rows go; a matrícula number loses its last three digits.
- * The page redraws its cards, so every change is cleaned as it happens.
+ * and neighbourhood; the complement, condominium, CEP and court case rows go; a matrícula number loses its last three
+ * digits. The page redraws itself, so every change is cleaned as it happens.
  */
 function redact([streets, numbers]) {
   const known = new Set(numbers);
@@ -67,16 +67,18 @@ function redact([streets, numbers]) {
     else if (element.firstChild.nodeValue !== text) element.firstChild.nodeValue = text;
   };
   const clean = () => {
-    for (const card of document.querySelectorAll('[data-id]')) {
-      const street = streets[card.dataset.id];
-      set(card.querySelector('.lx-street'), street);
-      for (const row of card.querySelectorAll('[data-section="property"] dl > div')) {
+    for (const screen of document.querySelectorAll('.lx-detail[data-id]')) {
+      const street = streets[screen.dataset.id];
+      // Under the title: the address or the building's name when there is one, then the facts ("Apartamento · 60 m²").
+      const lines = screen.querySelectorAll('.lx-detail__title .lx-meta');
+      if (lines.length > 1) set(lines[0], street);
+      for (const row of screen.querySelectorAll('[data-section="property"] dl > div, [data-section="auction"] dl > div')) {
         const label = row.querySelector('dt')?.textContent ?? '';
-        if (/^(complemento|condomínio|cep)/i.test(label)) row.remove();
+        if (/^(complemento|condomínio|cep|processo)$/i.test(label)) row.remove();
         else if (/^endereço/i.test(label)) set(row.querySelector('dd'), street, row);
       }
     }
-    for (const value of document.querySelectorAll('[data-section="docs"] *')) {
+    for (const value of document.querySelectorAll('[data-section="auction"] *')) {
       const node = value.firstChild;
       if (node?.nodeType === 3 && known.has(node.nodeValue.trim())) node.nodeValue = `${node.nodeValue.trim().slice(0, -3)}•••`;
     }
@@ -101,9 +103,12 @@ function forbidden() {
     if (element.closest('script, style')) continue;
     range.selectNodeContents(node);
     if (!seen(element, range.getBoundingClientRect())) continue;
-    const row = element.closest('[data-section="property"] dl > div');
-    const address = !!element.closest('.lx-street') || (/^endereço/i.test(row?.querySelector('dt')?.textContent ?? '') && !!element.closest('dd') && !element.closest('.lx-from'));
-    if (!address && element.closest('.lx-estimate')) continue; // the source of the price, not an address
+    const label = element.closest('[data-section] dl > div')?.querySelector('dt')?.textContent ?? '';
+    const title = element.closest('.lx-detail__title .lx-meta');
+    const address = (!!title && !/^(?:apartamento|casa)\b.*m²/i.test(title.textContent))
+      || (/^endereço/i.test(label) && !!element.closest('dd') && !element.closest('.lx-from'));
+    if (/^processo$/i.test(label)) return `a court case: "${element.textContent}"`;
+    if (!address && element.closest('[data-section="return"]')) continue; // the source of the price, not an address
     const stray = window.strayNumber(node.nodeValue, address)
       ?? node.nodeValue.match(/\b(?:apto?\.?|apartamento|bloco|lote|quadra)[ \t]*\d.*/i)?.[0];
     if (stray) return `a number in an address: "${stray}"`;
@@ -131,8 +136,10 @@ async function open(browser, query, keep) {
   // Page timers (the slider's delay) advance with video time, not with the time a screenshot takes.
   await page.clock.install();
   await page.route('**/data/leiloes/leiloes.json', (route) => route.fulfill({ contentType: 'application/json', body }));
+  // The first visit's "how to read a row" note would push everything down.
+  await context.addInitScript(() => localStorage.setItem('leiloes.v2.dica', 'true'));
   await page.goto(SITE + query, { waitUntil: 'load' });
-  await need('page load', page.locator('[data-list] [data-id]').first());
+  await need('page load', page.locator('[data-list] > li[data-id], [data-hoje] .lx-row, .lx-detail[data-id]').filter({ visible: true }).first());
   if (keep) await page.addStyleTag({ content: `[data-id]:not([data-id="${keep}"]) img{filter:blur(2px)}` });
   // The floating explanation boxes stay shut: a tap or a resting pointer would otherwise open one over the card.
   await page.addStyleTag({ content: '.lx-tip{display:none!important}*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}' });
@@ -141,35 +148,37 @@ async function open(browser, query, keep) {
 }
 
 const countOf = async (page) => Number((await page.locator('[data-count] strong').innerText()).replace(/\D/g, ''));
-const cardOf = (page, id) => page.locator(`[data-list] [data-id="${id}"]`);
+const ROWS = '[data-list] > li[data-id]';
+const rowOf = (page, id) => page.locator(`[data-list] > li[data-id="${id}"]`);
+const screenOf = (page, id) => page.locator(`.lx-detail[data-id="${id}"]`);
 const plain = (text) => text.replace(/\s+/g, ' ');
-const digits = (text) => Number(text.replace(/\D/g, ''));
 
 /** The list loads 30 at a time as it is scrolled. */
 async function loadAll(page) {
   for (let before = -1, now = 0; now !== before && now < 600;) {
     before = now;
-    await page.locator('[data-list] [data-id]').last().scrollIntoViewIfNeeded();
+    await page.locator(ROWS).last().scrollIntoViewIfNeeded();
     await sleep(250);
-    now = await page.locator('[data-list] [data-id]').count();
+    now = await page.locator(ROWS).count();
   }
 }
 
-const detailsButton = (card) => card.locator('button[aria-expanded][aria-controls]').first();
-const summaryOf = (card, section) => card.locator(`[data-section="${section}"] > summary`);
-async function openCard(card, sections = []) {
-  await detailsButton(card).click();
-  for (const name of sections) await (await need(`section ${name}`, summaryOf(card, name))).click();
-}
+const summaryOf = (screen, section) => screen.locator(`[data-section="${section}"] > summary`);
+const sliderOf = (screen) => screen.locator('.lx-hero__slider input');
 /** Sets the months slider the way a finger does: the page's own input handler reacts. */
-async function setMonths(page, months) {
-  await page.locator('[data-hold]').evaluate((el, v) => {
+async function setMonths(page, slider, months) {
+  await slider.evaluate((el, v) => {
     el.value = String(v);
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }, months);
   await page.clock.runFor(400);
 }
-const maximumOf = async (card) => digits(await (await need('maximum bid', card.locator('[data-row="result"] strong'), 'attached')).innerText());
+/** The maximum bid: as the page writes it ("R$ 393 mil"), and to the real behind it. */
+async function maximumOf(screen) {
+  const box = await need('maximum bid', screen.locator('[data-max]'), 'attached');
+  const [exact, text] = await box.evaluate((el) => [Number(el.dataset.max), el.textContent]);
+  return { exact, text: plain(text) };
+}
 
 /** A loaded photo inside the card: the step "show the photos" needs one. */
 async function photoOf(card) {
@@ -192,77 +201,91 @@ const photoRank = (l) => (l.photos_illustrative?.includes(l.photos[0]) ? 0
   : /venda-imoveis\.caixa\.gov\.br/.test(l.photos[0]) ? 1 : 2);
 const usable = (l) => ['apartamento', 'casa'].includes(l.kind) && ['judicial', 'extrajudicial'].includes(l.modality)
   && (l.area_private || l.area_total) && l.neighbourhood && l.appraisal && l.price
-  && l.matricula && l.cartorio && l.photos?.length;
+  && (!l.sale || l.sale === 'leilao') && !l.flags?.length && l.matricula && l.cartorio && l.photos?.length;
 
 async function probe() {
   const browser = await chromium.launch();
-  const page = await open(browser, '?p=tudo');
-  // The page's own "updated at" time, in São Paulo, decides whether "every morning" is true.
-  const stamp = await (await need('update time', page.locator('[data-updated]'))).innerText();
-  const hour = stamp.match(/às (\d{1,2})[h:](\d{2})/)?.[1];
-  if (hour === undefined) throw new Error(`no update time in "${stamp}"`);
-  await (await need('Alto padrão Rio', page.locator('[data-preset="alto"]'))).click();
+  const page = await open(browser, '?tela=explorar');
+  const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(new Date(data.updated));
+  const name = await (await need('Alto padrão', page.locator('[data-preset-name]'))).innerText();
+  if (!/^alto padrão/i.test(name)) throw new Error(`Explorar opens on "${name}", not on Alto padrão`);
   const high = await countOf(page);
   // A listing forced with --listing brings its own neighbourhood.
   const wanted = forced && byId.get(forced);
   if (wanted && !roundsOf(wanted)) throw new Error(`--listing ${forced}: its bidding rounds are incomplete`);
-  if (forced && !(wanted && usable(wanted))) throw new Error(`--listing ${forced}: not a flat or house with sale type, area, appraisal, matrícula, cartório and photo`);
+  if (forced && !(wanted && usable(wanted))) throw new Error(`--listing ${forced}: not a flat or house at auction with area, appraisal, matrícula, cartório and photo, free of warnings`);
+  await page.locator('[data-open="filters"]').click();
   const chips = await page.$$eval('[data-hood]', (all) => all.map((e) => e.dataset.hood));
   // "Recreio" is the chip for "Recreio dos Bandeirantes".
-  const inChip = (l, name) => l.neighbourhood === name || l.neighbourhood?.startsWith(`${name} `);
-  const hood = wanted ? chips.find((name) => inChip(wanted, name)) : BARRA;
+  const inChip = (l, chip) => l.neighbourhood === chip || l.neighbourhood?.startsWith(`${chip} `);
+  const hood = wanted ? chips.find((chip) => inChip(wanted, chip)) : BARRA;
   if (!hood) throw new Error(`--listing ${forced}: no neighbourhood chip for ${wanted.neighbourhood}`);
   await (await need(`${hood} chip`, page.locator(`[data-hood="${hood}"]`))).click();
+  await (await need('see the results', page.locator('[data-see]'))).click();
   const inHood = await countOf(page);
   const query = new URL(page.url()).search;
   await loadAll(page);
-  const listed = await page.$$eval('[data-list] [data-id]', (cards) => cards.map((c) => ({
-    id: c.dataset.id, sure: /confiança (alta|média)/.test(c.querySelector('[data-state]')?.textContent ?? ''),
-  })));
+  // Good and medium confidence only: the page marks the rest as uncertain.
+  const listed = await page.$$eval(ROWS, (rows) => rows.map((row) => {
+    const mark = row.querySelector('.lx-verdict');
+    return { id: row.dataset.id, sure: !!mark && mark.dataset.state !== 'none' && !mark.hasAttribute('data-weak') };
+  }));
   const fits = listed.filter((c) => c.sure).map((c) => byId.get(c.id))
     .filter((l) => l && usable(l) && inChip(l, hood) && (forced ? l.id === forced : l.occupancy !== 'ocupado'))
     .filter(roundsOf);
   const inRange = (l) => l.price >= PREFERRED[0] && l.price <= PREFERRED[1];
-  fits.sort((a, b) => inRange(b) - inRange(a) || photoRank(b) - photoRank(a) || b.price - a.price);
+  const lasts = (l) => farEnough(l, data.updated);
+  fits.sort((a, b) => lasts(b) - lasts(a) || inRange(b) - inRange(a) || photoRank(b) - photoRank(a) || b.price - a.price);
   let l;
-  for (const candidate of fits) if (await photoOf(cardOf(page, candidate.id))) { l = candidate; break; }
-  if (!l) throw new Error(`no listing in ${hood} meets the rule today (estimate, appraisal, matrícula, cartório, photo, not occupied)`);
+  for (const candidate of fits) if (await photoOf(rowOf(page, candidate.id))) { l = candidate; break; }
+  if (!l) throw new Error(`no listing in ${hood} meets the rule today (estimate, appraisal, matrícula, cartório, photo, not occupied, no warnings)`);
 
-  const card = cardOf(page, l.id);
-  const shows = async (value, what) => {
-    if (!plain(await card.innerText()).includes(br(Math.round(value)))) throw new Error(`the card does not show the ${what}`);
-  };
-  await shows(l.price, 'minimum bid');
-  await shows(l.appraisal, 'appraisal');
-  for (const round of l.rounds ?? []) if (round.min) await shows(round.min, `minimum of round ${round.n}`);
-  await openCard(card, ['auction', 'risks', 'return']);
+  await rowOf(page, l.id).locator('a').click();
+  const screen = await need('the property screen', screenOf(page, l.id));
+  for (const section of ['return', 'auction']) await (await need(`section ${section}`, summaryOf(screen, section))).click();
+  await (await need('how the maximum bid is worked out', screen.locator('.lx-math > summary'))).click();
   // What the narration says about the listing, against the words the page shows.
+  const auction = plain(await screen.locator('[data-section="auction"]').innerText());
+  const shows = (value, what) => {
+    if (!auction.includes(`R$ ${br(Math.round(value))}`)) throw new Error(`the page does not show the ${what}`);
+  };
+  shows(l.appraisal, 'appraisal');
+  shows(l.price, 'minimum bid');
+  for (const round of l.rounds ?? []) if (round.min) shows(round.min, `minimum of round ${round.n}`);
   const area = `${br(Math.round(l.area_private || l.area_total))} m²`;
-  if (!plain(await card.locator('.lx-facts').innerText()).includes(area)) throw new Error(`the card does not show the area ${area}`);
-  const sale = plain(await (await need('sale type', card.locator('[data-section="auction"] .lx-sale'))).innerText());
+  if (!plain(await screen.locator('.lx-detail__title').innerText()).includes(area)) throw new Error(`the page does not show the area ${area}`);
+  const sale = plain(await (await need('sale type', screen.locator('.lx-detail__line'))).innerText());
   const judged = /extrajudicial/i.test(sale) ? 'extrajudicial' : /\bjudicial\b/i.test(sale) ? 'judicial' : null;
   if (judged !== l.modality) throw new Error(`the page shows the sale as ${judged}, the data says ${l.modality}`);
-  const stated = plain(await (await need('occupancy', card.locator('[data-section="risks"] dl > div').filter({ hasText: /^Ocupação/ }).locator('dd'))).innerText());
-  const expected = { livre: /^desocupado/i, ocupado: /^ocupado/i }[l.occupancy] ?? /^não informado/i;
+  const stated = plain(await (await need('occupancy', occupancyOf(screen, l))).innerText());
+  const expected = { livre: /^desocupado/i, ocupado: /^ocupado/i }[l.occupancy] ?? /ocupação não informada/i;
   if (!expected.test(stated)) throw new Error(`the page shows occupancy "${stated}", the data says ${l.occupancy ?? 'nothing'}`);
-  const hurdle = card.locator('[data-row="hurdle"]');
+  const hurdle = screen.locator('[data-row="hurdle"]');
   const label = plain(await (await need('monthly target', hurdle.locator('th'))).innerText());
   const total = plain(await hurdle.locator('td').innerText()).trim();
   const baseRate = label.match(/\d+(,\d+)?%/)?.[0] ?? (/\+/.test(label) ? null : total);
   if (!baseRate) throw new Error(`cannot read the base monthly target in "${label}"`);
-  const months = Number(await page.locator('[data-hold]').inputValue());
-  const maximum = [await maximumOf(card)];
+  // "Meta ao mês: 1,1% + 2 alertas × 0,2%"
+  const alerts = Number(label.match(/(\d+) alertas?/)?.[1] ?? 0);
+  if (!!alerts !== (baseRate !== total)) throw new Error(`cannot read how many alerts raise the target in "${label}"`);
+  const slider = await need('months slider', sliderOf(screen));
+  const months = Number(await slider.inputValue());
+  const maximum = [(await maximumOf(screen)).exact];
   for (const m of LATER) {
-    await setMonths(page, m);
-    maximum.push(await maximumOf(card));
+    await setMonths(page, slider, m);
+    maximum.push((await maximumOf(screen)).exact);
   }
   await browser.close();
   if (!maximum.every((m) => m > 0)) throw new Error(`${l.id}: no bid reaches the target at some period, and the script has no sentence for that`);
   return {
-    high, hood, inHood, query, example: l.id, price: l.price, months: [months, ...LATER], maximum, baseRate, totalRate: total,
-    inRange: inRange(l), fitting: fits.length, updated: data.updated, morning: Number(hour) < 12,
+    high, hood, inHood, query, example: l.id, price: l.price, months: [months, ...LATER], maximum, baseRate, totalRate: total, alerts,
+    inRange: inRange(l), lasts: lasts(l), fitting: fits.length, updated: data.updated, morning: Number(hour) < 12,
   };
 }
+
+/** Where the page says it: a tag under the title when it is known, a warning among the costs when it is not. */
+const occupancyOf = (screen, l) => (l.occupancy ? screen.locator('.lx-tags li') : screen.locator('[data-section="return"] .lx-flags li'))
+  .filter({ hasText: /ocupa/i }).first();
 
 // ---- the script ----
 
@@ -284,15 +307,15 @@ function words(n) {
 }
 const br = (n) => n.toLocaleString('pt-BR');
 
-/** Money to the nearest thousand, with "cerca de" whenever that changed it. */
+/** Money as the page shortens it (to the thousand, or to ten thousand over a million), with "cerca de" when that changed it. */
 function reais(n) {
-  const near = n >= 10000 ? Math.round(n / 1000) * 1000 : n;
+  const step = n >= 999500 ? 10000 : n >= 10000 ? 1000 : 1;
+  const near = Math.round(n / step) * step;
   const hedge = near === n ? '' : 'cerca de ';
-  const short = near >= 10000 && near < 1e6 ? `R$ ${br(near / 1000)} mil` : `R$ ${br(near)}`;
+  const short = near >= 1e6 ? `R$ ${br(near / 1e6)} ${near < 2e6 ? 'milhão' : 'milhões'}` : near >= 10000 ? `R$ ${br(near / 1000)} mil` : `R$ ${br(near)}`;
   const whole = near >= 1e6 && near % 1e6 === 0 ? ' de' : '';
   return { text: hedge + short, say: `${hedge}${words(near)}${whole} reais` };
 }
-
 
 const rate = (text) => {
   const [whole, part] = text.replace('%', '').split(',').map(Number);
@@ -336,7 +359,7 @@ function script(f) {
   const cue = (id, text, say = text) => ({ id, text, say });
   // The listing's alerts raise the target.
   const alert = f.totalRate === f.baseRate ? { text: '', say: '' }
-    : { text: `; com o alerta deste anúncio, ${f.totalRate}`, say: `; com o alerta deste anúncio, ${rate(f.totalRate)}` };
+    : { text: `; com ${f.alerts === 1 ? 'um alerta' : `${f.alerts} alertas`}, ${f.totalRate}`, say: `; com ${f.alerts === 1 ? 'um alerta' : `${words(f.alerts)} alertas`}, ${rate(f.totalRate)}` };
   const minimumLabel = staged ? `lance mínimo na ${now.n}ª data` : 'lance mínimo';
   Object.assign(f, { staged, minimumLabel });
   return [
@@ -344,9 +367,9 @@ function script(f) {
       cue('p1', 'Antes de um lance, é preciso juntar anúncios, ler documentos e fazer contas.'),
       cue('p2', 'É a lição de casa de um intermediário.'),
     ] },
-    { id: 'alto', kicker: 'Alto padrão Rio', cues: [
+    { id: 'alto', kicker: 'Alto padrão', cues: [
       cue('a1', `Esta ferramenta faz boa parte dessa lição ${f.morning ? 'toda manhã' : 'todo dia'}.`),
-      cue('a2', `Alto padrão Rio: ${br(f.high)} apartamentos e casas.`, `Alto padrão Rio: ${words(f.high)} apartamentos e casas.`),
+      cue('a2', `Alto padrão, no Rio: ${br(f.high)} apartamentos e casas.`, `Alto padrão, no Rio: ${words(f.high)} apartamentos e casas.`),
     ] },
     { id: 'barra', kicker: f.hood, cues: [
       cue('b1', `${hood}, são ${br(f.inHood)}.`, `${hood}, são ${words(f.inHood)}.`),
@@ -468,8 +491,11 @@ class Camera {
     if (!hit) throw new Error(`tap would miss: ${target} at ${x.toFixed(0)},${y.toFixed(0)}`);
     const dot = (size, fill, ring) => this.page.evaluate(([px, py, s, a, r]) => {
       let el = document.getElementById('rec-tap');
-      if (!el) {
-        el = document.body.appendChild(document.createElement('div'));
+      // An open sheet covers everything outside it, whatever its z-index.
+      const host = document.querySelector('dialog[open]') ?? document.body;
+      if (el?.parentElement !== host) {
+        el?.remove();
+        el = host.appendChild(document.createElement('div'));
         el.id = 'rec-tap';
       }
       el.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;border-radius:50%;left:${px - s / 2}px;top:${py - s / 2}px;width:${s}px;height:${s}px;background:rgba(245,184,65,${a});border:3px solid rgba(20,24,23,${r});box-shadow:0 0 0 2px rgba(255,255,255,${r})`;
@@ -481,7 +507,7 @@ class Camera {
     await this.page.mouse.click(x, y);
     await then?.();
     await this.animate(0.45, (p) => dot(30 + 60 * ease(p), 0.6 * (1 - p), 0.8 * (1 - p)));
-    await this.page.evaluate(() => document.getElementById('rec-tap').remove());
+    await this.page.evaluate(() => document.getElementById('rec-tap')?.remove());
     await this.shot();
   }
 }
@@ -489,13 +515,6 @@ class Camera {
 /** Page offset that puts an element `gap` CSS pixels below the top of the screen. */
 const offsetOf = (locator, gap = 12) => locator.evaluate((el, g) => el.getBoundingClientRect().top + scrollY - g, gap);
 const jump = (page, y) => page.evaluate((top) => scrollTo(0, top), y);
-
-async function openExample(page, id, sections) {
-  const card = cardOf(page, id);
-  await card.locator('.lx-actions button').first().click();
-  for (const name of sections) await card.locator(`[data-section="${name}"] > summary`).click();
-  return card;
-}
 
 const RING = '0 0 0 3px #f5b841';
 /** Rings the thing being talked about; the previous ring goes. */
@@ -510,100 +529,93 @@ async function point(c, second, locator) {
 const toElement = async (c, locator, gap, seconds) => c.scroll(await offsetOf(await need('scroll', locator, 'attached'), gap), seconds);
 
 const SCENES = {
+  // The day's page, then the high-end list.
   async alto(cam, at) {
-    const c = await cam('?p=tudo');
+    const c = await cam('');
     const { page } = c;
-    await c.until(at[1] - 0.4);
-    await c.tap(await need('Alto padrão Rio', page.locator('[data-preset="alto"]')));
-    await c.until(at[1] + 1.4);
-    await toElement(c, page.locator('[data-summary]'), 14, 1.6);
+    await c.until(at[1] - 0.6);
+    await c.tap(await need('Explorar', page.locator('[data-nav="explorar"]')));
+    await need('the list', page.locator(ROWS).first());
+    await point(c, at[1] + 0.4, page.locator('[data-open="presets"]'));
+    await point(c, at[1] + 2.2, null);
+    await c.scroll(260, 1.2);
     await c.until(at.end);
   },
 
   async barra(cam, at, f) {
-    const c = await cam('?p=alto', async (page) => jump(page, await offsetOf(page.locator('[data-summary]'), 14)));
+    const c = await cam('?tela=explorar');
     const { page } = c;
-    await c.until(0.2);
-    await c.scroll(0, 0.8);
-    await c.tap(page.locator(`[data-hood="${f.hood}"]`));
-    const card = cardOf(page, f.example);
-    await need('example listing', card, 'attached');
-    await c.until(at[1] - 0.6);
-    await toElement(c, card, 12, 2.0);
-    await point(c, at[1] + 3.0, f.staged ? card.locator('.lx-date') : card.getByText(br(Math.round(f.price))).first().locator('..'));
+    await c.until(0.1);
+    await c.tap(await need('filters', page.locator('[data-open="filters"]')));
+    await c.tap(await need(`${f.hood} chip`, page.locator(`[data-hood="${f.hood}"]`)));
+    await c.tap(await need('see the results', page.locator('[data-see]')));
+    const row = rowOf(page, f.example);
+    await need('example listing', row, 'attached');
+    await toElement(c, row, 200, 0.8);
+    await c.until(at[1] + 0.2);
+    await c.tap(row.locator('a'));
+    const screen = await need('the property screen', screenOf(page, f.example));
+    await point(c, at[1] + 2.6, f.staged ? screen.locator('.lx-hero__rounds') : screen.locator('.lx-hero__cell').first());
     await c.until(at.end);
   },
 
   async listing(cam, at, f) {
-    const c = await cam(f.query, async (page) => jump(page, await offsetOf(cardOf(page, f.example), 12)));
-    const card = cardOf(c.page, f.example);
-    await point(c, at[0] + 0.2, card.locator('[data-tip]').first());
-    await point(c, at[1] + 0.2, card.getByText(/^Avaliação/).first());
-    await point(c, at[2] - 1.0, null);
-    await c.tap(detailsButton(card));
-    // The photos, then what is said about occupancy.
-    const gallery = card.locator('[data-section="property"] img');
-    await need('photos in the opened listing', gallery.first(), 'attached');
-    await toElement(c, gallery.last(), 330, 0.9);
-    await c.until(at[2] + 0.2);
-    const risks = summaryOf(card, 'risks');
-    await toElement(c, risks, 260, 0.8);
-    await c.tap(risks);
-    await point(c, c.t + 0.1, card.locator('[data-section="risks"] dl > div').filter({ hasText: /ocupa/i }).first());
-    await c.until(Math.max(at.end, c.t + 0.9));
+    const c = await cam(`${f.query}#${f.example}`);
+    const screen = screenOf(c.page, f.example);
+    await point(c, at[0] + 0.2, screen.locator('.lx-detail__line'));
+    await point(c, at[1] - 0.4, null);
+    const tile = screen.locator('.lx-tile').filter({ hasText: /^Avaliação/ });
+    await toElement(c, tile, 420, 0.6);
+    await point(c, at[1] + 0.4, tile);
+    const occupancy = occupancyOf(screen, byId.get(f.example));
+    await point(c, at[2] - 0.7, null);
+    if (byId.get(f.example).occupancy) await c.scroll(0, 0.7);
+    else {
+      const summary = summaryOf(screen, 'return');
+      await toElement(c, summary, 330, 0.5);
+      await c.tap(summary);
+      await toElement(c, occupancy, 420, 0.9);
+    }
+    await point(c, c.t + 0.1, occupancy);
+    await c.until(Math.max(at.end, c.t + 1.2));
   },
 
   async months(cam, at, f) {
-    // The tool's own link to a listing shows it on top of the list, close enough to the slider to see both.
-    const c = await cam(`${f.query}#${f.example}`, async (page) => {
-      const card = page.locator(`[data-pinned] [data-id="${f.example}"]`);
-      await need('linked listing', card.locator('[data-row="hurdle"]'), 'attached');
-      await jump(page, await offsetOf(card.locator('[data-row="hurdle"]'), 420));
-    });
+    const c = await cam(`${f.query}#${f.example}`, async (page) => jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90)));
     const { page } = c;
-    const card = page.locator(`[data-pinned] [data-id="${f.example}"]`);
-    const box = card.locator('[data-state]').first();
+    const screen = screenOf(page, f.example);
     // From here on every frame records what the page says, and the caption is drawn from that.
-    c.watch = async () => ({
-      months: Number(await page.locator('[data-hold]').inputValue()),
-      maximum: `R$ ${br(await maximumOf(card))}`,
-      minimum: `R$ ${br(Math.round(f.price))}`,
-      label: f.minimumLabel,
-    });
-    await point(c, at[0] + 0.5, card.locator('[data-row="hurdle"]'));
-    await c.until(at[1] - 0.9);
+    c.watch = async () => {
+      const { exact, text } = await maximumOf(screen);
+      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel };
+    };
+    await point(c, at[0] + 0.5, screen.locator('.lx-hero p').filter({ hasText: /^Para render/ }));
+    await c.until(at[1] - 0.5);
     await point(c, c.t, null);
-    // The card is redrawn at every month, so the ring round its maximum bid is a style, not a mark on one element.
-    await page.addStyleTag({ content: `[data-pinned] [data-state]{box-shadow:${RING}}` });
-    const slider = await need('months slider', page.locator('[data-hold]'), 'attached');
-    await toElement(c, slider, 110, 0.9);
-    const together = await box.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight - 8);
-    const home = await page.evaluate(() => scrollY);
-    // Drag from one value to the next, reading the card after each month.
+    // The figures are redrawn at every month, so the ring round the maximum bid is a style, not a mark on one element.
+    await page.addStyleTag({ content: `.lx-hero__max{box-shadow:${RING};border-radius:4px}` });
+    const slider = await need('months slider', sliderOf(screen));
+    await need('maximum bid beside the slider', screen.locator('[data-max]'));
+    // Drag from one value to the next, reading the page after each month.
     const drag = async (from, to, seconds) => {
       const bar = await slider.boundingBox();
       const { min, max } = await slider.evaluate((e) => ({ min: Number(e.min), max: Number(e.max) }));
-      const x = (v) => bar.x + 10 + ((v - min) / (max - min)) * (bar.width - 20);
-      const y = bar.y + bar.height / 2;
-      if (!(await slider.evaluate((e, [px, py]) => e.contains(document.elementFromPoint(px, py)), [x(from), y]))) throw new Error('the months slider is covered');
+      const x = (v) => bar.x + 8 + ((v - min) / (max - min)) * (bar.width - 16);
+      const y = async () => { const b = await slider.boundingBox(); return b.y + b.height / 2; };
+      const start = await y();
+      if (!(await slider.evaluate((e, [px, py]) => e.contains(document.elementFromPoint(px, py)), [x(from), start]))) throw new Error('the months slider is covered');
       let previous = from;
-      await c.finger(x(from), y);
+      await c.finger(x(from), start);
       await c.animate(seconds, async (p) => {
         const value = Math.round(from + (to - from) * ease(p));
         if (value !== previous) {
           previous = value;
-          await setMonths(page, value);
+          await setMonths(page, slider, value);
         }
-        await c.finger(x(value), y);
+        await c.finger(x(value), await y());
       });
       await c.finger(null);
       await c.shot();
-      // A taller card does not fit with the slider: show it after each change instead.
-      if (!together) {
-        await toElement(c, box, 300, 0.7);
-        await c.until(c.t + 1.0);
-        await c.scroll(home, 0.7);
-      }
     };
     // Each drag ends as its sentence is due; the sentence and its caption start on the frame the value is reached.
     const cues = f.cues.months;
@@ -614,26 +626,19 @@ const SCENES = {
       const arrived = c.states.findIndex((s, n) => n >= before && s.months === f.months[i]);
       at[i + 1] = arrived / FPS + 0.15;
     }
-    await need('maximum bid beside the slider', box);
     at.end = Math.max(at.end, at[3] + cues[3].seconds + TAIL);
     await c.until(Math.max(at.end, c.t + 0.5));
   },
 
   async registry(cam, at, f) {
-    const c = await cam(f.query, async (page) => {
-      const card = cardOf(page, f.example);
-      await openCard(card);
-      await jump(page, await offsetOf(summaryOf(card, 'docs'), 500));
-    });
-    const card = cardOf(c.page, f.example);
-    const summary = summaryOf(card, 'docs');
+    const c = await cam(`${f.query}#${f.example}`, async (page) => jump(page, await offsetOf(screenOf(page, f.example).locator('.lx-hero'), 90)));
+    const screen = screenOf(c.page, f.example);
     await c.until(0.3);
-    await c.tap(summary);
-    await toElement(c, summary, 110, 0.9);
-    const number = card.locator('[data-section="docs"]').getByText(mask(byId.get(f.example).matricula), { exact: true }).first();
+    await c.tap(await need('Pedir matrícula', screen.locator('[data-registry]')));
+    const number = screen.locator('[data-section="auction"]').getByText(mask(byId.get(f.example).matricula), { exact: true }).first();
     await point(c, at[0] + 2.6, number.locator('..'));
     await point(c, at[1] - 0.2, null);
-    const order = await need('Pedir matrícula', card.locator('[data-order="ready"]').getByRole('link', { name: /pedir matrícula/i }));
+    const order = await need('the link to the registry offices', screen.locator('[data-order="ready"]').getByRole('link', { name: /pedir matrícula/i }));
     // The tap is real, but the page stays: the link is told not to open.
     await order.evaluate((a) => a.addEventListener('click', (event) => { event.preventDefault(); a.dataset.tapped = '1'; }));
     await c.until(at[1] + 0.8);
@@ -658,6 +663,12 @@ async function animated(browser, format, html, camera, seconds) {
     previous = state;
   }
 }
+
+/** "R$ 2,30 mi" on the page and "cerca de R$ 2,3 milhões" in the caption are one figure. */
+const agrees = (page, said) => {
+  const figure = (text) => { const m = /R\$ ([\d.,]+)(?: (mi))?/.exec(text); return `${Number(m[1].replace(/\./g, '').replace(',', '.'))} ${/ mi(?!l\b)/.test(text) ? 'mi' : / mil\b/.test(text) ? 'mil' : ''}`; };
+  return figure(page) === figure(said);
+};
 
 const framesOf = (scene, format) => path.join(BUILD, 'frames', scene.drawn ? `${scene.id}-${format}` : scene.id);
 
@@ -711,7 +722,7 @@ async function capture(scene, audio, facts) {
     facts.maximum.forEach((maximum, i) => {
       const frame = Math.round((at[i + 1] - 0.15) * FPS);
       const shown = scene.states[frame];
-      if (shown?.months !== facts.months[i] || shown.maximum !== `R$ ${br(maximum)}` || !scene.cues[i + 1].text.includes(reais(maximum).text)) {
+      if (shown?.months !== facts.months[i] || shown.exact !== maximum || !agrees(shown.maximum, reais(maximum).text) || !scene.cues[i + 1].text.includes(reais(maximum).text)) {
         throw new Error(`the narration says ${br(maximum)} at ${facts.months[i]} months; the recorded page shows ${shown?.maximum} at ${shown?.months}`);
       }
     });

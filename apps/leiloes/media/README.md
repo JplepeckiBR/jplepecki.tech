@@ -4,7 +4,7 @@ A 60–90 s video in Brazilian Portuguese of the live tool, recorded from jplepe
 (1920×1080) and 9:16 (1080×1920, its own layout, for phones). Every number is read from the live data and page when
 the video is made.
 
-The flow: problem → "Alto padrão Rio" → a Barra listing (type, appraisal, photos, occupancy) → the months slider
+The flow: problem → the day's page → "Alto padrão" in Explorar → a Barra listing (type, photo, appraisal, occupancy) → the months slider
 and the maximum bid → "Pedir matrícula" (tapped, without leaving the site) → caveat and address.
 
 ## Set up, once
@@ -45,9 +45,11 @@ Output, in `VIDEO_DIR` (not committed), with `16x9` and `9x16` for each:
 ## The example listing
 
 Chosen by rule among the Barra da Tijuca apartments and houses of "Alto padrão Rio": estimate with medium or high
-confidence, appraisal, matrícula, cartório, a photo that loads, not stated as occupied. One priced R$ 4–15 million
-comes first; if there is none, the highest price that meets the rest. The log line `facts` shows the choice
-(`example`), how many met the rule (`fitting`) and whether it is in the range (`inRange`).
+confidence, appraisal, matrícula, cartório, a photo that loads, not stated as occupied, no warning that sources disagree
+or that only a share or rights are sold. First come those whose next date is three weeks away or more, then those priced
+R$ 4–15 million, then the highest price. The log line `facts` shows the choice
+(`example`), how many met the rule (`fitting`) and whether it is in the range (`inRange`) and
+far enough ahead (`lasts`).
 
 Among equals, a photo the page labels "site" comes before one labelled "Caixa" (usually the building or the street), and
 "ilustrativa" comes last. Nothing is cropped, so a label the page
@@ -59,7 +61,7 @@ maximum bid is below the minimum at the first period, the narration says so befo
 ## Hidden on purpose
 
 In the recording only, by editing the page at capture time: every address is cut to its street name (no house, flat,
-block or lot number), the complement, condominium and CEP rows are removed, a matrícula number loses its last three
+block or lot number), the complement, condominium, CEP and court case rows are removed, a matrícula number loses its last three
 digits, the floating explanation boxes stay shut, and the thumbnails of the other listings are slightly blurred (some
 are adverts with the flat number printed in the picture). The example's own photos stay sharp: look at them. Before
 each frame the run stops if a number follows a street name on screen (names such as "Rua 24 de Maio" pass) or if a
@@ -76,7 +78,7 @@ Tests of the address and bidding-round rules: `node --test apps/leiloes/media/me
 
 It fails, naming the scene and the step, rather than showing something else:
 
-- something is missing: a preset or chip, a listing that meets the rule, a card section, its photos, the slider,
+- something is missing: a preset or chip, a listing that meets the rule, a section, its photos, the slider,
   "Pedir matrícula"; or a tap would miss, or a caption does not fit;
 - a photo on screen did not load;
 - the page's text disagrees with the data on minimum bids, appraisal, area, sale type or occupancy;
@@ -84,9 +86,10 @@ It fails, naming the scene and the step, rather than showing something else:
 - the video would be shorter than 60 s or longer than 90 s (longer numbers and two bidding rounds make longer
   sentences).
 
-It selects mostly by `data-` attributes and roles; keep `data-preset`, `data-hood`, `data-id`, `data-section`,
-`data-row`, `data-state`, `data-hold`, `data-tip`, `data-order` and `data-updated` on the page, and the classes
-`lx-street`, `lx-date`, `lx-facts` and `lx-sale`.
+It selects mostly by `data-` attributes and roles; keep `data-nav`, `data-open`, `data-hood`, `data-see`, `data-list`,
+`data-id`, `data-section`, `data-row`, `data-state`, `data-weak`, `data-max`, `data-registry` and `data-order` on the page,
+and the classes `lx-detail__title`, `lx-detail__line`, `lx-meta`, `lx-tags`, `lx-tile`, `lx-flags`, `lx-math`,
+`lx-hero__slider`, `lx-hero__max` and `lx-hero__rounds`.
 
 ## Check before sending, frame by frame
 
