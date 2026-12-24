@@ -60,7 +60,8 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     x.city, x.neighbourhood = geo.locate(x.address, card["neighbourhood"])
     if card["neighbourhood"] and x.city in ("", geo.RIO) and not x.neighbourhood:
         x.city, x.neighbourhood = geo.RIO, card["neighbourhood"]
-    if m := re.search(r"(?:avaliad[oa]s?[^.]{0,60}?|\bavalio\b[^$]{0,60}?)R\$\s*([\d.]+,\d{2})", body, re.I):
+    if m := re.search(r"(?:avaliad[oa]s?[^.]{0,60}?|\bavalio\b[^$]{0,60}?|\bavalia[çc][ãa]o\s*:\s*|"
+                      r"\batribuo\b[^$]{0,120}?\bo\s+valor\s+de\s+)R\$\s*([\d.]+,\d{2})", body, re.I):
         x.appraisal = money_br(m.group(1))
     x.edital_url = next((u for u in links if u.lower().endswith(".pdf")), "")
     x.photos = photos([u for u in links if re.search(r"\.(jpe?g|png|webp)$", u, re.I)])

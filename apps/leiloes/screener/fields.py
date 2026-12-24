@@ -4,7 +4,9 @@
 """
 import re
 
+from . import geo
 from .models import Listing
+from .text import norm as text_norm
 
 _NUMBER_WORDS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "três": 3, "quatro": 4, "cinco": 5,
                  "seis": 6, "sete": 7, "oito": 8}
@@ -309,7 +311,7 @@ def fgts(text: str) -> bool | None:
 # ---- registry and court ----------------------------------------------------
 
 def matricula(text: str) -> str:
-    for m in re.finditer(r"\bmatr(?:[íi]cula(?:d[oa]|s)?|\.)\s*(?:imobili[áa]ria\s*)?(?:do\s+im[óo]vel\s*:\s*)?(?:(?:de|sob)\s+)?(?:o\s+)?(?::\s*)?(?:n[º°o]?\.?[\s:]*)?"
+    for m in re.finditer(r"\bmatr(?:[íi]cula(?:d[oa]|s)?|\.)\s*(?:imobili[áa]ria\s*)?(?:do\s+im[óo]vel\s*:\s*)?(?:(?:de|sob)\s+)?(?:o\s+)?(?::\s*)?(?:n\.?[º°o]?\.?[\s:]*)?"
                          r"(\d[\d.]{1,8}\d)(?![\d/]|-\d\d)", text, re.I):
         if not re.search(r"leiloeir|jucer|juces|servidor|oficial\s+de\s+justi|avaliador|serventia|escriv",
                          text[max(0, m.start() - 70):m.start()], re.I):
@@ -321,14 +323,83 @@ def matricula(text: str) -> str:
 
 _REGISTRY = re.compile(
     r"(?<![\d.,])\b\d{1,2}\s*[º°ªo]?\s*(?:(?:[Oo]f[íi]cio|OF[ÍI]CIO|Servi[çc]o|SERVI[ÇC]O|Zona|Circunscri[çc][ãa]o)?\s*"
-    r"(?:d[oe]\s+|D[OE]\s+)?)(?:RGI\b|CRI\b|RI\b|SRI\b|(?i:registro\s+(?:geral\s+)?(?:de\s+)?im[óo]veis|registro\s+imobili[áa]rio))"
+    r"(?:d[oe]\s+|D[OE]\s+)?)(?:RGI\b|CRI\b|RI\b|SRI\b|ORI\b|(?i:registr(?:o|al)\s+(?:geral\s+)?(?:de\s+)?im[óo]veis|registro\s+imobili[áa]rio))"
     r"(?:\s*(?:/|-|d[aeo]\s+(?:Comarca\s+de\s+)?)\s*(?!RJ\b)(?:[A-ZÀ-Ü][\wÀ-ü]+)(?:\s+(?:de\s+|da\s+|do\s+)?[A-ZÀ-Ü][\wÀ-ü]+){0,2})?"
     r"(?:\s*[/-]\s*RJ\b)?")
 
 
+# Outside the capital the registry is often a numbered "Ofício de Justiça" or a "Circunscrição". Those words also
+# name notaries and court offices, so they count only right beside the property's matrícula.
+_CITY = r"(?!(?i:sob|n[º°.])\b)[A-ZÀ-Ü][\wÀ-ü]+(?:\s+(?:(?i:de|da|do|das|dos)\s+)?(?!(?i:sob)\b)[A-ZÀ-Ü][\wÀ-ü]+){0,3}"
+_OFFICE = (rf"(?<![\d.,])\b\d{{1,2}}\s*[º°ªo]\.?\s*(?i:of[íi]cio(?:\s+de\s+justi[çc]a)?|circunscri[çc][ãa]o)"
+           rf"(?:\s+(?i:da\s+comarca\s+)?(?i:d[aeo])\s+{_CITY})?(?:\s*[/-]\s*RJ\b)?")
+_NUMBER = r"(?:(?i:n)\.?\s?[º°o]?\.?\s*)?\d[\d.]*\d(?:-[A-Z])?"
+_BESIDE_MATRICULA = (
+    re.compile(rf"(?i:matr[íi]cula(?:d[oa])?)\s+(?:(?i:sob)\s+)?(?:(?i:o)\s+)?{_NUMBER}\s*,?\s*(?:(?i:expedida\s+pelo|junto\s+ao|d[oa]|no))\s+"
+               rf"(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?({_OFFICE})"),
+    re.compile(rf"(?i:matriculad[oa])\s+(?:(?i:junto)\s+)?(?i:ao|no)\s+(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?({_OFFICE})\s+(?i:sob)\b"),
+)
+_CIRCUMSCRIPTION = re.compile(rf"(?:(?i:registro\s+de\s+im[óo]veis)|\bRI\b|\bRGI\b)\s+(?i:da)\s+(\d{{1,2}}\s*ª\s*(?i:circunscri[çc][ãa]o)"
+                              rf"(?:\s+(?i:de)\s+{_CITY})?(?:\s*/\s*RJ\b)?)")
+
+
 def cartorio(text: str) -> str:
-    m = _REGISTRY.search(text)
-    return " ".join(m.group(0).split()) if m else ""
+    text = " ".join(text.split())
+    if m := _REGISTRY.search(text):
+        return m.group(0)
+    for pattern in (*_BESIDE_MATRICULA, _CIRCUMSCRIPTION):
+        if found := {m.group(1) for m in pattern.finditer(text)}:
+            return found.pop() if len(found) == 1 else ""
+    return ""
+
+
+_OFFICE_NUMBER = re.compile(r"\b0?(\d{1,2})\s*(?:o\b\s*)?")
+_OFFICE_KINDS = (("Circunscrição", r"circunscricao"), ("Ofício de Justiça", r"oficio de justica"),
+                 ("Ofício", r"oficio|registro|\br\.?g\.?i\b|\bc?ri\b|\bsri\b|\bori\b|servico"))
+# Everything a registry's name may hold besides its number and town.
+_OFFICE_FILLER = set("oficio registro registros registral de do da dos das imoveis imovel geral rgi ri cri sri ori "
+                     "circunscricao territorial cartorio servico justica comarca cidade capital estado rj o avaliacao"
+                     .split())
+_TOWN_ALIASES = {"campos": "Campos dos Goytacazes", "angra": "Angra dos Reis", "capital": geo.RIO}
+# The registry offices of the towns listed in docs/matricula.md.
+TOWN_OFFICES = {geo.RIO: set(range(1, 13)), "Niterói": {2, 4, 7, 9, 14, 15, 16}, "Duque de Caxias": {1, 3, 6, 7},
+                "Nova Iguaçu": {2, 4, 5, 6, 8}, "São Gonçalo": {2, 3, 4, 6}}
+# Elsewhere there is no list to check against, so only the low numbers a town plausibly has are published;
+# the same bound holds for circunscrições, which are few.
+LOW_OFFICES = {1, 2, 3}
+
+
+def registry_office(cartorio: str, city: str = "") -> dict | None:
+    """{"office", "city"} from any spelling of a cartório, or None unless both are certain."""
+    name = text_norm(cartorio.replace("º", "o ").replace("°", "o ").replace("ª", "a "))
+    name = re.sub(r"\bdo estado do rio(?: de janeiro)?\b", " ", name)
+    numbers = re.findall(r"(?<![\d.,])0?(\d{1,2})\s*(?:o|a)\b", name)
+    if len(set(numbers)) != 1 or not int(numbers[0]):
+        return None
+    number = int(numbers[0])
+    rest = re.sub(r"(?<![\d.,])\d{1,2}\s*(?:o|a)\b", " ", name)
+    named = set()
+    towns = {text_norm(c): c for c in geo.CITIES} | _TOWN_ALIASES
+    for spelled in sorted(towns, key=len, reverse=True):
+        rest, hits = re.subn(rf"\b{spelled}\b", " ", rest)
+        if hits:
+            named.add(towns[spelled])
+    if len(named) > 1:
+        named.discard(geo.RIO)  # "Niterói - Rio de Janeiro": the second is the state
+    if len(named) > 1 or set(re.findall(r"[a-z]+", rest)) - _OFFICE_FILLER:
+        return None  # two towns, or a place or office this cannot read
+    town = next(iter(named), "")
+    if not town and city == geo.RIO:  # unnamed: certain only for the capital's own numbering
+        town = city
+    kind = next((label for label, p in _OFFICE_KINDS if re.search(p, name)), "")
+    if not town or not kind or (town == geo.RIO and kind != "Ofício"):
+        return None
+    if number not in (LOW_OFFICES if kind == "Circunscrição" else TOWN_OFFICES.get(town, LOW_OFFICES)):
+        return None
+    if kind == "Circunscrição":
+        return {"office": f"{number}ª Circunscrição de Registro de Imóveis", "city": town}
+    office = "Ofício de Justiça" if kind == "Ofício de Justiça" else "Ofício de Registro de Imóveis"
+    return {"office": f"{number}º {office}", "city": town}
 
 
 def case_number(text: str) -> str:

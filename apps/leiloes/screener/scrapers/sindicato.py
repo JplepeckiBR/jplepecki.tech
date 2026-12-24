@@ -96,7 +96,7 @@ def auction_dates(body: str, published: str) -> list[str]:
 
 
 _APPRAISAL = re.compile(
-    r"(?:\bavalio(?:-o)?\b|\bavaliad[oa]s?\b|\batribuo\b|valor\s+atribu[íi]do|valor\s+d[ea]\s+avalia[çc][ãa]o|\bavalia[çc][ãa]o\s*:|"
+    r"(?:\bavalio(?:-o)?\b|\bavaliad[oa]s?\b|\batribuo\b|valor\s+atribu[íi]do|\batribu[íi]do\s+ao\s+(?:im[óo]vel|bem)\b|valor\s+d[ea]\s+avalia[çc][ãa]o|\bavalia[çc][ãa]o\s*:|"
     r"resultado\s+da\s+avalia)[^$]{0,170}?R\$\s*(\d[\d.]*(?:,\d{2})?)", re.I)
 _STREET = re.compile(r"\b(?:Rua|Avenida|Av\.|Estrada|Estr\.|Praça|Travessa|Alameda|Praia)\s+[^;:“”()$]{3,70}?"
                      r"(?:,\s*)?(?:n[º°.]{0,2}\s*|número\s+)?\b\d[\d.]*"

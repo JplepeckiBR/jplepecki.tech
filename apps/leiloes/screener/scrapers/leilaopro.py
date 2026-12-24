@@ -179,7 +179,7 @@ def parse_detail(html: str, url: str, source: str, dates: dict[int, str],
         if len(rounds) > 1:
             x.date_2, x.price_2 = rounds[1]
 
-    if m := re.search(r"avalia[çc][ãa]o[^\nR]{0,30}R\$\s*([\d.]+(?:,\d\d)?)", description, re.I):
+    if m := re.search(r"avalia[çc][ãa]o(?:[^\nR]{0,30}|\s*:?\s*)R\$\s*([\d.]+(?:,\d\d)?)", description, re.I):
         x.appraisal = _money(f"R$ {m.group(1)}")
     fee = soup.select_one(".lance-comissao-valor")
     fee_text = plain(fee) if fee else next((plain(c) for c in soup.select(".card-informacoes")
@@ -197,8 +197,14 @@ def parse_detail(html: str, url: str, source: str, dates: dict[int, str],
         x.modality = "extrajudicial"
     elif x.case_number or re.search(r"leil[ãa]o judicial", f"{title} {description}", re.I):
         x.modality = "judicial"
-    if m := re.search(r"(?:condicionada|comitente:?)\s+(banco \w+)", title, re.I):
+    if m := re.search(r"(?:condicionada|comitente:?|venda direta)\s+(banco \w+)", title, re.I):
         x.seller = company(m.group(1))
+    attached = [text.norm(plain(d)).replace("_", " ") for d in soup.select(".documento-item")]
+    if not x.modality:
+        if any("penhora" in d for d in attached):  # property is only attached by a court, to be sold by it
+            x.modality = "judicial"
+        elif x.seller and any(d.startswith("edital vdc instituicoes financeiras") for d in attached):
+            x.modality = "extrajudicial"  # a named bank selling its own stock; the file's name alone is not enough
 
     for doc in soup.select(".documento-item"):
         link = doc.select_one('a[href$=".pdf" i]')
