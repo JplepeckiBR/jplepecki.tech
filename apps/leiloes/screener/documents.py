@@ -980,7 +980,9 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
                     blocked_hosts.add(host)
             elif isinstance(e, (Missing, Unreadable)):
                 days = REFRESH_DAYS
-            index[key] = {**index.get(key, {}), "checked": now, "error": type(e).__name__, "retry_days": days}
+            index[key] = {**index.get(key, {}), "checked": now, "error": type(e).__name__, "retry_days": days,
+                          # a document that is gone, or that the site disallows, keeps nothing it once said
+                          "gone": isinstance(e, Missing) or isinstance(e, Blocked) and "robots" in str(e)}
             failed += 1
         _save(cache / "urls.json", index)
 
@@ -993,4 +995,5 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
     # A warning, so that the run's log shows it: a document left for later is why a value can be missing.
     log.warning("documents: %d linked, %d read (%d with OCR), %d failed, %d left for later; filled %s",
                 len(jobs), read, used_ocr, failed, deferred, dict(sorted(filled.items())))
-    return {(url, x.url) for url, wanted in jobs.items() for x, origin in wanted if (id(x), origin) not in results}
+    return {(url, x.url) for url, wanted in jobs.items() if not index.get(_key(url), {}).get("gone")
+            for x, origin in wanted if (id(x), origin) not in results}

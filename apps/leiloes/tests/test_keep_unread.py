@@ -64,3 +64,25 @@ def test_an_open_record_keeps_its_id_over_an_older_finished_one():
                                                                       {"name": "B", "url": "https://b.example/2"}]}
     export.identify([record], old, "2027-01-03")
     assert record["id"] == "open"
+
+
+def test_a_kept_value_records_when_it_was_read_and_expires(tmp_path):
+    assert today(tmp_path, {(URL, PAGE)})["kept"] == {"matricula": "2027-01-02"}
+    for read_on, kept in (("2026-12-03", True), ("2026-12-02", False)):
+        (tmp_path / export.OPEN).write_text(json.dumps({"listings": [OLD | {"kept": {"matricula": read_on}}]}),
+                                            encoding="utf-8")
+        record = {"registry_url": URL, "sources": OLD["sources"], "city": "Rio de Janeiro", "sale": "leilao",
+                  "kind": "apartamento", "address": "Rua das Amostras, 1"}
+        [out], _ = export.assemble([record], [], tmp_path, {"Franco Leilões": {"ok": True}}, "2027-01-02 10:00",
+                                   {(URL, PAGE)})
+        assert ("cartorio" in out) == kept
+
+
+def test_a_document_that_is_gone_keeps_nothing(tmp_path):
+    class Gone(Fake):
+        def get_bytes(self, url):
+            raise documents.Missing(url)
+
+    x = listing(edital_url="https://example.com/e")
+    assert documents.enrich([x], Gone(""), tmp_path) == set()
+    assert documents.enrich([x], Gone(""), tmp_path) == set()

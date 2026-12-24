@@ -17,6 +17,7 @@ from .dedupe import leftovers, over, price_of
 OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
 PAST_DAYS, PAST_MAX = 120, 3000  # finished listings kept
 KEEP_DAYS = 14  # how long a failing source's old listings stand in for it
+KEPT_DAYS = 30  # how long a value outlives the last reading of the document it came from
 UNDATED_DAYS = 45  # an auction that never states a date is taken to have happened by then
 HISTORY = 60
 COLLAPSE = 0.4  # fewer lots than this share of the last run means the scraper broke
@@ -160,13 +161,16 @@ def _reprice(record: dict, now: str) -> None:
 _DOCUMENT = {"edital": "edital_url", "matricula": "registry_url"}
 
 
-def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]]) -> None:
+def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]], last: str, today: str) -> None:
     """A document that could not be read today says nothing new: keep what it said before, if it is still the
-    same file and this run got nothing for the field."""
+    same file, this run got nothing for the field and it was read not too long ago. `kept` records when."""
     for name, origin in old.get("origin", {}).items():
         link = _DOCUMENT.get(origin)
         url = link and old.get(link)
         if not url or record.get(link) != url or not any((url, s["url"]) in unread for s in record["sources"]):
+            continue
+        read_on = old.get("kept", {}).get(origin) or last
+        if read_on < (date.fromisoformat(today) - timedelta(days=KEPT_DAYS)).isoformat():
             continue
         if name == "debts" or name.startswith("debt_"):
             key = name.removeprefix("debt_")
@@ -180,6 +184,7 @@ def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]]) -> None:
         else:
             continue
         record["origin"] = record.get("origin", {}) | {name: origin}
+        record["kept"] = record.get("kept", {}) | {origin: read_on}
 
 
 def _ended(record: dict, today: str) -> str:
@@ -206,9 +211,10 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
     fresh = opened + finished
     found = identify(fresh, was_open + [r for r in was_past if r["id"] not in {o["id"] for o in was_open}], today)
     open_ids = {r["id"] for r in was_open}
+    last = read(folder, COVERAGE).get("updated", "")[:10] or today
     for record in opened:
         if old := found.get(record["id"]):
-            _keep_unread(record, old, unread or set())
+            _keep_unread(record, old, unread or set(), last, today)
     for record in opened:
         old = found.get(record["id"])
         if not old or record["id"] not in open_ids:
