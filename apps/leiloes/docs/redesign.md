@@ -1,5 +1,10 @@
 # Valor de mercado, configurações e redesenho: andamento
 
+> **Próximo passo (24/12/2026):** PR #51 (branch `leiloes/redesign-city`: o chip de bairro só vale na própria cidade) falta
+> revisão independente; depois, merge com `build` e `test` verdes, conferir no ar (Alto padrão: 73 → 72 com os dados das
+> 06:59 UTC) e avisar a sessão do vídeo. Em seguida: conferir a página depois da atualização conjunta (alertas, fases, fotos) e
+> refazer as imagens de "Como funciona" (`node scripts/leiloes-docs-shots.mjs`).
+
 **Próximo passo:** depois da próxima atualização dos dados, conferir no ar os valores de mercado novos.
 
 | Etapa | Situação |
