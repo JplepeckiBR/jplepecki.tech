@@ -14,10 +14,12 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with: { python-version: '3.12' }
       - run: git fetch --depth=1 origin leiloes-data && git show FETCH_HEAD:leiloes.json > /tmp/leiloes.json
+      - uses: actions/cache/restore@v4
+        with: { path: apps/leiloes/data/cache/geo/cnefe, key: leiloes-cnefe-v1 }
       - name: Ask Mapillary what it has near the doors
         working-directory: apps/leiloes
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
-        run: PYTHONPATH=. uv run --no-dev python ../../probe/meta.py
+        run: PYTHONPATH=. uv run --no-dev python ../../probe/pics.py
       - uses: actions/upload-artifact@v4
         with: { name: probe, path: /tmp/out, retention-days: 3 }
