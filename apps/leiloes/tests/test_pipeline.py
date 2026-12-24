@@ -266,7 +266,7 @@ def test_photo_counts_and_missing_ads_each_reach_their_own_field(monkeypatch, tm
     from screener import geocode, photos
     cities = []
     monkeypatch.setattr(geocode, "attach", lambda records, *a: cities.extend(r["city"] for r in records))
-    monkeypatch.setattr(photos, "attach", lambda *a: {"stages": {"anuncio": 1}})
+    monkeypatch.setattr(photos, "attach", lambda *a: {"checked": {"ok": 1}})
     monkeypatch.setattr(export, "confirm_missing", lambda listings, previous: (listings, ["https://example.com/x"]))
     x = lot(A, 1)
     x.city = "RIO DE JANEIRO"
@@ -274,6 +274,7 @@ def test_photo_counts_and_missing_ads_each_reach_their_own_field(monkeypatch, tm
     monkeypatch.chdir(tmp_path)
     assert cli.main(["--saida", str(tmp_path), "--sem-documentos"]) == 0
     report = json.loads((tmp_path / export.COVERAGE).read_text())
-    assert report["photos"] == {"stages": {"anuncio": 1}} == {"stages": report["history"][-1]["photos"]}
+    assert report["photos"]["checked"] == {"ok": 1}
+    assert report["photos"]["stages"] == report["history"][-1]["photos"] == {"nenhuma": 1}
     assert report["missing_ads"] == ["https://example.com/x"]
     assert cities == ["Rio de Janeiro"]  # put right before the addresses are looked up

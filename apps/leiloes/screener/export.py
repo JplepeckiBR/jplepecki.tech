@@ -32,6 +32,7 @@ FILL = {
     "dates": lambda r: any(x.get("date") for x in r.get("rounds", [])),
     "occupancy": lambda r: "occupancy" in r,
     "bedrooms": lambda r: "bedrooms" in r,
+    **{k: lambda r, k=k: k in r for k in ("suites", "bathrooms", "parking", "floor", "condo_fee", "iptu", "built")},
     "neighbourhood": lambda r: "neighbourhood" in r,
     "photo": lambda r: bool(r.get("photos")),
 }
@@ -240,8 +241,12 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
         if lost:  # keep what the failing source had told us
             record["sources"] += lost
             for key, value in old.items():
-                if key not in ("market", "ended"):
-                    record.setdefault(key, value)
+                if key in ("market", "ended", "origin") or key in record:
+                    continue
+                record[key] = value
+                came = {k: v for k, v in old.get("origin", {}).items() if k == key or (key == "debts" and k.startswith("debt_"))}
+                if came:  # a copied value still says where it came from
+                    record["origin"] = record.get("origin", {}) | came
             _restore_rounds(record, lost, now)
             _reprice(record, now)
 
@@ -326,12 +331,21 @@ def _check_city(record: dict) -> None:
         del record["city"]
 
 
+def _check_areas(record: dict) -> None:
+    """A "private area" that is the land's and exceeds everything built is the land's, wherever it was read."""
+    private, land, total = (record.get(k) for k in ("area_private", "area_land", "area_total"))
+    if private and land and total and record.get("kind") not in ("apartamento", "casa") and abs(private - land) < 1 and private > total * 2:
+        del record["area_private"]
+        record.get("origin", {}).pop("area_private", None)
+
+
 def write(out: Path, previous: Path, opened: list[dict], past: list[dict], status: dict[str, dict], merged: int,
           caixa_date: str = "", missing_ads: list[str] | None = None, pictures: dict | None = None) -> dict:
     out = Path(out)
     updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
     for record in (*opened, *past):
         _check_city(record)
+        _check_areas(record)
         record.pop("registry_office", None)  # always recomputed, so that a changed rule reaches old records
         if office := fields.registry_office(record.get("cartorio", ""), record.get("city", "")):
             record["registry_office"] = office

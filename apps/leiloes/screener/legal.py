@@ -1,5 +1,6 @@
 """Warnings that cloud a purchase, and figures that are not this property's, read from explicit wording."""
 import re
+import unicodedata
 
 
 # Warnings read from explicit wording about the lot; the text has no accents and is in lower case.
@@ -29,6 +30,32 @@ _PERCENT_HELD = (r"\b(?:penhora|indisponibilidade)\b[^.;]{0,30}?\b(?:de|sobre) \
 _WHOLE_SEIZED = r"\bpenhora (?:em \d\D{0,3}?grau )?d[oe] (?:imovel|apartamento)\b"
 
 
+# Somebody who took the place. "tratar-se" is no "se".
+_INVADED = r"\b(?:invadid[oa]s?|houve (?:uma )?invasao)\b(?! pel[ao]s? (?:aguas?|vegetacao|mato)\b)"
+# "caso ... invadido", or a term that covers whatever state the things sold may be in
+_SUPPOSED = re.compile(r"(?<!-)\b(?:caso|se|seja[m]?|a qualquer titulo|nao|nem|sem|eventual\w*|hipotese|porventura|pode\w*"
+                       r"|risco\w*|ainda que|mesmo que)\b")
+# Some other place: "um prédio invadido a cerca de 200 metros".
+_ELSEWHERE = re.compile(r"\b(?:um|uma|outr[oa]s?|algu\w+) (?:\w+ )?$")
+
+
+def invaded(t: str) -> bool:
+    return any(not _SUPPOSED.search(re.split(r"[.;:]|\btendo em vista\b|\buma vez que\b|\bpois\b", t[max(0, m.start() - 100):m.start()])[-1])
+               and not _ELSEWHERE.search(t[max(0, m.start() - 30):m.start()])
+               and not re.match(r"[^.;]{0,60}?\ba (?:cerca de |aproximadamente )?\d+ metros\b", t[m.end():])
+               for m in re.finditer(_INVADED, t))
+
+
+# A lawsuit listed as an item of the sale, with its number: "AÇÃO JUDICIAL - USUCAPIÃO - PROC. 0004395-72...".
+_LISTED_SUIT = r"\bacao judicial\s*[-–—:](?!\s*(?:recuperacao judicial|falencia))\s*[^;]{0,80}?\bproc\w*\.?\s*(?:n\.?[º°o]?\.?\s*)?\d{7}-"
+# The minimums are stated on an appraisal that is updated up to the auction.
+_UPDATED_TO_THE_DAY = (r"\bvalor d[ae] avaliacao atualizad[oa](?: pelos? indices?[^.;]{0,40}?)? (?:para|ate) a data\b")
+# A freeze on the owner's assets, registered, that the buyer is left to lift. Caixa's stock phrase
+# "gravame/penhora/indisponibilidade" lists what there might be and proves none of them.
+_FROZEN = (r"(?<![/])(?<!/ )(?<!\bou )\bindisponibilidade\b(?!\s*/| ou\b)[^.;]{0,40}?\baverbad[oa]s? n[ao] matricula\b[^;]{0,60}?"
+           r"\bpor conta d[oe] (?:adquirente|arrematante|comprador)\b")
+
+
 def _stated_clause(t: str, pattern: str) -> bool:
     return any(not _NOT_STATED.search(re.split(r"[.;:]", t[max(0, m.start() - 80):m.start()])[-1])
                for m in re.finditer(pattern, t))
@@ -41,11 +68,16 @@ def warnings(t: str, registry: bool = False) -> list[str]:
         found.append("recurso_pendente")
     if (_INALIENABLE.search(t) or registry and _INALIENABLE_REGISTRY.search(t)) and not _LIFTED.search(t):
         found.append("inalienabilidade")
-    if not registry and _stated_clause(t, _POSSESSION):
+    if not registry and (_stated_clause(t, _POSSESSION) or invaded(t)):
         found.append("posse_disputada")
+    if not registry and _stated_clause(t, _LISTED_SUIT):
+        found.append("acao_judicial")
+    if not registry and _stated_clause(t, _FROZEN):
+        found.append("indisponibilidade")
     # Nothing that denies it, or that turns to a debt, may stand between the appraisal and its update.
     if re.search(r"\bavali\w+\b(?:(?!\b(?:nao|debito|divida|credito|saldo|condominio|cotas|iptu|execucao)\b)[^;]){0,220}?"
-                 r"\b(?:sera|devera ser) atualizad[oa] (?:na|ate a|no) (?:data|dia) d[oa] (?:leilao|praca|hasta|pregao)\b", t):
+                 r"\b(?:sera|devera ser) atualizad[oa] (?:na|ate a|no) (?:data|dia) d[oa] (?:leilao|praca|hasta|pregao)\b", t) \
+            or re.search(_UPDATED_TO_THE_DAY, t):
         found.append("avaliacao_atualizada")
     # A seizure of a part says nothing about what is sold: it is not "fracao", only a reason to check. In a notice
     # such an entry is history as often as this sale; the matrícula is read for what still binds it.
@@ -114,3 +146,26 @@ def foreign_amounts(text: str) -> set[float]:
         if before and before[-1] != before[0]:
             found.add(number(m.group(1)))
     return found
+
+
+def _plain(s: str) -> str:
+    """text.norm, which this module cannot import: text.py reads it."""
+    s = unicodedata.normalize("NFKD", s or "")
+    return " ".join("".join(c for c in s if not unicodedata.combining(c)).lower().split())
+
+
+def suit_number(text: str, at: int) -> bool:
+    """True when the number at `at` is that of a lawsuit the sale lists ("AÇÃO JUDICIAL - X - PROC. ..."), not its own."""
+    return bool(re.search(r"(?i)a[çc][ãa]o\s+judicial\s*[-–—:][^;]{0,80}$", text[max(0, at - 110):at]))
+
+
+def stated_number(address: str, *texts: str) -> str:
+    """The address with the house number the texts give its street after "nº" or "número", when they give one only."""
+    street, _, rest = address.partition(",")
+    words = [w for w in re.findall(r"[a-z]{5,}", _plain(street))]
+    if not words or re.search(r"\d|\bs/?n\b", _plain(address)):
+        return address
+    pattern = (rf"\b{words[-1]}\b[\"”]?\s*(?:\([^)]{{0,60}}\))?\s*[,–-]?\s*(?:no\.?|n\.o?|numero)\s*"
+               r"(\d{1,2}\.\d{3}|\d{1,5})\b(?![./-]\d)")
+    found = {n.replace(".", "") for t in texts for n in re.findall(pattern, _plain(t))}
+    return f"{street}, {found.pop()}" + (f",{rest}" if rest else "") if len(found) == 1 else address

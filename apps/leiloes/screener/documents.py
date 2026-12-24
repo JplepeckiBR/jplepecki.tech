@@ -22,14 +22,14 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
-from . import legal
+from . import facts, legal
 from .http import Blocked, Missing
 from .models import Listing
 from .text import residence
 
 log = logging.getLogger(__name__)
 
-VERSION = 8  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 10  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -299,7 +299,8 @@ _BUSY = re.compile(
     rf"\b(?:encontra|encontrava|esta|estava|estando|achase|acha)\s*(?:-se )?(?:atualmente )?ocupad[oa]\b"
     rf"|\b{_THING}\b[^.;]{{0,40}}?(?<!nao )\bocupad[oa] (?:por|pelo|pela)\b|\b{_THING} ocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*ocupad[oa]\b"
-    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b")
+    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b"
+    r"|\brecusa d[oa]s? ocupantes? d[oa] (?:imovel|apartamento|casa)\b")
 _FREE = re.compile(
     rf"\b{_THING}\b[^.;]{{0,40}}?\b(?:desocupad[oa]|vazi[oa])\b|\blivre e desocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*(?:desocupad[oa]|livre|vazi[oa])\b"
@@ -308,7 +309,7 @@ _FREE = re.compile(
 
 def occupancy(folded: str) -> str:
     lived = residence(folded)
-    found = {"ocupado"} if lived == "ocupado" else set()
+    found = {"ocupado"} if lived == "ocupado" or legal.invaded(folded) else set()
     for s in sentences(folded):
         if "ocupa" not in s and "vazi" not in s and "resid" not in s and "mora" not in s:
             continue
@@ -659,7 +660,7 @@ def from_edital(text: str, listing: Listing) -> dict:
     out["modality"] = modality(whole)
     out["financing"] = accepts(whole, "financiamento")
     out["fgts"] = accepts(whole, "fgts")
-    if m := _CASE.search(text):
+    if m := next((m for m in _CASE.finditer(text) if not legal.suit_number(text, m.start())), None):
         out["case_number"] = m.group(0)
     if passage is not None:
         t = fold(passage)
@@ -671,7 +672,10 @@ def from_edital(text: str, listing: Listing) -> dict:
             out.update(rooms(t))
         elif (n := rooms(t).get("parking")):
             out["parking"] = n
+        out.update(facts.read(t, listing.kind, listing.suites or out.get("suites")))
         out["occupancy"] = occupancy(t)
+        if listing.address and (numbered := legal.stated_number(listing.address, passage)) != listing.address:
+            out["address"] = numbered
         out.update(debt_amounts(t))
         out["cep"] = cep(t, listing)
         out["share"] = share(t)
@@ -728,6 +732,8 @@ def from_matricula(text: str, listing: Listing) -> dict:
                                       folded) and not re.search(r"\bpenhora (?:em \d\D{0,3}?grau )?d[oe] (?:imovel|apartamento)\b",
                                                                 folded) else []
     out["flags"] = seized + legal.warnings(folded, registry=True) or None
+    # The year may come from an entry made long after the opening one; the rest describes the unit as it opened.
+    out.update({k: v for k, v in facts.read(folded, listing.kind).items() if k == "built"})
     start = re.search(r"\bimovel\b\s*[:\-–—.]?", folded)
     if start:
         end = re.search(r"\bproprietari|\btitulo aquisitivo|\bregistro anterior", folded[start.end():])
@@ -735,6 +741,8 @@ def from_matricula(text: str, listing: Listing) -> dict:
         out.update(areas(description, listing.kind))
         found = rooms(description)
         out.update({k: v for k, v in found.items() if k in ("bedrooms", "parking")})
+        out.update({k: v for k, v in facts.read(description, listing.kind, listing.suites).items()
+                    if k in ("bathrooms", "floor")})
         out["cep"] = cep(description, listing)
     return {k: v for k, v in out.items() if v not in (None, "")}
 
@@ -762,6 +770,7 @@ def from_report(text: str, listing: Listing) -> dict:
     sizes = [number(m.group(1)) for m in re.finditer(r"\bpossui (\d{2,5}(?:,\d+)?) (?:metros quadrados|m2|m²)", folded)]
     if listing.kind in ("apartamento", "casa", "comercial") and not (listing.area_private or listing.area_total):
         out["area_total"] = _only(sizes)
+    out.update(facts.read(folded, listing.kind, listing.suites))
     return {k: v for k, v in out.items() if v not in (None, "", "desconhecido")}
 
 
@@ -927,7 +936,7 @@ def fetch(client, url: str, budget: Budget) -> tuple[str, str, dict]:
     return hashlib.sha256(data).hexdigest(), text, stats
 
 
-_FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "parking", "matricula", "cartorio",
+_FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "parking", *facts.NAMES, "matricula", "cartorio",
            "case_number", "occupancy", "debt_iptu", "debt_condo", "debt_iptu_amount", "debt_condo_amount",
            "commission", "financing", "fgts", "appraisal", "date_1", "price_1", "date_2", "price_2", "cep", "share", "modality")
 
@@ -948,6 +957,9 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         for key in ("date_1", "date_2", "price_1", "price_2"):
             found.pop(key, None)
     filled = []
+    if (numbered := found.pop("address", "")) and not re.search(r"\d", listing.address):
+        listing.address = numbered
+        filled.append("address")
     if pair := found.pop("restated", None):
         legal.restate(listing, *pair)
     # "nº 208" in the ad, 1208 in the matrícula or the valuation: the ad lost a digit.

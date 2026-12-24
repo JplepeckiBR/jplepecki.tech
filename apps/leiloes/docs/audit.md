@@ -14,7 +14,7 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 - **Nenhum dos 9 imóveis que passavam na conta às 04:50 UTC resistiu à leitura dos documentos.** 3 estavam errados e 6 eram duvidosos (seção 2).
 - **É mais fraca justo nos imóveis caros.** Dos 177 imóveis a partir de R$ 1 milhão, só 13 têm estimativa de confiança média ou alta, e 108 não têm estimativa nenhuma.
 - **Quase nada passa na conta.** Com as premissas padrão, 6 de 1.893 estimativas de confiança média ou alta têm lance mínimo dentro do lance máximo. Todas as 6 dependem de o imóvel estar vazio. Quatro delas estão entre os 9 já lidos, uma foi lida à parte e sugere morador, e uma ainda não foi lida.
-- **Os anúncios de leiloeiros têm erros, e as correções não baixaram a taxa geral.** Em 80 imóveis novos, 3,4% dos valores estavam errados, contra 3,2% antes. Lance mínimo: 7%. Datas e rodadas: 9%. Confira os dois na página do leiloeiro.
+- **Os anúncios de leiloeiros têm erros, e não dá para provar que as correções baixaram a taxa geral.** Em 80 imóveis novos, 2,8% dos valores estavam errados, contra 3,2% antes. Lance mínimo: 2 de 73. Datas e rodadas: 3 de 66. Confira os dois na página do leiloeiro.
 - **A ocupação é desconhecida em 93% dos imóveis** e pesa muito no resultado.
 
 ### 1. Falhas e erros
@@ -28,7 +28,7 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 | "28/12/2026" mostrado como data da venda em 112 de 121 imóveis do Leiloeiro Público; é só uma referência | Conferência dos sites novos | corrigido; 3 imóveis ainda trazem essa data, por conferir |
 | As dívidas do D1Lance nunca eram lidas; em outro site, o sentido de uma dívida de condomínio saía invertido | Conferência dos sites novos | corrigido |
 | A segunda data dos leilões do Sold sumia | Conferência dos sites novos | corrigido |
-| O valor sugerido aparece como mínimo quando o site aceita menos (Sold e D1Lance) | Última conferência, 80 imóveis | aberto |
+| O valor sugerido aparece como mínimo quando o site aceita menos (D1Lance) | Última conferência, 80 imóveis | aberto |
 | Avaliação de uma unidade usada para um lote de várias | Conferência de 151 anúncios | corrigido |
 | Logotipo ou capa no lugar da foto | Conferência de 151 anúncios | corrigido em parte: 9 fotos conhecidas ainda erradas |
 | Avaliações escritas no edital e não lidas (18 só no Rio Leilões) | Busca nos anúncios sem avaliação | corrigido |
@@ -83,14 +83,15 @@ Os juízes foram modelos de IA, com citação da página para cada valor certo d
 
 | | Antes (151 imóveis) | Depois (80 imóveis) |
 |---|---|---|
-| Valores errados | 57 de 1.782 (3,2%) | 34 de 1.013 (3,4%) |
+| Valores errados | 57 de 1.782 (3,2%) | 28 de 1.013 (2,8%) |
 | Está na página e falta aqui | 80 de 1.862 (4,3%) | 49 de 1.062 (4,6%) |
-| Lance mínimo errado | 5 de 119 (4%) | 5 de 73 (7%) |
-| Datas e rodadas erradas | 13 de 105 (12%) | 6 de 66 (9%) |
+| Lance mínimo errado | 5 de 119 (4%) | 2 de 73 (3%) |
+| Datas e rodadas erradas | 13 de 105 (12%) | 3 de 66 (5%) |
 | Fotos erradas | 12 de 122 (10%) | 7 de 55 (13%) |
 
 - **A diferença está dentro do acaso.** As correções resolveram os casos achados, mas imóveis novos trazem problemas novos. Não dá para dizer que os dados melhoraram no geral.
-- **Lance mínimo:** em 4 dos 5 erros mostramos um valor maior que a menor proposta aceita (por exemplo, R$ 329 mil em vez de R$ 280 mil). No quinto, o valor era antigo e baixo demais: R$ 122,5 mil, quando o site já pedia R$ 128 mil.
+- **Lance mínimo:** nos 2 erros, ambos do D1Lance, mostramos o valor sugerido, e o site aceita menos (por exemplo, R$ 20 mil em vez de R$ 16 mil).
+- **A própria conferência errou.** A primeira contagem dava 34 erros. Outro revisor reabriu as páginas de 3 imóveis e viu que 6 valores estavam certos: em 2 deles, o valor menor era um número interno do site; no outro, era de outro lote. Só os erros contestados passaram por essa terceira leitura, então a taxa pode estar um pouco otimista.
 - **Faltam avisos:** 2 imóveis invadidos apareciam sem alerta. Ao todo faltaram 10 avisos jurídicos, e metade só estava no edital.
 - **Dívidas:** a informação faltava em 15 casos, 11 deles só no edital.
 - **Conferência dupla:** um segundo leitor de IA, sem ver o primeiro veredito, concordou com 152 de 152 valores certos e 26 de 32 errados. O que faltava não foi conferido duas vezes.
@@ -224,7 +225,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 - **None of the 9 listings that passed the sum at 04:50 UTC survived a reading of the documents.** 3 were wrong and 6 doubtful (section 2).
 - **It is weakest exactly where prices are high.** Of the 177 listings at R$1 million or more, only 13 have a medium- or high-confidence estimate, and 108 have no estimate at all.
 - **Almost nothing passes the sum.** With the default assumptions, 6 of 1,893 medium- or high-confidence estimates have a minimum bid within the maximum bid. All 6 depend on the property being vacant. Four of them are among the 9 already read, one was read separately and suggests a resident, and one has not been read yet.
-- **Auctioneer listings contain errors, and the fixes did not lower the overall rate.** In 80 new listings, 3.4% of values were wrong, against 3.2% before. Minimum bid: 7%. Dates and rounds: 9%. Check both on the auctioneer's page.
+- **Auctioneer listings contain errors, and we cannot prove that the fixes lowered the overall rate.** In 80 new listings, 2.8% of values were wrong, against 3.2% before. Minimum bid: 2 of 73. Dates and rounds: 3 of 66. Check both on the auctioneer's page.
 - **Occupancy is unknown for 93% of listings**, and it changes the result a lot.
 
 ### 1. Flaws and bugs
@@ -238,7 +239,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | "28/12/2026" shown as the sale date on 112 of 121 Leiloeiro Público listings; it is only a reference | Check of the new sites | fixed; 3 listings still carry that date, to be checked |
 | D1Lance's debts were never read; on another site, the meaning of a condo debt came out reversed | Check of the new sites | fixed |
 | The second date of Sold's auctions was dropped | Check of the new sites | fixed |
-| The suggested value is shown as the minimum when the site accepts less (Sold and D1Lance) | Last check, 80 listings | open |
+| The suggested value is shown as the minimum when the site accepts less (D1Lance) | Last check, 80 listings | open |
 | One unit's appraisal used for a lot of several units | Check of 151 listings | fixed |
 | Logo or cover art in place of the photo | Check of 151 listings | partly fixed: 9 known photos still wrong |
 | Appraisals written in the notice but not read (18 at Rio Leilões alone) | Searching listings without an appraisal | fixed |
@@ -293,14 +294,15 @@ The judges were AI models, with a quote from the page for every correct auctione
 
 | | Before (151 listings) | After (80 listings) |
 |---|---|---|
-| Wrong values | 57 of 1,782 (3.2%) | 34 of 1,013 (3.4%) |
+| Wrong values | 57 of 1,782 (3.2%) | 28 of 1,013 (2.8%) |
 | On the page but missing here | 80 of 1,862 (4.3%) | 49 of 1,062 (4.6%) |
-| Wrong minimum bid | 5 of 119 (4%) | 5 of 73 (7%) |
-| Wrong dates or rounds | 13 of 105 (12%) | 6 of 66 (9%) |
+| Wrong minimum bid | 5 of 119 (4%) | 2 of 73 (3%) |
+| Wrong dates or rounds | 13 of 105 (12%) | 3 of 66 (5%) |
 | Wrong photos | 12 of 122 (10%) | 7 of 55 (13%) |
 
 - **The difference is within chance.** The fixes solved the cases we found, but new listings bring new problems. We cannot say the data got better overall.
-- **Minimum bid:** in 4 of the 5 errors we show more than the lowest offer accepted (for example R$329,000 instead of R$280,000). In the fifth, the value was old and too low: R$122,500 when the site already asked R$128,000.
+- **Minimum bid:** in both errors, at D1Lance, we showed the suggested value, and the site accepts less (for example R$20,000 instead of R$16,000).
+- **The check itself made mistakes.** The first count gave 34 errors. Another reviewer reopened the pages of 3 listings and found 6 values were right: in 2 of them the lower figure was internal to the site; in the other it belonged to a different lot. Only disputed errors got this third reading, so the rate may be slightly optimistic.
 - **Missing warnings:** 2 invaded properties had no alert. In all, 10 legal warnings were missing, half of them stated only in the notice.
 - **Debts:** the information was missing in 15 cases, 11 of them stated only in the notice.
 - **Double check:** a second AI reader who did not see the first verdict agreed with 152 of 152 right values and 26 of 32 wrong ones. Missing values were not checked twice.

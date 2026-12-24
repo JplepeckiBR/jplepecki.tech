@@ -1,6 +1,6 @@
 # Photos: one picture per property
 
-Item 18 of the brief. Started 24 Dec 2026.
+Items 18 and 21 of the brief. Started 24 Dec 2026.
 
 **Next step if this stops:** see the first row that is not done.
 
@@ -9,6 +9,7 @@ Item 18 of the brief. Started 24 Dec 2026.
 | Page: a label on every photo, aerial view, map pin, "Ver no Street View" | done: PR 41, merged 24 Dec 2026 |
 | Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
 | Street photos (Mapillary) | done: `street.py`; waits for a token |
+| Profile listings, and photos that do not vanish (item 21) | done: PR 61, merged 24 Dec 2026 |
 | Photos inside editais and laudos | tested, no usable pictures (below); kept on branch `leiloes/photos-documents` |
 
 ## The stages
@@ -52,6 +53,51 @@ Add a row after each run that changes the stages. The numbers are in the run's l
   road) and 1 that could not be settled (Rua Santo Antônio 269, Campos: right street, number unproven; kept). One of the 13,
   Rua Presidente Nereu Ramos 265, rests on city records that disagree. That one and the 2 wrong ones joined the doubtful
   list, so from the next refresh they show the map pin: 13 aerial views and 15 pins on the same listings.
+
+## The listings in the buyer's profile (item 21)
+
+**All 9 have a picture, on the card and on the property screen.** On 24 Dec, 09:35 Rio, the three cards on Hoje were seen
+with only a map pin. The data was right: the refresh of 11:59 UTC had a picture for each. The cause was on the page:
+
+- While a picture was on its way, the card showed the same pin as a property that has no picture. The live page 0.3 s after
+  opening looks exactly like the check of 09:35; 1 to 2 s later all three pictures are there. A slow connection stretches that.
+- A photo of an ad had no time limit. If its site never answered, the pin stayed for good and the aerial view had no turn.
+- We cannot tell which of the two happened at 09:35. Both are fixed.
+
+Now a moving beige band says "loading", and the pin only says "no picture". When a photo has not arrived after 12 s on the
+screen, the aerial view stands in for it; the photo goes on loading and takes its place when it arrives. With no exact
+position there is no aerial view: the card tries the ad's next photo and keeps the band until one arrives or all fail. The
+aerial view was already drawn on cards.
+
+| Listing | Address | Picture | Why |
+|---|---|---|---|
+| `7beb76759e97` | Leblon, Av. Delfim Moreira 54 | aerial, exact number | The ad has no photo. It is offline (404), so the listing should leave at the next refresh |
+| `3cb8777d1b85` | Barra, R. Ernani Vasconcelos 115 | ad, 6 photos | The house, with 115 on its wall. Never lost in the data |
+| `b6811c509aa4` | Ipanema, Rua Redentor | ad, a promotional card | The ad's only picture: text over a wide aerial view. Neither the ad nor its edital gives the number, so there is no aerial view of the building |
+| `31bc62ed59e5` | Copacabana, Av. Atlântica 2172 | aerial, exact number | The auctioneers' union notice has no photo |
+| `0e653ccdca2c` | Barra, Av. Pepê 1208 | ad, 2 photos | The building's front |
+| `2a48d368753f` | Barra, Av. Pepê 1050 | ad, 6 photos | The first is the kitchen area, the second the street |
+| `712c35e93e52` | Ipanema, Prudente de Morais 1375 | Caixa | The building's front |
+| `b7d0dd7c5052` | Leblon, Av. Delfim Moreira 54, 401 | ad, 6 photos | The building's front |
+| `ef49bedfab6b` | Leblon, Timóteo da Costa 988 | ad, 6 photos | The plot from the street |
+
+## A photo does not vanish without a reason
+
+`guard.py`, before and after the photo stage. It asks nothing of any site, so it works even when that stage fails.
+
+- An ad read without photos gets back the ones it had, and they go through the same checks as any other photo. Only when every
+  ad the listing had is still one of its sources, and no other listing shows the photo: photos do not say which ad they came
+  from, and a wrong photo is worse than none.
+- `cobertura.json`, under `photos`: `restored` lists the listings that got photos back. An id that stays there run after run may
+  be a photo the auctioneer took down on purpose. `lost` is `{id: reason}` for every open listing whose picture went away or
+  fell back to the aerial view.
+- Reasons: `link morto`, `imagem recusada` (too small, a banner, a flat colour or a placeholder), `filtro` (refused by its file
+  name), `anúncio trocado` (one of its ads is no longer a source), `de outro imóvel` (another listing shows it), `emprestada`
+  (another ad no longer lends it), `rua` (the street photo went away), `posição` (the aerial view went with the position),
+  `leitura nova`.
+- **When a scraper stops taking photos that were wrong, raise `READING` in `guard.py`.** Otherwise they come back. The number is
+  kept for each source (`photos.reading`), so a source that was down that day is covered too.
+- In the refreshes of 24 Dec (03:31, 06:59 and 11:59 UTC) no listing that stayed open lost its photos.
 
 ## Coordinates
 
