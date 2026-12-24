@@ -54,7 +54,7 @@ const ESRI = 'services.arcgisonline.com';
 const browser = await chromium.launch();
 const problems = [];
 
-async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-list] > li', listings = open, changes, hint = false, budget = { min: 0, max: 1e9 }, down = [], prepare } = {}) {
+async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-list] > li', listings = open, changes, hint = false, budget = { min: 0, max: 1e9 }, down = [], waitUntil = 'load', prepare } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 700 });
   context.setDefaultTimeout(10000);
   const page = await context.newPage();
@@ -69,7 +69,7 @@ async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-lis
   await page.route('https://example.invalid/**', (route) => route.abort());
   for (const host of [CITY, ESRI, 'fotos.invalid']) await page.route(`https://${host}/**`, (route) => (down.includes(host) ? route.abort() : route.fulfill(STUB)));
   await prepare?.(page);
-  await page.goto(url);
+  await page.goto(url, { waitUntil });
   await page.locator(ready).first().waitFor();
   return page;
 }
@@ -995,7 +995,7 @@ step('a picture that fails late leaves the reader on the one in view', async () 
   }
 });
 
-step('a picture that never answers: a pin while waiting, no label, and the next aerial view after 12 s', async () => {
+step('a picture that never answers: no pin and no label while waiting, and the next aerial view after 12 s', async () => {
   const listings = Array.from({ length: 30 }, (_, i) => ({ ...one(at()), id: `hung000000${String(i).padStart(2, '0')}` }));
   const page = await visit({
     url: `${PAGE}?p=tudo`, listings,
@@ -1016,15 +1016,15 @@ step('a picture that never answers: a pin while waiting, no label, and the next 
   });
   const first = cards(page).first().locator('.lx-thumb');
   const last = cards(page).last().locator('.lx-thumb');
-  await first.locator('.lx-pin svg').waitFor();
-  assert.equal(await first.locator('.lx-photo__source, .lx-ring').count(), 0);
+  await first.locator('.lx-wait').waitFor();
+  assert.equal(await first.locator('.lx-pin, .lx-photo__source, .lx-ring').count(), 0);
   await first.locator(`img[src*="${ESRI}"].is-in`).waitFor({ timeout: 20000 });
   assert.equal(await first.locator('.lx-photo__source').innerText(), 'aérea');
-  assert.equal(await first.locator('.lx-pin').count(), 0);
+  assert.equal(await first.locator('.lx-pin, .lx-wait').count(), 0);
   assert.match(await last.locator('img').getAttribute('src'), new RegExp(CITY), 'off screen, the clock has not started');
   await cards(page).nth(10).locator('a').click();
   const hero = page.locator('.lx-hero-photo');
-  await hero.locator('.lx-under svg').waitFor();
+  await hero.locator('.lx-wait').waitFor();
   assert.equal(await hero.locator('.lx-photo__source').isVisible(), false);
   await page.waitForFunction(() => window.clocks.size === 1); // the hero's: the hidden list's have stopped
   await page.goBack();
@@ -1032,6 +1032,125 @@ step('a picture that never answers: a pin while waiting, no label, and the next 
   await go(page, 'ajustes');
   await page.waitForFunction(() => window.clocks.size === 0);
   await page.context().close();
+});
+
+step('a photo on its way is not a missing one; the aerial view stands in for a slow one, which takes over when it arrives', async () => {
+  const held = [];
+  const photos = Array.from({ length: 6 }, (_, i) => `https://fotos.invalid/${i}.jpg`);
+  const page = await visit({
+    ...HOME, listings: [flat('aaaaaaaaaaaa', { ...at(), area_private: 140, market: market(60), photos })],
+    prepare: async (p) => {
+      await p.addInitScript(() => {
+        const set = window.setTimeout.bind(window);
+        window.setTimeout = (run, ms, ...rest) => set(run, ms === 12000 ? 800 : ms, ...rest);
+      });
+      await p.route('https://fotos.invalid/**', (route) => { held.push(route); });
+    },
+  });
+  const arrive = () => Promise.all(held.splice(0).map((route) => route.fulfill(STUB)));
+  const thumb = page.locator('[data-hoje] .lx-thumb').first();
+  await thumb.locator('.lx-wait').waitFor();
+  assert.equal(await thumb.locator('.lx-pin').count(), 0);
+  await thumb.locator(`img[src*="${CITY}"].is-in`).waitFor({ timeout: 5000 }); // one wait, not one for each of the 6 photos
+  assert.equal(await thumb.locator('.lx-photo__source').innerText(), 'aérea');
+  assert.equal(await thumb.locator('.lx-wait, .lx-pin').count(), 0);
+  await arrive();
+  await thumb.locator('img[src*="fotos.invalid/0"].is-in').waitFor();
+  assert.deepEqual(await thumb.locator('.lx-photo__source').allInnerTexts(), ['anúncio']);
+  assert.equal(await thumb.locator('img').count(), 1);
+
+  // The property: the same, and no slide is lost for being slow.
+  await page.route('https://fotos.invalid/**', (route) => { held.push(route); });
+  await page.evaluate(() => { location.hash = 'aaaaaaaaaaaa'; });
+  const hero = page.locator('.lx-hero-photo');
+  const seen = hero.locator('.lx-swipe > a').first();
+  await detail(page).waitFor();
+  if (await seen.locator('> img.is-in').count() === 0) {
+    await seen.locator('.lx-under img.is-in').waitFor();
+    assert.match(await page.locator('.lx-credit').innerText(), /Prefeitura do Rio/);
+  }
+  await page.waitForTimeout(2500);
+  assert.equal(await hero.locator('.lx-swipe > a').count(), 6);
+  assert.equal(await hero.locator('.lx-swipe > a').nth(1).locator('.lx-under img').count(), 0, 'a slide out of view starts no clock');
+  await arrive();
+  await seen.locator('> img.is-in').waitFor();
+  assert.equal(await seen.locator('.lx-under').count(), 0);
+  assert.equal(await page.locator('.lx-credit').isVisible(), false);
+  await page.context().close();
+});
+
+/** Every request for a photo waits in `held`, by the photo's name, and the 12 s clocks run 15 times faster. */
+const slowPhotos = (held, aerials) => async (p) => {
+  await p.addInitScript(() => {
+    const set = window.setTimeout.bind(window);
+    window.setTimeout = (run, ms, ...rest) => set(run, ms === 12000 ? 800 : ms, ...rest);
+  });
+  await p.route('https://fotos.invalid/**', (route) => { held.set(route.request().url().at(-5), route); });
+  if (aerials) await p.route(`https://${CITY}/**`, (route) => { aerials.push(route); });
+};
+const until = async (held, name) => {
+  for (let tries = 0; !held.has(name); tries += 1) {
+    assert.ok(tries < 400, `photo ${name} was never asked for`);
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  return held.get(name);
+};
+
+step('a later slide that never answers also gets the aerial view, once it is in view', async () => {
+  const held = new Map();
+  const page = await property(one({ ...at(), photos: ['https://fotos.invalid/a.jpg', 'https://fotos.invalid/b.jpg', 'https://fotos.invalid/c.jpg'] }), { waitUntil: 'domcontentloaded', prepare: slowPhotos(held) });
+  const slides = page.locator('.lx-swipe > a');
+  await (await until(held, 'a')).fulfill(STUB);
+  await slides.nth(0).locator('> img.is-in').waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(await slides.nth(1).locator('.lx-under img').count(), 0, 'out of view, no clock');
+  await page.locator('.lx-swipe').evaluate((strip) => { strip.scrollLeft = strip.clientWidth; });
+  await slides.nth(1).locator('.lx-under img.is-in').waitFor();
+  await (await until(held, 'b')).abort(); // it fails after all: the reader moves on to the third
+  await slides.nth(1).locator('.lx-under img.is-in').waitFor();
+  assert.equal(await slides.count(), 2);
+  await page.context().close();
+});
+
+step('an aerial view that comes after the photo it stood in for leaves no credit', async () => {
+  const held = new Map();
+  const aerials = [];
+  const page = await property(one({ ...at(), photos: ['https://fotos.invalid/a.jpg'] }), { waitUntil: 'domcontentloaded', prepare: slowPhotos(held, aerials) });
+  for (let tries = 0; !aerials.length; tries += 1) {
+    assert.ok(tries < 160, 'the aerial view was never asked for');
+    await page.waitForTimeout(50);
+  }
+  await (await until(held, 'a')).fulfill(STUB);
+  await page.locator('.lx-swipe > a > img.is-in').waitFor();
+  await aerials[0].fulfill(STUB);
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.lx-credit').isVisible(), false);
+  await page.context().close();
+});
+
+step('with no aerial view, a slow photo is waited for beside the next one, and the pin comes only when all fail', async () => {
+  for (const [first, last] of [['abort', 'abort'], ['fulfill', 'abort'], ['abort', 'fulfill']]) {
+    const held = new Map();
+    const page = await visit({ url: `${PAGE}?p=tudo`, listings: [{ ...one({ photos: ['https://fotos.invalid/a.jpg', 'https://fotos.invalid/b.jpg'] }), geo: undefined }], prepare: slowPhotos(held) });
+    const thumb = cards(page).first().locator('.lx-thumb');
+    const [a, b] = [await until(held, 'a'), await until(held, 'b')]; // b is asked while a is on its way
+    await page.waitForTimeout(1500);
+    assert.equal(await thumb.locator('.lx-pin').count(), 0);
+    await b[last](last === 'fulfill' ? STUB : undefined);
+    if (last === 'abort') {
+      await page.waitForTimeout(200);
+      assert.equal(await thumb.locator('.lx-pin').count(), 0, 'the first may still arrive');
+    }
+    await a[first](first === 'fulfill' ? STUB : undefined);
+    if (first === last) await thumb.locator('.lx-pin').waitFor();
+    else {
+      await thumb.locator('img.is-in').waitFor();
+      await page.waitForTimeout(200);
+      assert.deepEqual(await thumb.locator('.lx-photo__source').allInnerTexts(), ['anúncio']);
+      assert.equal(await thumb.locator('.lx-pin').count(), 0);
+    }
+    await page.context().close();
+  }
 });
 
 await Promise.all(Array.from({ length: 5 }, work));

@@ -236,10 +236,10 @@ STAGES = ("anuncio", "ilustrativa", "edital", "outro_site", "predio", "rua", "ae
 def stage(record: dict) -> str:
     """Where the first picture the page shows comes from."""
     if photos := record.get("photos"):
-        if photos[0] in record.get("photos_illustrative", []):
+        if photos[0] in (record.get("photos_illustrative") or []):
             return "ilustrativa"
-        return record.get("photo_sources", {}).get(photos[0], "anuncio")
-    return "aerea" if record.get("geo", {}).get("precision") in PRECISE else "nenhuma"
+        return (record.get("photo_sources") or {}).get(photos[0], "anuncio")
+    return "aerea" if (record.get("geo") or {}).get("precision") in PRECISE else "nenhuma"
 
 
 def limit(folder: Path) -> float:
