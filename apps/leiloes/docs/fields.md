@@ -91,8 +91,8 @@ regressions and is not an error rate for new listings.
 
 ## Independent review
 
-A second AI reader checked 124 values from ads and documents against their source text, drawn with its own random seed: none wrong, two doubtful.
-One was fixed (an IPTU marked "isento" was shown as a cost). The other is a house whose 4 spaces stay in the bank's use. The storeys
+A second AI reader checked 125 values from ads and documents against their source text, drawn with its own random seed: none wrong, two doubtful.
+One was fixed (an IPTU marked "isento" was shown as a cost). The other is a commercial building whose 4 spaces stay in the bank's use. The storeys
 have no second source to check against, only the flat's own number.
 
 ## Decisions
