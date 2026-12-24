@@ -2,7 +2,7 @@
 
 [Português](#português) · [English](#english)
 
-<!-- RASCUNHO / DRAFT: contagens marcadas com † são dos dados de 24/12/2026, 01:08 UTC, e serão medidas de novo. -->
+<!-- RASCUNHO / DRAFT: falta a medição final de erros (seção 2). -->
 
 ## Português
 
@@ -10,12 +10,14 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 
 ### Em resumo
 
+*Contagens dos dados de 24/12/2026, 11:59 UTC, salvo indicação.*
+
 - **Serve para achar e descartar imóveis. Não serve, sozinha, para decidir um lance.**
 - **Nenhum dos 9 imóveis que passavam na conta resistiu à leitura completa do edital.** 3 estavam errados e 6 eram duvidosos (seção 2).
-- **É mais fraca justo nos imóveis caros.** Dos 141 imóveis a partir de R$ 1 milhão, só 7 têm estimativa de confiança média ou alta.†
-- **Quase nada passa na conta.** Com as premissas padrão, 5 de 1.651 estimativas de confiança média ou alta têm lance mínimo dentro do lance máximo.†
+- **É mais fraca justo nos imóveis caros.** Dos 177 imóveis a partir de R$ 1 milhão, só 13 têm estimativa de confiança média ou alta, e 108 não têm estimativa nenhuma.
+- **Quase nada passa na conta.** Com as premissas padrão, 6 de 1.893 estimativas de confiança média ou alta têm lance mínimo dentro do lance máximo. Todas as 6 dependem de o imóvel estar vazio.
 - **Os anúncios de leiloeiros têm erros.** 12% das datas e rodadas conferidas estavam erradas, e 4% dos lances mínimos. Confira os dois na página do leiloeiro.
-- **A ocupação é desconhecida em 95% dos imóveis**† e pesa muito no resultado.
+- **A ocupação é desconhecida em 93% dos imóveis** e pesa muito no resultado.
 
 ### 1. Falhas e erros
 
@@ -45,7 +47,7 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 | O filtro de bairro ignorava a cidade: um "Flamengo" de Maricá contava como Rio | Revisão do vídeo | corrigido |
 | A atualização diária de 24/12 não rodou: o GitHub pula horários | Registro da atualização | corrigido com quatro horários por dia; falta ver funcionar |
 | Nove sites recusam os servidores do GitHub. Seus imóveis somem depois de 14 dias | Registro da atualização | aberto |
-| Dois imóveis repetidos: Av. Rio Branco 142 e Praia de Botafogo 384 (e talvez Rua Equador 43)† | Busca por endereço, área e preço iguais | aberto |
+| Um imóvel que parece repetido (Av. Rio Branco 142, mesmo preço até os centavos) e 3 pares com a mesma matrícula, por conferir | Busca por endereço, preço e matrícula iguais | aberto |
 
 **Não testado:** celular de verdade, toque longo nos ícones, pedido de matrícula depois do login e leitura de tela para cegos.
 
@@ -118,14 +120,14 @@ Metade das estimativas erra mais que isso. O detalhe por bairro está em [market
 
 **Onde a estimativa é mais fraca:** casas (a Barra erra 27%, com 82 vendas testadas; Joá, Itanhangá e Lagoa têm vendas de menos para medir); apartamentos grandes nas ruas mais caras (26% a 37%); terrenos (37%); fora da capital, onde o preço vem de anúncios e não há vendas para testar.
 São justamente os imóveis que o comprador procura.
-A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 5 para 24; com R$ 600, para 58.†
+A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 6 para 18; com R$ 600, para 35. Se o mercado estiver 20% abaixo do estimado, sobram 2.
 
 ### 3. O que falta, por valor para o comprador
 
-1. **Alertas jurídicos do edital:** recursos, parte do imóvel, só direitos, cláusulas na matrícula, avaliação que vai mudar. Derrubaram a maioria dos imóveis que passavam na conta.
+1. **Alertas jurídicos mais completos.** Desde 24/12 a ferramenta avisa de recursos, cláusulas, posse disputada, penhora parcial e avaliação que vai mudar, mas só quando consegue ler o documento e em frases que conhece.
 2. **Ocupação confiável**, com o custo de desocupar. Hoje só contamos o tempo (12 meses).
 3. **Aviso automático de imóvel novo ou de preço que caiu.** Quase todos os concorrentes têm. O Resumo já traz o texto, mas ninguém recebe.
-4. **Mais imóveis no alvo.** Entre R$ 4 e 15 milhões, há só 6 casas, apartamentos ou terrenos na Barra, Leblon e Ipanema.†
+4. **Mais imóveis no alvo.** Entre R$ 4 e 15 milhões, há só 8 casas, apartamentos ou terrenos na Barra, Leblon e Ipanema.
 5. **As vendas usadas como comparação**, uma por uma, para o comprador julgar.
 6. **Andamento do processo judicial**, com recursos que podem anular o leilão.
 7. **Resultado dos leilões passados:** por quanto vendeu, ou se ninguém comprou.
@@ -140,7 +142,7 @@ O redesenho de 24/12/2026 já resolveu várias queixas: um veredito por imóvel,
 - **"Cabem no seu lance máximo" promete demais**, pelo que mostra a seção 2. A página já avisa logo abaixo que é só a primeira conta, mas o título continua. Dizer "passam na primeira conta".
 - **Hoje e Resumo já seguem o perfil do comprador** (faixa de preço, bairros e tipos). Mas o filtro "Alto padrão" do Explorar ainda é só por bairro e traz apartamentos de R$ 325 mil.
 - **"Mais perto de caber" pode destacar imóveis ruins.** Em 24/12, os três primeiros eram um que talvez já tenha sido vendido, um com o anúncio fora do ar e um com penhora sobre 63,7%.
-- **"Revenda rápida" traz centenas de imóveis**, quase todos acima do lance máximo.†
+- **"Revenda rápida" traz 382 imóveis**, quase todos acima do lance máximo.
 - **Hoje e Resumo repetem** os mesmos melhores imóveis. Dá para juntar.
 - **Muitas premissas em Ajustes.** Reforma, prazo e meta mudam o resultado; as outras podiam ficar num "avançado".
 
@@ -181,7 +183,7 @@ Só cerca de 12% dos leilões encerrados da Caixa terminam em venda ([Martelo Ba
 
 Não é parecer jurídico. **Cobrar muda a situação:** a leitura destes sites foi pensada para uso pessoal.
 
-- **Caixa:** diz que as informações do site são dela ([termos](https://www.caixa.gov.br/termos-de-uso/Paginas/default.aspx)) e responde com CAPTCHA a robôs. A ferramenta não resolve o CAPTCHA, mas ainda pede a lista uma vez por dia. São 91% dos imóveis.† Pedir autorização antes de cobrar.
+- **Caixa:** diz que as informações do site são dela ([termos](https://www.caixa.gov.br/termos-de-uso/Paginas/default.aspx)) e responde com CAPTCHA a robôs. A ferramenta não resolve o CAPTCHA, mas ainda pede a lista uma vez por dia. São 89% dos imóveis. Pedir autorização antes de cobrar.
 - **Leiloeiros:** lemos os termos de poucos. Alguns sites barram robôs de IA; a ferramenta os lê porque não é um deles e não esconde quem é. Para uso comercial, perguntar a cada um.
 - **Fotos** pertencem aos sites. A ferramenta mostra a foto a partir do site de origem e não a copia. Não sabemos se isso basta.
 - **Preços de A Corrida dos Bairros:** licença CC BY 4.0, mas os [termos](https://acorridadosbairros.com.br/termos/) pedem consulta para uso comercial em volume.
@@ -197,12 +199,14 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 
 ### In short
 
+*Counts are from the data of 24 Dec 2026, 11:59 UTC, unless stated otherwise.*
+
 - **It is good for finding and ruling out properties. On its own, it is not good enough to decide a bid.**
 - **None of the 9 listings that passed the sum survived a full reading of the notice.** 3 were wrong and 6 doubtful (section 2).
-- **It is weakest exactly where prices are high.** Of the 141 listings at R$1 million or more, only 7 have a medium- or high-confidence estimate.†
-- **Almost nothing passes the sum.** With the default assumptions, 5 of 1,651 medium- or high-confidence estimates have a minimum bid within the maximum bid.†
+- **It is weakest exactly where prices are high.** Of the 177 listings at R$1 million or more, only 13 have a medium- or high-confidence estimate, and 108 have no estimate at all.
+- **Almost nothing passes the sum.** With the default assumptions, 6 of 1,893 medium- or high-confidence estimates have a minimum bid within the maximum bid. All 6 depend on the property being vacant.
 - **Auctioneer listings contain errors.** 12% of the dates and rounds checked were wrong, and 4% of the minimum bids. Check both on the auctioneer's page.
-- **Occupancy is unknown for 95% of listings**†, and it changes the result a lot.
+- **Occupancy is unknown for 93% of listings**, and it changes the result a lot.
 
 ### 1. Flaws and bugs
 
@@ -232,7 +236,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | The neighbourhood filter ignored the city: a "Flamengo" in Maricá counted as Rio | Review of the video | fixed |
 | The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | fixed with four times a day; not yet seen working |
 | Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
-| Two repeated properties: Av. Rio Branco 142 and Praia de Botafogo 384 (and perhaps Rua Equador 43)† | Searching for equal address, area and price | open |
+| One property that looks repeated (Av. Rio Branco 142, same price to the cent) and 3 pairs with the same matrícula, still to be checked | Searching for equal address, price and matrícula | open |
 
 **Not tested:** a real phone, long-press on the icons, a matrícula order after login, and screen readers.
 
@@ -305,14 +309,14 @@ Half of the estimates are off by more than this. Details by neighbourhood are in
 
 **Where the estimate is weakest:** houses (Barra is off by 27%, on 82 tested sales; Joá, Itanhangá and Lagoa have too few sales to measure); large flats on the most expensive streets (26% to 37%); land (37%); outside the capital, where prices come from adverts and there are no sales to test against.
 These are exactly the properties the buyer is looking for.
-Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 5 to 24; at R$600, to 58.†
+Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 6 to 18; at R$600, to 35. If the market is 20% below the estimate, 2 remain.
 
 ### 3. What is missing, by value to a buyer
 
-1. **Legal warnings from the notice:** appeals, part shares, rights only, clauses on the registry, an appraisal that will change. They sank most of the listings that passed the sum.
+1. **More complete legal warnings.** Since 24 Dec the tool warns of appeals, clauses, disputed possession, partial seizure and an appraisal that will change, but only when it can read the document and only for wording it knows.
 2. **Reliable occupancy**, with the cost of eviction. Today only the time is counted (12 months).
 3. **Automatic alerts for new listings and price drops.** Nearly every competitor has them. The Resumo screen writes the text, but nobody receives it.
-4. **More properties in the target range.** Between R$4 and 15 million there are only 6 homes or plots in Barra, Leblon and Ipanema.†
+4. **More properties in the target range.** Between R$4 and 15 million there are only 8 homes or plots in Barra, Leblon and Ipanema.
 5. **The comparable sales themselves**, one by one, so the buyer can judge.
 6. **Progress of the court case**, including appeals that could void the auction.
 7. **Results of past auctions:** the sale price, or that nobody bought.
@@ -327,7 +331,7 @@ The redesign of 24 Dec 2026 already solved several complaints: one verdict per l
 - **"Fit your maximum bid" promises too much**, given section 2. The page now warns right below that it is only a first calculation, but the headline stays. Say "pass a first calculation".
 - **Hoje and Resumo now follow the buyer's profile** (price range, neighbourhoods and types). But the "Alto padrão" filter in Explorar still goes by neighbourhood only and includes flats at R$325,000.
 - **"Mais perto de caber" (closest to fitting) can highlight poor properties.** On 24 Dec the first three were one that may already be sold, one whose ad is offline and one with seizures over 63.7% of it.
-- **"Revenda rápida" returns hundreds of listings**, nearly all above the maximum bid.†
+- **"Revenda rápida" returns 382 listings**, nearly all above the maximum bid.
 - **Hoje and Resumo repeat** the same best listings. They could be merged.
 - **Too many assumptions in Ajustes.** Renovation, months and goal change the result; the rest could sit under "advanced".
 
@@ -368,7 +372,7 @@ Only about 12% of Caixa's closed auctions end in a sale ([Martelo Batido](https:
 
 This is not legal advice. **Charging changes the situation:** these sites are read on the basis of personal use.
 
-- **Caixa** says the information on its site belongs to it ([terms](https://www.caixa.gov.br/termos-de-uso/Paginas/default.aspx)) and answers robots with a CAPTCHA. The tool does not solve the CAPTCHA, but it still requests the list once a day. It is 91% of the listings.† Ask for permission before charging.
+- **Caixa** says the information on its site belongs to it ([terms](https://www.caixa.gov.br/termos-de-uso/Paginas/default.aspx)) and answers robots with a CAPTCHA. The tool does not solve the CAPTCHA, but it still requests the list once a day. It is 89% of the listings. Ask for permission before charging.
 - **Auctioneers:** we read the terms of only a few. Some sites bar AI crawlers; the tool reads them because it is not one and says who it is. For commercial use, ask each one.
 - **Photos** belong to the sites. The tool displays each photo from its source and does not copy it. We do not know whether that is enough.
 - **A Corrida dos Bairros prices:** CC BY 4.0, but the [terms](https://acorridadosbairros.com.br/termos/) ask for contact before commercial use in volume.
