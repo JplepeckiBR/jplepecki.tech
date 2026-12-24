@@ -610,6 +610,13 @@ step('a direct sale in phases: today\'s price, the cheaper one to come, and a ve
   await home.context().close();
 });
 
+step('a row without a price fits the narrowest phone', async () => {
+  const page = await visit({ ...HOME, width: 320, url: `${PAGE}?tela=explorar&p=tudo`, ready: '[data-list] .lx-row', listings: [flat('nopricenopri', { price: undefined, rounds: undefined })] });
+  assert.match(await page.locator('[data-list] .lx-row').innerText(), /ver no anúncio[\s\S]*sem estimativa/);
+  await healthy(page, 'a row without a price at 320 px');
+  await page.context().close();
+});
+
 step('legal warnings: in words, lower the maximum when they should, and a new one does not break the page', async () => {
   const read = async (flags) => {
     const page = await property(one({ flags }));
