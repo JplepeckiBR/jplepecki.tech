@@ -58,7 +58,7 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `photo_sources` | `{link: stage}` for photos that are not from the listing's own ads: `outro_site` `predio` `rua` (taken from the street, the camera facing the door) `rua_proxima` (the nearest photo on the same street, up to about 50 m away: it may not show the building). The street photo comes last in `photos`. See `photos.md` |
 | `photo_authors` | `{link: name}` of who took a street photo (Mapillary), for the credit |
 | `photo_dates` | `{link: "YYYY-MM"}`, when a street photo was taken. The page shows it, and ignores any other format |
-| `photo` | Where the first picture shown comes from: `anuncio` `ilustrativa` `outro_site` `predio` `rua` `aerea` (drawn by the page from `geo`) or `nenhuma` |
+| `photo` | Where the first picture shown comes from: `anuncio` `ilustrativa` `outro_site` `predio` `rua` `rua_proxima` `aerea` (drawn by the page from `geo`) or `nenhuma` |
 | `geo` | `{lat, lon, precision, source}`. `precision`: `numero` (that door), `proximo` (a door close by), `rua` (the middle of a short street), `bairro` (the middle of the neighbourhood: never use it for a picture). `source`: `cnefe` `rio` `nominatim` |
 | `edital_url` `registry_url` | Documents. `registry_url` is a copy of the matrícula: a file of its own, or the edital at the page where the copy starts (`…#page=7`) |
 | `registry_issued` | The day that copy was issued, when it could be read. `origin` says from which file |
