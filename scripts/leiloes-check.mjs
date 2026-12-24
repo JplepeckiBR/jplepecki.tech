@@ -624,6 +624,17 @@ step('a row without a price fits the narrowest phone', async () => {
   await page.context().close();
 });
 
+step('a chip matches its own city only, and the namesake is still found by its full name', async () => {
+  const page = await visit({ url: `${PAGE}?p=alto`, listings: [flat('flamengorio0', { neighbourhood: 'Flamengo' }), flat('flamengomar0', { neighbourhood: 'Flamengo', city: 'Maricá' })] });
+  const ids = () => page.locator('[data-list] > li').evaluateAll((n) => n.map((e) => e.dataset.id));
+  assert.deepEqual(await ids(), ['flamengorio0']);
+  await page.locator('[data-q]').fill('flamengo');
+  await page.locator('[data-suggest] button', { hasText: 'Flamengo, Maricá' }).click();
+  await page.waitForFunction(() => document.querySelector('[data-list] > li')?.dataset.id === 'flamengomar0');
+  assert.deepEqual(await ids(), ['flamengomar0']);
+  await page.context().close();
+});
+
 step('legal warnings: in words, lower the maximum when they should, and a new one does not break the page', async () => {
   const read = async (flags) => {
     const page = await property(one({ flags }));

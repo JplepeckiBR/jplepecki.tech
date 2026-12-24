@@ -66,6 +66,19 @@ export function hoodKey(name: string | undefined): string {
   return ALIASES[key] ?? key;
 }
 
+const RIO = 'rio de janeiro';
+/** The well-known neighbourhoods and their city: elsewhere the same name is another place. */
+export const HOME_CITY: Readonly<Record<string, string>> = {
+  'barra da tijuca': RIO, recreio: RIO, joa: RIO, 'sao conrado': RIO, itanhanga: RIO, leblon: RIO, ipanema: RIO, lagoa: RIO, gavea: RIO,
+  'jardim botanico': RIO, copacabana: RIO, leme: RIO, urca: RIO, botafogo: RIO, flamengo: RIO, tijuca: RIO, icarai: 'niteroi',
+};
+
+/** The neighbourhood as a search names it: "Flamengo", but "Flamengo, Maricá" for the one that is not in Rio. */
+export function hoodName(name: string | undefined, city: string | undefined): string {
+  const home = HOME_CITY[hoodKey(name)];
+  return home && city && norm(city) !== home ? `${name}, ${city}` : name ?? '';
+}
+
 export interface Item extends Timing {
   hood: string;
   city: string;
@@ -81,7 +94,7 @@ export function toItem(raw: Listing, now: string): Item {
   const l = t.listing;
   return {
     ...t,
-    hood: hoodKey(l.neighbourhood),
+    hood: hoodKey(hoodName(l.neighbourhood, l.city)),
     city: norm(l.city),
     how: howSold(l),
     who: whoSells(l),
