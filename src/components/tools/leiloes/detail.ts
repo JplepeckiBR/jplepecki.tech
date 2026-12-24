@@ -444,7 +444,7 @@ function phases(item: Item, c: DetailContext): HTMLElement {
   return h('p', { class: 'lx-hero__rounds', 'data-phase': item.phase!.n }, [
     opens && t(lang, 'heroOpens', { date: date(opens) }),
     until && !later && t(lang, 'heroUntil', { date: date(until) }),
-    later && t(lang, later.from ? 'heroDrops' : 'heroDropsNoDay', { v: fmt.short(later.min, lang, 2), date: later.from ? date(later.from) : '' }),
+    later && t(lang, later.from ? 'heroDrops' : later.after ? 'heroDropsAfter' : 'heroDropsNoDay', { v: fmt.short(later.min, lang, 2), date: date(later.from ?? later.after ?? '') }),
   ].filter(Boolean).join(' '),
   !!v && h('span', { 'data-later': v.mark }, ` ${t(lang, !fits(v) ? 'laterNot' : v.mark === 'room' && !v.weak ? 'laterFits' : 'laterMaybe', { n: later!.n, v: verdictText(v, lang) })}`));
 }

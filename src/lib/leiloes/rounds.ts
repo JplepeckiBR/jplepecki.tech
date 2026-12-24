@@ -34,6 +34,6 @@ export function atNext(item: Item): Item {
 /** What comes next in a direct sale in phases, in a few words: it opens, gets cheaper, or ends. '' when nothing is known. */
 export function phaseText({ opens, until, later }: Phase, lang: Lang, hour = false): string {
   if (opens) return t(lang, 'phaseOpens', { date: dayShort(opens, lang, hour) });
-  if (later) return t(lang, later.from ? 'phaseDrops' : 'phaseDropsNoDay', { v: short(later.min, lang), date: dayShort(later.from, lang, hour) });
+  if (later) return t(lang, later.from ? 'phaseDrops' : later.after ? 'phaseDropsAfter' : 'phaseDropsNoDay', { v: short(later.min, lang), date: dayShort(later.from ?? later.after, lang, hour) });
   return until ? t(lang, 'phaseUntil', { date: dayShort(until, lang, hour) }) : '';
 }
