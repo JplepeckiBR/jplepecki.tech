@@ -47,7 +47,8 @@ export interface Listing {
   parking?: number;
   share?: number;
   appraisal?: number;
-  rounds?: { n: number; date?: string; min?: number }[];
+  /** For a direct sale in phases, `date` is when the phase ends and `start` when it opens, if published. */
+  rounds?: { n: number; date?: string; start?: string; min?: number }[];
   price?: number;
   price_round?: number;
   sale?: Sale;

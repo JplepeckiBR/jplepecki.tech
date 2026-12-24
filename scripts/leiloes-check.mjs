@@ -586,6 +586,30 @@ step('unknown occupancy: a listing that fits only if vacant is not green, and sa
   await Promise.all([cheap, unknown, vacant].map((page) => page.context().close()));
 });
 
+step('a direct sale in phases: today\'s price, the cheaper one to come, and a verdict for each', async () => {
+  const sale = (over = {}) => one({ sale: 'venda_direta', occupancy: 'livre', price: 3900000, price_round: 1, rounds: [{ n: 1, date: '2099-01-07 08:00', min: 3900000 }, { n: 2, date: '2099-02-07 08:00', min: 1500000 }], ...over });
+  const page = await property(sale());
+  const hero = await page.locator('.lx-hero').innerText();
+  assert.match(hero, /Preço hoje/i);
+  assert.match(hero, /R\$\s3,90 mi/);
+  assert.match(hero, /Cai para R\$\s1,50 mi a partir de 7 jan, 8h\. Cabe na 2ª fase \(folga/);
+  assert.equal(await page.locator('.lx-hero .lx-verdict').getAttribute('data-state'), 'over', 'judged by the price of today');
+  assert.equal(await page.locator('[data-later]').getAttribute('data-later'), 'room');
+  await openSections(page);
+  const all = (await page.locator('.lx-rows').allTextContents()).join(' ');
+  assert.match(all, /1ª fase.*até 07\/01\/2099.*2ª fase.*até 07\/02\/2099/s);
+  await healthy(page, 'a sale in phases');
+  await page.context().close();
+  const soon = await property(sale({ rounds: [{ n: 1, start: '2099-01-02', date: '2099-01-07', min: 3900000 }, { n: 2, min: 1500000 }] }));
+  assert.match(await soon.locator('.lx-hero').innerText(), /Abre em 2 jan\. Cai para R\$\s1,50 mi a partir de 8 jan/);
+  await soon.context().close();
+  const home = await visit({ ...HOME, listings: [sale()] });
+  assert.match(await home.locator('[data-hoje] h1').innerText(), /nenhum/, 'the later price does not count as fitting today');
+  assert.match(await home.locator('[data-hoje] .lx-row__sub').first().innerText(), /cai para R\$\s1,5\smi em 7\sjan/);
+  await healthy(home, 'a row of a sale in phases');
+  await home.context().close();
+});
+
 step('legal warnings: in words, lower the maximum when they should, and a new one does not break the page', async () => {
   const read = async (flags) => {
     const page = await property(one({ flags }));

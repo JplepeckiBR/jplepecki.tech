@@ -127,9 +127,53 @@ export interface Timing {
   next?: string;
   last?: string;
   past: boolean;
+  /** Only for a direct sale in phases. */
+  phase?: Phase;
+}
+
+/** A direct sale in phases has one price at a time, unlike an auction, where one can wait for the cheaper date. */
+export interface Phase {
+  n: number;
+  /** When it opens, if it has not yet. */
+  opens?: string;
+  /** The last moment of this price, following phases at the same price included. Absent when no end is published. */
+  until?: string;
+  /** The next cheaper phase. `from` is absent when no date is published. */
+  later?: { n: number; min: number; from?: string };
+}
+
+/** When what follows a phase begins: at its closing time, or the next day when it lasts the whole day. */
+const afterEnd = (end: string): string => (end.length <= 10 || end.slice(11, 13) === '23' ? daysAfter(end.slice(0, 10), 1) : end);
+
+/** The phase on now, or the first to open. Undefined when the sale has no phases, or all are over. */
+function phaseAt(l: Listing, now: string): { phase: Phase; min: number } | undefined {
+  if (l.sale !== 'venda_direta' || (l.rounds?.length ?? 0) < 2) return undefined;
+  const all = [...l.rounds!].sort((a, b) => a.n - b.n);
+  const at = all.findIndex((r) => !r.date || !isOver(r.date, now));
+  const min = all[at]?.min;
+  if (!min) return undefined;
+  const { n, start } = all[at];
+  let end = at;
+  while (all[end + 1]?.min === min) end++;
+  const drop = all.findIndex((r, i) => i > at && !!r.min && r.min < min);
+  const before = drop > 0 ? all[drop - 1].date : undefined;
+  return {
+    min,
+    phase: {
+      n,
+      opens: start && (start.length <= 10 ? start > now.slice(0, 10) : start.replace('T', ' ') > now) ? start : undefined,
+      until: all[end].date,
+      later: drop > 0 ? { n: all[drop].n, min: all[drop].min!, from: all[drop].start ?? (before && afterEnd(before)) } : undefined,
+    },
+  };
 }
 
 export function timing(l: Listing, now: string): Timing {
+  const phased = phaseAt(l, now);
+  if (phased) {
+    const { phase, min } = phased;
+    return { listing: { ...l, price: min, price_round: phase.n }, next: phase.opens ?? phase.until, last: phase.until, past: false, phase };
+  }
   const rounds = l.rounds ?? [];
   const dates = rounds.flatMap((r) => (r.date ? [r.date] : [])).sort();
   const open = rounds.filter((r) => !r.date || !isOver(r.date, now));

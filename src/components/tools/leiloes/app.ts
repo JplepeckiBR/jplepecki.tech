@@ -14,6 +14,7 @@ import { changeText, recap, recapLead, recapText, headline, vacantNote, type Cha
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { detail, placeName } from './detail';
 import { h, initTooltip, read, translate, write } from './dom';
+import { phaseText } from '../../../lib/leiloes/rounds';
 import { nextNote, row, type RowContext } from './rows';
 
 const PAGE = 40;
@@ -314,7 +315,7 @@ function renderToday() {
     ...(read(STORE.hint, false) ? [] : [hint()]),
     ...(next ? [h('a', { class: 'lx-next', href: `#${next.listing.id}`, click: (event) => { event.preventDefault(); openListing(next.listing.id); } },
       h('span', {}, t(lang, 'nextAuction')),
-      h('strong', {}, [headline(next, lang), fmt.dayShort(next.next, lang, true), next.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')))] : []),
+      h('strong', {}, [headline(next, lang), next.phase ? phaseText(next.phase, lang, true) : fmt.dayShort(next.next, lang, true), next.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')))] : []),
   );
 }
 
