@@ -64,6 +64,10 @@ export interface Listing {
   case_number?: string;
   photos?: string[];
   photos_illustrative?: string[];
+  /** Photo URL to stage ('edital', 'outro_site', 'predio', 'rua') for those not from the ad. Newer data may name others. */
+  photo_sources?: Record<string, string>;
+  /** 'numero': that door. 'proximo': a nearby one. 'rua': the middle of a short street. 'bairro': too rough to show. */
+  geo?: { lat: number; lon: number; precision: 'numero' | 'proximo' | 'rua' | 'bairro'; source: string };
   edital_url?: string;
   registry_url?: string;
   furnished?: boolean;
