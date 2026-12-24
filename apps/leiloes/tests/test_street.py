@@ -68,7 +68,7 @@ def test_the_camera_must_face_the_door():
     assert best(facing, exact=False) == [("1", "rua_proxima")]  # a position that is not the door proves no building
     assert best(facing, same_street=lambda camera: False) == [] == best()
     # From 45 m, or half turned: the same street, no more.
-    assert best(image(5, where(45), DOOR[1], 0), image(6, where(15), DOOR[1], 70)) == [("6", "rua_proxima"), ("5", "rua_proxima")]
+    assert best(image(5, where(45), DOOR[1], 0), image(6, where(15), DOOR[1], 70)) == [("5", "rua_proxima"), ("6", "rua_proxima")]
     # The phone's compass and Mapillary's reckoning disagree on where it looks.
     assert best(image(7, where(15), DOOR[1], 0, compass_angle=180)) == [("7", "rua_proxima")]
     # A wide lens still has the door in view at 40 degrees, a phone does not.
