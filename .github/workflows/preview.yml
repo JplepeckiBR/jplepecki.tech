@@ -1,0 +1,110 @@
+name: Preview every branch
+
+# Every push to a work branch builds the site and puts it at its own address,
+# https://<branch>.jplepecki-site.pages.dev, so a change can be seen minutes after
+# it is pushed, before it is merged. main still deploys from deploy.yml.
+
+on:
+  push:
+    branches-ignore:
+      - main
+      - leiloes-data
+      - 'tools/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    env:
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      NOTION_DS_STUDIES: ${{ vars.NOTION_DS_STUDIES }}
+      NOTION_DS_LOOPS: ${{ vars.NOTION_DS_LOOPS }}
+      NOTION_DS_DAILY_TARGETS: ${{ vars.NOTION_DS_DAILY_TARGETS }}
+      NOTION_DS_PROJECTS: ${{ vars.NOTION_DS_PROJECTS }}
+      NOTION_DS_CONTENT: ${{ vars.NOTION_DS_CONTENT }}
+      NOTION_DS_WORK: ${{ vars.NOTION_DS_WORK }}
+      NOTION_PAGE_README: ${{ vars.NOTION_PAGE_README }}
+      CAL_URL: ${{ vars.CAL_URL }}
+      INCLUDE_DRAFTS: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Refuse to publish sample content
+        run: |
+          if [ -z "${NOTION_TOKEN// }" ]; then
+            echo "::error::NOTION_TOKEN secret is not set, so the preview would show sample content."
+            exit 1
+          fi
+
+      - name: Add the leilões data
+        run: |
+          if git fetch --depth=1 origin leiloes-data; then
+            mkdir -p public/data/leiloes
+            git archive FETCH_HEAD | tar -x -C public/data/leiloes
+          else
+            echo "::warning::No leiloes-data branch; the preview builds without the listings."
+          fi
+
+      - name: Build site
+        run: npm run build
+
+      - name: Deploy preview to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name jplepecki-site --branch ${{ github.ref_name }}
+
+      - name: Show the address
+        env:
+          ALIAS: ${{ steps.deploy.outputs.deployment-alias-url }}
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          echo "### Preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Branch address: ${ALIAS:-$URL}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- This push: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment the address on the open pull request
+        uses: actions/github-script@v7
+        env:
+          ALIAS: ${{ steps.deploy.outputs.deployment-alias-url }}
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+        with:
+          script: |
+            const branch = context.ref.replace('refs/heads/', '');
+            const { data: prs } = await github.rest.pulls.list({
+              owner: context.repo.owner, repo: context.repo.repo,
+              head: `${context.repo.owner}:${branch}`, state: 'open',
+            });
+            if (!prs.length) return;
+            const address = process.env.ALIAS || process.env.URL;
+            const marker = '<!-- preview-address -->';
+            const body = `${marker}\n**Preview:** ${address}\n(Updated on every push. Leilões: ${address.replace(/\/$/, '')}/tools/leiloes/)`;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: prs[0].number,
+            });
+            const mine = comments.find((c) => c.body && c.body.startsWith(marker));
+            if (mine) {
+              await github.rest.issues.updateComment({ owner: context.repo.owner, repo: context.repo.repo, comment_id: mine.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: prs[0].number, body });
+            }
