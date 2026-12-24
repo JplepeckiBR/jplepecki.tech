@@ -56,4 +56,5 @@ class Listing:
     flags: list[str] = field(default_factory=list)
     comprei: bool = False  # offered on the federal debt office's platform, which sells by proposal
     report_url: str = ""  # the valuation report, read like the notice and never exported
+    ad_missing: bool = False  # the partner's page it points to answered "not found" this run; never exported
     origin: dict[str, str] = field(default_factory=dict)  # field -> anuncio | edital | matricula | calculado

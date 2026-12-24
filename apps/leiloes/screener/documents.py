@@ -596,6 +596,8 @@ _FRACTIONS = {"metade": 50.0, "1/2": 50.0, "1/3": 33.33, "1/4": 25.0, "1/5": 20.
 def share(folded: str) -> float | None:
     """Percent of the property being sold, when the sale itself is of a part."""
     folded = _ABBREVIATION.sub(r"\1 ", folded)
+    if m := re.search(legal.SHARE_OF_SEIZED, folded):
+        return round(100 / int(m.group(1) or 2), 2)
     values = []
     for m in re.finditer(_PART + _OF_WHAT, folded):
         before = folded[max(0, m.start() - 110):m.start()]
@@ -955,8 +957,6 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         if shown and len(true) == len(shown[1]) + 1 and true.endswith(shown[1]):
             listing.address = listing.address[:shown.start(1)] + true + listing.address[shown.end(1):]
             filled.append("address")
-    if "recurso_pendente" in found.get("flags", ()) and "acao_judicial" in listing.flags:
-        listing.flags.remove("acao_judicial")  # an appeal and the suit it belongs to are one warning
     for flag in found.get("flags", ()):
         if flag not in listing.flags:
             listing.flags.append(flag)

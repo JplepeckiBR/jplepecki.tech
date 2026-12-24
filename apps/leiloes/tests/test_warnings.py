@@ -26,18 +26,16 @@ def test_a_pending_appeal_is_read_only_when_stated():
         assert fields.flags(text) == [], text
 
 
-def test_one_lawsuit_is_one_warning():
-    same = "Ciência da ação judicial. Constam recursos pendentes de julgamento."
+def test_one_lawsuit_is_one_warning_and_two_are_two():
+    same = "Ciência da ação judicial, na qual constam recursos pendentes de julgamento."
     assert fields.flags(same) == ["recurso_pendente"]
-    two = ("Existência de ação judicial nº 0000001-11.2020.8.19.0001. "
-           "Constam recursos pendentes de julgamento no processo nº 0000002-22.2021.4.02.0000.")
-    assert sorted(fields.flags(two)) == ["acao_judicial", "recurso_pendente"]
+    apart = "Existência de ação judicial. Constam recursos pendentes de julgamento."
+    assert sorted(fields.flags(apart)) == ["acao_judicial", "recurso_pendente"]
     other = _ad(source="Banco do Brasil", url="https://x.example/2", flags=["acao_judicial"])
-    assert _merged(_ad(flags=["recurso_pendente"]), other)["flags"] == ["recurso_pendente"]
-    assert _merged(_ad(flags=["acao_judicial", "recurso_pendente"]))["flags"] == ["acao_judicial", "recurso_pendente"]
+    assert _merged(_ad(flags=["recurso_pendente"]), other)["flags"] == ["acao_judicial", "recurso_pendente"]
     x = _ad(flags=["acao_judicial"])
     documents.apply(x, {"flags": ["recurso_pendente"]}, "edital")
-    assert x.flags == ["recurso_pendente"]
+    assert x.flags == ["acao_judicial", "recurso_pendente"]
 
 
 def test_an_inalienability_clause_counts_until_it_is_lifted():
@@ -69,7 +67,7 @@ def test_seized_rights_and_a_seized_part():
     registry = ("Matrícula 1. IMÓVEL: sala 1 da Rua das Amostras, 10. R-9 penhora: fica registrada a penhora da parte "
                 "ideal correspondente a 1/3 do imóvel objeto desta matrícula.")
     found = documents.from_matricula(registry, Listing(source="s", url="u", title="t", address="Rua das Amostras, 10"))
-    assert found["flags"] == ["fracao"]
+    assert found["flags"] == ["penhora_parcial"]
 
 
 def test_a_tax_total_beside_another_registration_is_not_this_lots():
@@ -153,6 +151,37 @@ def test_an_asset_freeze_is_not_the_sales_case():
 
 def test_a_frozen_share_with_no_seizure_of_the_whole():
     held = "penhora sobre 63,70% do imovel, para garantia da divida"
-    assert legal.warnings(held, registry=True) == ["fracao"]
+    assert legal.warnings(held, registry=True) == ["penhora_parcial"]
     assert legal.warnings(held + " r-20 penhora do imovel", registry=True) == []
 
+
+def test_pending_possession_suits_and_an_appraisal_updated_on_the_day():
+    suits = "Ação judicial - reintegração de posse - proc. Nº 1 em trâmite; Ação judicial - usucapião - em trâmite."
+    assert fields.flags(suits) == ["posse_disputada"]
+    said = "Avalio o imóvel pelo valor de R$ 680.000,00, que será atualizado no dia do pregão."
+    assert fields.flags(said) == ["avaliacao_atualizada"]
+
+
+def test_the_half_a_court_puts_up():
+    said = "a fração correspondente a 1/2 (metade) do imóvel penhorado conforme termo de penhora"
+    assert fields.share_on_sale(said) == 50 and documents.share(documents.fold(said)) == 50
+    assert _merged(_ad(share=50.0, flags=["fracao", "penhora_parcial"]))["flags"] == ["fracao"]
+
+
+def test_a_kept_vacant_is_dropped_beside_a_claim(tmp_path):
+    from screener import export
+    record = {"id": "a", "flags": ["posse_disputada"], "occupancy": "livre", "sources": [{"name": "s", "url": "u"}]}
+    opened, _ = export.assemble([record], [], tmp_path, {}, NOW)
+    assert "occupancy" not in opened[0]
+
+
+def test_a_notice_with_no_street_is_the_auctioneers_own_lot():
+    same = dict(auctioneer="Leiloeiro Exemplo", appraisal=90000.0, price_1=90000.0, price_2=72000.0, share=50.0,
+                date_1="2027-02-02 12:00")
+    notice = _ad(source="Sindicato dos Leiloeiros RJ", url="https://x.example/2", **same)
+    notice.address = ""
+    own = _ad(source="Portella Leilões", **same)
+    assert len(dedupe.groups([own, notice])) == 1
+    other = _ad(source="Portella Leilões", url="https://x.example/3", **same)
+    other.address = ""
+    assert len(dedupe.groups([own, other])) == 2
