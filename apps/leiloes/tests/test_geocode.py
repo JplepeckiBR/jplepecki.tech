@@ -120,6 +120,17 @@ def test_the_middle_of_a_street_gives_way_when_close_numbers_stand_elsewhere(reg
     assert register.better_door(at("Rua Comprida, 660", "Paciência"), guess) == guess  # nothing within 30 numbers
 
 
+def test_a_doubtful_address_gets_no_precise_position(register, tmp_path, monkeypatch):
+    listed = geocode._load(geocode.DOUBTFUL)["enderecos"]
+    assert listed and all(all(geocode._place_of(d["cidade"], d["bairro"], d["endereco"])) for d in listed)
+    monkeypatch.setattr(geocode, "DOUBTFUL", tmp_path / "d.json")
+    (tmp_path / "d.json").write_text('{"enderecos": [{"cidade": "Rio de Janeiro", "bairro": "Paciencia", "endereco": "RUA GEMEA, N. 4"}]}')
+    records = [at(a, "Paciência", geo={"lat": -22.9, "lon": -43.64, "precision": "numero", "source": "cnefe"})
+               for a in ("Rua Gêmea, 4, apto 2", "Rua Gêmea, 6")]
+    geocode._withhold(records, register)
+    assert [r["geo"]["precision"] for r in records] == ["bairro", "numero"]
+
+
 def test_two_guesses_far_apart_are_no_position(register):
     r = at("Rua Comprida, 611", "Paciência", geo={"lat": -22.902, "lon": -43.650, "precision": "proximo", "source": "cnefe"})
     geocode._improve(r, r["geo"] | {"lat": -22.9025}, register)

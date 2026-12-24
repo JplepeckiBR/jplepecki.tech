@@ -1,0 +1,8 @@
+{
+  "enderecos": [
+    {"cidade": "Nova Iguaçu", "bairro": "Cabuçu", "endereco": "Rua Brasília, 102", "motivo": "o nome existe em dois lugares a menos de 2,5 km"},
+    {"cidade": "Nova Iguaçu", "bairro": "Comendador Soares", "endereco": "Avenida Abílio Augusto Távora, 3769", "motivo": "a avenida tem duas numerações"},
+    {"cidade": "Nova Iguaçu", "bairro": "Marapicu", "endereco": "Rua Três, 85", "motivo": "portas 65 e 75 ficam a 440 m, em outro bairro"},
+    {"cidade": "Campos dos Goytacazes", "bairro": "Parque Pecuária", "endereco": "Avenida Presidente Vargas, 532", "motivo": "a porta 528 fica a 390 m, em outro bairro"}
+  ]
+}

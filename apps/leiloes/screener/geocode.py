@@ -44,6 +44,7 @@ AROUND = 2500  # metres from the middle of a neighbourhood that still count as b
 BESIDE = 300  # an answer further than this from the doors of the stated CEP or neighbourhood is another place
 SHORT_STREET = 250  # metres from the middle to nearly every door
 RETRY_DAYS = 30  # before asking again about an address nobody knew
+DOUBTFUL = Path(__file__).parents[1] / "data" / "posicoes-em-duvida.json"
 RULES = 1  # bump when the rules for the kept answers change, so that they are asked again
 STREETS_DAYS = 90  # how long the city's list of streets is kept
 SECONDS = 1500  # env LEILOES_GEO_SECONDS
@@ -616,6 +617,18 @@ def _settle(records: list[dict], register: Register) -> None:
             _put(r, register.rough(r))
 
 
+def _place_of(city: str, neighbourhood: str, address: str) -> tuple:
+    return text.norm(city), text.norm(neighbourhood), streets.of_address(address), streets.number_of(address)
+
+
+def _withhold(records: list[dict], register: Register) -> None:
+    """Addresses a review could not settle, listed by hand: no precise position until their line is removed."""
+    doubtful = {_place_of(d["cidade"], d["bairro"], d["endereco"]) for d in _load(DOUBTFUL).get("enderecos", [])}
+    for r in records:
+        if "geo" in r and _place_of(r.get("city", ""), r.get("neighbourhood", ""), r.get("address", "")) in doubtful:
+            _put(r, register.rough(r))
+
+
 def attach(records: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
     """Give each record its "geo". Returns how many got each precision."""
     folder = Path(folder)
@@ -684,6 +697,7 @@ def attach(records: list[dict], client, folder: Path, seconds: float | None = No
         if "geo" in record:
             _put(record, register.better_door(record, record["geo"]))
     _settle(records, register)
+    _withhold(records, register)
     count: dict[str, int] = {}
     for record in records:
         level = record.get("geo", {}).get("precision", "sem")
