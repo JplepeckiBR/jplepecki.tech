@@ -313,3 +313,21 @@ def test_a_bare_plot_keeps_its_area_and_a_measured_exclusive_area_is_the_lot():
     x = Listing(source="s", url="https://x.example/1", title="Terreno", kind="terreno")
     fields.fill(x, "Terreno com área de utilização exclusiva quadrada de 681,62m², medindo 28,38m pela frente. Área total 681,62 m².")
     assert (x.area_land, x.area_total) == (681.62, 681.62)
+
+
+@pytest.mark.parametrize("raw, city, name", [
+    ("Rio De Janeiro Cartorio 8 Oficio Regis‐ Tro De Imove", "Rio de Janeiro",
+     "8º Ofício de Registro de Imóveis do Rio de Janeiro"),
+    ("Cartório Do 12O Of¿Ício De Registro De Imó- Veis Do Rio De Janeiro/Rj", "Rio de Janeiro",
+     "Cartório do 12º Ofício de Registro de Imóveis do Rio de Janeiro/RJ"),
+    ("1 Servico Registral De Imoveis Da Cidade Do Rio De", "Rio de Janeiro",
+     "1º Ofício de Registro de Imóveis do Rio de Janeiro"),
+    ("Cartorio Do 3. Oficio De Justica Da Co‐ Marca De Que", "Queimados", "3º Ofício de Justiça de Queimados"),
+    ("Cartorio Do Segundo Oficio De Justica", "Teresópolis", "Cartório do 2º Ofício de Justiça"),
+    ("Cartorio Do 13 Oficio De Justica Da Comarca De Cam", "Campos dos Goytacazes",
+     "Cartório do 13º Ofício de Justiça da Comarca de Cam"),
+    ("Oficio Unico Do Municipio De Mangaratiba", "Mangaratiba", "Ofício Único do Município de Mangaratiba"),
+    ("Servico De Registro De Imoveis Barao De Cocais", "Rio de Janeiro", ""),
+])
+def test_a_registry_name_is_tidied_and_one_from_another_state_is_dropped(raw, city, name):
+    assert fields.tidy_cartorio(raw, city) == name

@@ -84,7 +84,7 @@ def parse_detail(html: str, lot: dict) -> Listing:
     extract = ""
     if registry:
         x.matricula = registry.group(1).replace(".", "")
-        x.cartorio = " ".join(registry.group(2).split()).title()
+        x.cartorio = fields.tidy_cartorio(" ".join(registry.group(2).split()).title(), x.city)
         extract = " ".join(registry.group(3).replace('"', " ").split())
     visit = re.search(r"\nVisitação\n[^\n]*\(RJ\):\s*([^\n]+)", page)
     x.address = re.sub(r"\bED\.\s*", "EDIFÍCIO ", " ".join(visit.group(1).split())) if visit else described

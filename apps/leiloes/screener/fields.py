@@ -458,6 +458,67 @@ def registry_office(cartorio: str, city: str = "") -> dict | None:
     return {"office": f"{number}º {office}", "city": town}
 
 
+# A registry's name as a bank of company records prints it: unaccented, capitalised word by word, cut at 50
+# characters, sometimes split in the middle of a word.
+_ACCENTED = {w.lower(): good for good in (
+    "Ofício Cartório Serviço Imóveis Imóvel Justiça Único Município Circunscrição São Niterói Macaé Piraí Iguaçu "
+    "Maricá Araruama Teresópolis Petrópolis Itaboraí Itaguaí Maringá").split()
+    for w in (good.lower().translate(str.maketrans("íóçúãéáô", "iocuaeao")), good)}
+# Every word a registry's name may hold besides its town; anything else is a place this cannot vouch for.
+_NAME_WORDS = _OFFICE_FILLER | set(
+    "notas nota notarial registral reg imov protestos protesto tabelionato unico municipio titulos documentos e "
+    "distrito interdicoes tutelas pessoas civil".split())
+
+
+def tidy_cartorio(raw: str, city: str = "") -> str:
+    """The name in normal Portuguese, or "" when it names a place that is not in Rio de Janeiro state."""
+    name = " ".join((raw or "").replace("¿", "").replace("\xad", "").split())
+    name = re.sub(r"(\w)[-‐‑]\s+(\w)", lambda m: m[1] + m[2].lower(), name)
+    cut = len(name) == 50
+    for n, word in enumerate(("primeiro", "segundo", "terceiro"), 1):
+        name = re.sub(rf"\b{word}(?= of[íi]cio\b)", f"{n}º", name, flags=re.I)
+    name = re.sub(r"\b(\d{1,2})\s*(?:[Oo]\b|[º°]|\.(?=\s))", r"\1º", name)
+    name = re.sub(r"\b(\d{1,2})[Aa]\b", r"\1ª", name)
+    name = re.sub(r"\b(\d{1,2})(?= (?:of[íi]cio|servi[çc]o|registro|tabelionato)\b)", r"\1º", name, flags=re.I)
+    name = re.sub(r"[^\W\d_]+", lambda m: _ACCENTED.get(m[0].lower(), m[0]), name)
+    name = re.sub(r"\b(De|Da|Do|Das|Dos|E)\b", lambda m: m[1].lower(), name)
+    name = re.sub(r"(?<=[/-] )Rj\b|(?<=/)Rj\b", "RJ", name)
+    name = name[:1].upper() + name[1:]
+
+    plain = text_norm(name.replace("º", " ").replace("ª", " ")).replace("-", " ")
+    towns = {text_norm(c).replace("-", " "): c for c in geo.CITIES} | _TOWN_ALIASES | {
+        "paracambi": "Paracambi", "campo dos goytacazes": "Campos dos Goytacazes"}  # the source's spellings
+    named = []
+    for spelled in sorted(towns, key=len, reverse=True):
+        plain, hits = re.subn(rf"\b{spelled}\b", " ", plain)
+        if hits and towns[spelled]:
+            named.append(towns[spelled])
+    words = plain.split()
+    if cut:  # the end may be half a town ("Rio De") or half a word
+        for n in (3, 2, 1):
+            tail = " ".join(words[-n:])
+            if any(t.startswith(tail) for t in (*towns, *_NAME_WORDS)):
+                del words[-n:]
+                break
+    unknown = [w for w in re.findall(r"[a-z]+", " ".join(words)) if w not in _NAME_WORDS]
+    if unknown:
+        return ""
+    if not cut:
+        return name
+    # Cut off: rebuild it from its number and town, if that is an office known to exist.
+    numbers = set(re.findall(r"\b(\d{1,2})[ºª]", name))
+    words = set(re.findall(r"[a-z]+", text_norm(name)))
+    if len(numbers) == 1 and not words & {"notas", "tabelionato", "protestos"}:
+        number = numbers.pop()
+        town = next((t for t in named if t != geo.RIO), "") or (geo.RIO if named else city)
+        if not named and re.search(r"Cidade do Rio", name):
+            town = geo.RIO
+        kind = "Ofício de Justiça" if re.search(r"Ofício de Justi", name) else "Ofício"
+        if (office := registry_office(f"{number}º {kind} de {town}", city)) and office["city"] == town:
+            return f"{office['office']} {'do' if town == geo.RIO else 'de'} {town}"
+    return name
+
+
 def case_number(text: str) -> str:
     if m := re.search(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
         return m.group(0)
