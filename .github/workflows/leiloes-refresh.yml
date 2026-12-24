@@ -5,7 +5,7 @@ on:
   schedule:
     # GitHub starts scheduled runs late or drops them (24 Dec 2026: none of these had run by itself), so
     # deploy.yml also asks for a refresh on each of its scheduled runs, with only_if_due. For those and for the
-    # times below, the job "due" skips the refresh when the data is less than 12 hours old, or when a run failed
+    # times below, the job "due" skips the refresh when the data is less than 20 hours old, or when a run failed
     # in the last 5 hours: a failure that lasts must not read every source again and again.
     - cron: '40 8 * * *' # 05:40 in São Paulo
     - cron: '10 11 * * *'
@@ -48,7 +48,7 @@ jobs:
             [.workflow_runs[] | select(.conclusion != "success" and .conclusion != "skipped")
              | select((now - (.created_at | fromdate)) < 5 * 3600)] | length') || failed=0
           echo "Failed runs in the last 5 hours: $failed."
-          if [ "$hours" -ge 12 ] && [ "$failed" -eq 0 ]; then echo "run=true"; else echo "run=false"; fi >> "$GITHUB_OUTPUT"
+          if [ "$hours" -ge 20 ] && [ "$failed" -eq 0 ]; then echo "run=true"; else echo "run=false"; fi >> "$GITHUB_OUTPUT"
 
   refresh:
     needs: due

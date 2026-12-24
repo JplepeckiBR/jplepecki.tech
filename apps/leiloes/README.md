@@ -11,7 +11,7 @@ and publishes them at [jplepecki.tech/tools/leiloes](https://jplepecki.tech/tool
 4. **Price**: `market.py` adds a reference price per m².
 5. **Publish**: `export.py` writes three JSON files to the branch `leiloes-data`, and the site is redeployed.
 
-`.github/workflows/leiloes-refresh.yml` runs it when the data is at least 12 hours old, up to twice a day. GitHub
+`.github/workflows/leiloes-refresh.yml` runs it about once a day, when the data is at least 20 hours old. GitHub
 drops many scheduled runs, so besides its own four times a day, each scheduled site build asks for it too. To run it
 now: GitHub > Actions > "Refresh leilões data" > Run workflow, with "Refresh only if due" left off.
 

@@ -31,7 +31,13 @@ jobs:
       - name: Ask for a leilões refresh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run leiloes-refresh.yml -R "$GITHUB_REPOSITORY" --ref main -f only_if_due=true
+        # Not while a refresh is unfinished: only one run can wait, and this would replace a manual one.
+        # If that can't be checked, ask anyway.
+        run: |
+          busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow leiloes-refresh.yml --limit 20 --json status \
+            --jq '[.[] | select(.status != "completed")] | length') || busy=0
+          if [ "$busy" != 0 ]; then echo "A refresh is already queued or running."; exit; fi
+          gh workflow run leiloes-refresh.yml -R "$GITHUB_REPOSITORY" --ref main -f only_if_due=true
 
   build:
     runs-on: ubuntu-latest
