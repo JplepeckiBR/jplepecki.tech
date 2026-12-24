@@ -71,7 +71,9 @@ These PDFs name debtors, and many are scans, so a mistake could publish someone'
    fingerprint from the run's log: another version of poppler may give another one, and then nothing is published.
 
 Taking a line out of that file removes the picture from the site, the cache and the data at the next refresh. The git
-history of the branch `leiloes-data` keeps it until someone purges it. A notice shared by several ads, open or finished,
+history of the branch `leiloes-data` keeps it until someone purges it, and older Actions caches (`leiloes-photos-*`) until
+GitHub drops them: if it is urgent, delete those by hand. An approval holds for the notice, so it would also show on
+another lot of that notice listed later. A notice shared by several ads, open or finished,
 is never read.
 
 Tried on 24 Dec 2026 on 16 PDFs (properties without a photo, and a sample of others): no property photo in any of them.

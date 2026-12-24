@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import random
@@ -118,11 +119,15 @@ class Web:
             raise self.fails
         return b"%PDF-1.4"
 
-    def get(self, url, **kw):
+    @contextlib.contextmanager
+    def stream(self, method, url, **kw):
         self.asked.append(url)
         value = self.answer(url)
+        if isinstance(value, int):
+            yield httpx.Response(value, request=httpx.Request("GET", url))
+            return
         kind = {"content": value} if isinstance(value, bytes) else {"json": value}
-        return httpx.Response(200, request=httpx.Request("GET", url), **kind)
+        yield httpx.Response(200, request=httpx.Request("GET", url), **kind)
 
 
 def test_only_an_approved_picture_is_published(tmp_path, monkeypatch, capsys):
@@ -275,3 +280,29 @@ def test_one_door_that_fails_leaves_the_others_theirs(tmp_path, monkeypatch):
         assert "photos" not in records[0] and records[1]["photo_authors"] == {records[1]["photos"][0]: "ana"}
     photo_files.publish(records, tmp_path, tmp_path / "out")
     assert "ana, https://www.mapillary.com/app/?pKey=7, CC BY-SA 4.0" in (tmp_path / "out/fotos/CREDITOS.txt").read_text()
+
+
+def test_a_refused_thumbnail_stops_the_questions(tmp_path, monkeypatch):
+    monkeypatch.setattr(photo_files.time, "sleep", lambda s: None)
+    web = Web(lambda url: 429 if "m.example" in url else
+              {"data": [image(7, DOOR[0] - 15 / 111_320, DOOR[1], 0), image(8, DOOR[0] + 0.01 - 15 / 111_320, DOOR[1], 0)]})
+    records = [record(n, geo={"lat": DOOR[0] + n / 100, "lon": DOOR[1], "precision": "numero", "source": "cnefe"}) for n in (0, 1)]
+    photo_files.from_the_street(records, web, tmp_path, soon(), "token")
+    assert len(web.asked) == 2 and not any("photos" in r for r in records)
+
+
+def test_a_maintenance_page_does_not_hide_an_approved_photo(tmp_path, monkeypatch):
+    monkeypatch.setattr(photo_files, "READ_DAYS", -1)
+    r = record(1)
+    approve(tmp_path, monkeypatch, aaa=r["edital_url"])
+    photo_files.from_documents([r], [], Web(), tmp_path, soon())
+    web, again = Web(), record(1)
+    web.fails = Unfit("maintenance")
+    photo_files.from_documents([again], [], web, tmp_path, soon())
+    assert web.asked and again["photos"] == r["photos"]
+
+
+def test_a_badly_written_approval_file_approves_nothing(tmp_path, monkeypatch):
+    (tmp_path / "ok.json").write_text('{"fotos": ["aaa"]}')
+    monkeypatch.setattr(photo_files, "APPROVED", tmp_path / "ok.json")
+    assert photo_files.approved() == {}

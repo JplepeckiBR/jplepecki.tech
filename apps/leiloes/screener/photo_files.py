@@ -13,6 +13,7 @@ Copies carry no metadata. They live in the cache and go to the branch leiloes-da
 """
 import hashlib
 import io
+import json
 import math
 import re
 import sys
@@ -159,7 +160,8 @@ def candidates(data: bytes, deadline: float = math.inf) -> list[tuple[str, bytes
 
 def approved() -> dict[str, str]:
     """{fingerprint: address of the notice it was approved for}"""
-    return dict(_load(APPROVED).get("fotos", {}))
+    fotos = _load(APPROVED).get("fotos")
+    return fotos if isinstance(fotos, dict) else {}
 
 
 def from_documents(records: list[dict], past: list[dict], client, folder: Path, deadline: float) -> None:
@@ -193,8 +195,10 @@ def from_documents(records: list[dict], past: list[dict], client, folder: Path, 
                 except Exception as e:  # a slow server or a broken file: next run
                     print(f"photo_files: {type(e).__name__}", flush=True)
                 else:
+                    if not found and entry and fine & set(entry[1]):  # a page of maintenance, not a new notice
+                        found = [(n, b"") for n in entry[1]]
                     for name, copy in found:
-                        if name in fine:
+                        if name in fine and copy:
                             _write(folder / "fotos" / f"{name}.jpg", copy)
                     entry = known[key(url)] = [int(now), [n for n, _ in found]]
             names = entry[1] if entry else []  # after a failure, what an earlier run found still holds
@@ -278,26 +282,36 @@ def from_the_street(records: list[dict], client, folder: Path, deadline: float, 
         _save(folder / "mapillary.json", known)
 
 
+def _answer(client, url: str, **more) -> bytes:
+    """Mapillary's answer, within 30 seconds and 10 MB."""
+    started, data = time.monotonic(), bytearray()
+    with client.http.stream("GET", url, timeout=20, **more) as r:
+        if r.status_code in (401, 403, 429):
+            raise Blocked(f"Mapillary: HTTP {r.status_code}")
+        r.raise_for_status()
+        for block in r.iter_bytes():
+            data += block
+            if len(data) > 10_000_000 or time.monotonic() - started > 30:
+                raise ValueError("too large or too slow")
+    return bytes(data)
+
+
 def _street_photo(client, folder: Path, door: tuple[float, float], token: str) -> tuple[str, str]:
     """(file name, author), both empty when nothing shows the door."""
     dy = STREET_REACH / 111_320
     dx = dy / math.cos(math.radians(door[0]))
-    r = client.http.get(MAPILLARY, headers={"Authorization": f"OAuth {token}"}, params={
+    answer = _answer(client, MAPILLARY, headers={"Authorization": f"OAuth {token}"}, params={
         "bbox": f"{door[1] - dx:.6f},{door[0] - dy:.6f},{door[1] + dx:.6f},{door[0] + dy:.6f}", "limit": 100,
         "fields": "id,computed_geometry,geometry,computed_compass_angle,compass_angle,captured_at,is_pano,"
                   "thumb_1024_url,creator"})
-    if r.status_code in (401, 403, 429):
-        raise Blocked(f"Mapillary: HTTP {r.status_code}")
-    r.raise_for_status()
-    best = pick(r.json().get("data", []), door)
+    best = pick(json.loads(answer).get("data", []), door)
     if not best:
         return "", ""
-    picture = client.http.get(best["thumb_1024_url"])
-    picture.raise_for_status()
-    if judge(picture.content) != "ok":
+    picture = _answer(client, best["thumb_1024_url"])
+    if judge(picture) != "ok":
         return "", ""
     name = f"mapillary-{re.sub(r'[^0-9]', '', str(best['id']))}"
-    with Image.open(io.BytesIO(picture.content)) as image:
+    with Image.open(io.BytesIO(picture)) as image:
         _write(folder / "fotos" / f"{name}.jpg", clean(image))
     return name, str((best.get("creator") or {}).get("username") or "")
 

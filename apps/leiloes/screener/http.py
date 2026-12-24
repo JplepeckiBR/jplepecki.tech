@@ -146,7 +146,7 @@ class Client:
         host = _host(urlsplit(url).netloc.lower())
         with host[0]:
             time.sleep(max(0.0, host[1] + self.delay - time.monotonic()))
-            started, data = time.monotonic(), b""
+            started, data = time.monotonic(), bytearray()
             try:
                 with self.http.stream("GET", url, timeout=min(seconds, 20)) as r:
                     if r.status_code in (401, 403, 429):
@@ -166,7 +166,7 @@ class Client:
         _not_a_challenge(head, url)
         if head.lstrip()[:1] == "<" and re.search(r"<(!doctype html|html|head|body|script)", head, re.I):
             raise Unfit(f"a web page at {url}")
-        return data
+        return bytes(data)
 
     def _store(self, path: Path, data: bytes) -> None:
         temp = path.with_name(f"{path.name}.{threading.get_ident()}.tmp")
