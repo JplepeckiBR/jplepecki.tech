@@ -140,12 +140,12 @@ test('the recap keeps to the profile: range, place and kind; vacant first; the c
 test('a line of a list names its worst warnings, and a weak value where the verdict does not', () => {
   const say = (over: Partial<Listing>, lang: 'pt' | 'en' = 'pt') => { const l = make('a', { rounds: undefined, ...over }).listing; return doubts(l, estimate(l, DEFAULTS), lang).text; };
   assert.equal(say({}), '');
-  assert.equal(say({ flags: ['data_divergente', 'fracao'] }), 'atenção: só uma parte, datas divergem');
-  assert.equal(say({ flags: ['recurso_pendente', 'outro_leilao', 'fracao', 'direitos'] }), 'atenção: leilão em outra vara, só uma parte +2');
+  assert.equal(say({ flags: ['data_divergente', 'fracao'] }), 'atenção: fração à venda, datas divergem');
+  assert.equal(say({ flags: ['recurso_pendente', 'outro_leilao', 'fracao', 'direitos'] }), 'atenção: leilão em outra vara, fração à venda +2');
   assert.equal(say({ flags: ['ainda_nao_existe' as never] }), '');
   assert.equal(say({ flags: ['area_divergente'], price: 5_000_000 }), 'atenção: áreas divergem, estimativa fraca');
   assert.equal(say({ flags: ['area_divergente'] }), 'atenção: áreas divergem', 'fits: the verdict says uncertain');
   const weak = make('w', { rounds: undefined, price: 5_000_000, market: { ppm2: 20_000, n: 3, level: 'bairro', source: 'x', ref: '2026-10', basis: 'asking', err: 30, err80: 50 } }).listing;
   assert.deepEqual(doubts(weak, estimate(weak, DEFAULTS), 'pt'), { text: 'estimativa fraca', serious: false }, 'common, so no alarm');
-  assert.equal(say({ flags: ['fracao'] }, 'en'), 'attention: a share only');
+  assert.equal(say({ flags: ['fracao'] }, 'en'), 'attention: a share on sale');
 });
