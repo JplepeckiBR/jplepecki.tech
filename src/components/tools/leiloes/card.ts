@@ -6,6 +6,9 @@ import { reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import type { PresetId } from '../../../lib/leiloes/presets';
 import { reasonText, reasons } from '../../../lib/leiloes/reasons';
+import {
+  CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
+} from '../../../lib/leiloes/registry';
 import { POINTS, POINT_LABELS, WHO_TYPES, iconLabel, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { h, term } from './dom';
@@ -433,10 +436,43 @@ function risks(item: Item, c: CardContext): Value[] {
   ];
 }
 
+const outside = (href: string, cls: string, label: string) =>
+  h('a', { class: cls, href, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, `${label} ↗`);
+
+/** Ordering the matrícula: the button when the listing says which one, otherwise what is missing and where to look. */
+function order(l: Listing, lang: Lang): HTMLElement {
+  const { url, missing } = registryRequest(l);
+  if (missing.length) {
+    const edital = fmt.safeUrl(l.edital_url);
+    const listing = edital ?? (l.sources ?? []).map((s) => fmt.safeUrl(s.url)).find(Boolean);
+    return h('div', { class: 'lx-order', 'data-order': 'missing' },
+      h('p', {}, t(lang, missing.length > 1 ? 'reg_noBoth' : missing[0] === 'matricula' ? 'reg_noNumber' : 'reg_noOffice')),
+      h('p', { class: 'lx-links' },
+        !!listing && outside(listing, 'lx-btn', t(lang, edital ? 'reg_lookEdital' : 'reg_lookListing')),
+        missing.includes('cartorio') && outside(l.city === 'Rio de Janeiro' ? RIO_COVERAGE_URL : MAP_URL, 'lx-btn', t(lang, 'reg_findOffice'))),
+    );
+  }
+  const money = (v: number) => fmt.money(v, lang);
+  // The Rio city price holds only there; elsewhere the offices differ.
+  const cost = l.city === 'Rio de Janeiro'
+    ? t(lang, 'reg_costRio', { view: money(VIEW_COST.rio), cert: money(CERTIFICATE_COST.rio) })
+    : t(lang, 'reg_costRange', { viewMin: money(VIEW_COST.min), viewMax: money(VIEW_COST.max), certMin: money(CERTIFICATE_COST.min), certMax: money(CERTIFICATE_COST.max) });
+  return h('div', { class: 'lx-order', 'data-order': 'ready' },
+    outside(url, 'lx-btn lx-btn--solid', t(lang, 'reg_order')),
+    h('p', {}, cost, ' ', h('span', {}, t(lang, 'reg_priceYear', { year: VIEW_COST.checked.slice(0, 4) })), ' ',
+      h('a', { href: PRICES_URL, target: '_blank', rel: 'noopener nofollow' }, `${t(lang, 'reg_prices')} ↗`)),
+    h('p', {}, t(lang, 'reg_time', {
+      hours: TIMES.viewAvailableHours.value, cert: TIMES.certificateBusinessHours.value, old: TIMES.certificateOldRecordBusinessDays.value,
+    })),
+    h('p', {}, t(lang, 'reg_site')),
+    h('p', { class: 'lx-order__warn' }, t(lang, 'reg_notCert', { days: TIMES.viewLagBusinessDays.value })),
+    h('p', { class: 'lx-links' }, outside(CERTIFICATE_URL, 'lx-btn', t(lang, 'reg_certificate'))),
+  );
+}
+
 function docs(item: Item, c: CardContext): Value[] {
   const l = item.listing;
   const { lang } = c;
-  const links = [link(l.edital_url, t(lang, 'editalLink')), link(l.registry_url, t(lang, 'registryLink'))];
   const copyable = (value: string | undefined, name: string) => value !== undefined && value !== '' && h('span', { class: 'lx-copy' },
     h('span', {}, value),
     h('button', { type: 'button', class: 'lx-btn', 'aria-label': t(lang, 'copyWhat', { what: name }), click: () => c.onCopy(value) }, t(lang, 'copy')));
@@ -444,7 +480,10 @@ function docs(item: Item, c: CardContext): Value[] {
     ['matricula', copyable(l.matricula, t(lang, 'matricula')), term('matricula', lang)],
     ['cartorio', copyable(l.cartorio, t(lang, 'cartorio')), term('cartorio', lang, t(lang, 'cartorio'))],
   ]);
-  return [list, links.some(Boolean) && h('p', { class: 'lx-links' }, ...links), !list && !links.some(Boolean) && h('p', {}, t(lang, 'noDocs'))];
+  // With something missing, the edital link is already in the sentence that says so.
+  const complete = !registryRequest(l).missing.length;
+  const links = [complete && link(l.edital_url, t(lang, 'editalLink')), link(l.registry_url, t(lang, 'registryLink'))];
+  return [list, order(l, lang), links.some(Boolean) && h('p', { class: 'lx-links' }, ...links)];
 }
 
 function sources(item: Item, c: CardContext): Value[] {

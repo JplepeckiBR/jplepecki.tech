@@ -10,6 +10,9 @@ import { money, percent, number } from '../../../lib/leiloes/format';
 import { byId } from '../../../lib/leiloes/glossary';
 import { STRINGS } from '../../../lib/leiloes/i18n';
 import { DEFAULT_PRESET, PRESET_IDS } from '../../../lib/leiloes/presets';
+import {
+  CERTIFICATE_COST, CERTIFICATE_URL, CHECKED, MAP_URL, OFFICES_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, VIEW_URL,
+} from '../../../lib/leiloes/registry';
 import taxes from '../../../lib/leiloes/taxes.json';
 import type { Listing } from '../../../lib/leiloes/types';
 import busca from '../../../assets/leiloes-docs/busca.webp';
@@ -194,7 +197,7 @@ const links = [
 
 const toc = [
   ['usar', 'Como usar'], ['buscas', 'Buscas prontas'], ['caminho', 'O caminho dos dados'], ['tela', 'A tela'], ['campos', 'O que é cada campo'],
-  ['tipos', 'Tipos de venda'], ['dividas', 'Ocupação e dívidas'], ['repetidos', 'Repetidos'], ['estimativa', 'A estimativa'],
+  ['tipos', 'Tipos de venda'], ['matricula', 'Pedir a matrícula'], ['dividas', 'Ocupação e dívidas'], ['repetidos', 'Repetidos'], ['estimativa', 'A estimativa'],
   ['limites', 'Limites'], ['links', 'Links oficiais'],
 ];
 ---
@@ -292,6 +295,32 @@ const toc = [
         <p><strong>Judicial</strong> e <strong>extrajudicial</strong> dizem por que o imóvel é vendido. <strong>Licitação aberta</strong>, <strong>venda online</strong> e <strong>venda direta</strong> dizem como se compra de quem já é dono.</p>
         <p>No cartão de cada imóvel, o desenho no canto diz essas duas coisas: toque nele para ler. O edital de cada imóvel vale mais que este resumo.</p>
         <Legend />
+      </section>
+
+      <section class="lx-sheet" id="matricula">
+        <h2>Pedir a matrícula</h2>
+        <p>A matrícula é a ficha do imóvel no cartório: dono, área, dívidas e penhoras. O pedido é feito no <b>RI Digital</b>, o portal oficial dos cartórios de imóveis. É preciso ter <b>o número da matrícula</b> e saber <b>o cartório</b>.</p>
+        <h3>Visualização ou certidão</h3>
+        <dl class="cf-dl">
+          <div><dt>Visualização</dt><dd>Imagem da matrícula. <b>Não é certidão.</b> Cerca de {brl(VIEW_COST.rio)} na cidade do Rio ({brl(VIEW_COST.min)} a {brl(VIEW_COST.max)} nas cidades conferidas). Sai na hora e fica aberta por {TIMES.viewAvailableHours.value} horas. Pode não mostrar o que foi registrado nos últimos {TIMES.viewLagBusinessDays.value} dias úteis.</dd></div>
+          <div><dt>Certidão digital (inteiro teor)</dt><dd>Documento assinado pelo cartório. Cerca de {brl(CERTIFICATE_COST.rio)} na cidade do Rio ({brl(CERTIFICATE_COST.min)} a {brl(CERTIFICATE_COST.max)} nas cidades conferidas). Prazo de {TIMES.certificateBusinessHours.value} horas úteis, ou {TIMES.certificateOldRecordBusinessDays.value} dias úteis se a matrícula for manuscrita. Vale {TIMES.certificateValidDays.value} dias para atos em cartório.</dd></div>
+        </dl>
+        <p>Preço de {CHECKED.slice(0, 4)}, pode mudar em janeiro: <a href={PRICES_URL} target="_blank" rel="noopener">confira os valores ↗</a>. Antes de dar um lance, confira a situação atual com a certidão.</p>
+        <h3>Passo a passo</h3>
+        <ol>
+          <li>No imóvel, abra “Documentos” e copie o número da matrícula e o cartório.</li>
+          <li>Abra a <a href={VIEW_URL} target="_blank" rel="noopener">Visualização de Matrícula ↗</a> ou a <a href={CERTIFICATE_URL} target="_blank" rel="noopener">Certidão Digital ↗</a>.</li>
+          <li>Entre na sua conta (e-mail e senha, certificado digital ou Gov.br). Para ativar um cadastro novo, o manual pede certificado digital, Gov.br ou IdRC.</li>
+          <li>Escolha o estado, aceite as condições, escolha a cidade e o cartório. O site não preenche nada sozinho.</li>
+          <li>Digite o número da matrícula. Na certidão, escolha “Matrícula, Inteiro Teor”.</li>
+          <li>Pague no próprio portal (Pix, boleto, cartão ou créditos; a visualização pode pedir créditos) e acompanhe o pedido lá.</li>
+        </ol>
+        <h3>Não sabe o cartório?</h3>
+        <ul>
+          <li>Na cidade do Rio: <a href={RIO_COVERAGE_URL} target="_blank" rel="noopener">os bairros de cada um dos 12 ofícios ↗</a>. Alguns bairros são divididos: confira pelo endereço.</li>
+          <li>Em outras cidades: <a href={MAP_URL} target="_blank" rel="noopener">o mapa do Registro de Imóveis ↗</a>.</li>
+          <li><a href={OFFICES_URL} target="_blank" rel="noopener">Endereço e serviços de cada cartório ↗</a></li>
+        </ul>
       </section>
 
       <section class="lx-sheet" id="dividas">

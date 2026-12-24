@@ -446,6 +446,34 @@ await step('the matrícula number and cartório can be copied', async () => {
   await page.context().close();
 });
 
+await step('ordering the matrícula: a button when the listing says which, otherwise what is missing and where to look', async () => {
+  const listings = [
+    one({ matricula: '1234', cartorio: '5º RGI' }),
+    one({ matricula: '1234', cartorio: '7º RGI', city: 'Niterói' }),
+    one({ edital_url: 'https://example.invalid/edital.pdf', cartorio: '5º RGI' }),
+    one(),
+  ].map((l, i) => ({ ...l, id: ['ready0000000', 'niteroi00000', 'edital000000', 'bare00000000'][i] }));
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const docs = async (id) => {
+    await openSection(byId(page, id), 'docs');
+    return byId(page, id).locator('[data-section="docs"]');
+  };
+  const ready = await docs('ready0000000');
+  assert.match(await ready.getByRole('link', { name: /Pedir matrícula/ }).getAttribute('href'), /^https:\/\/ridigital\.org\.br\/VisualizarMatricula/);
+  const text = await ready.innerText();
+  for (const part of [/cerca de R\$\s?52\./, /R\$\s?194/, /Preço de 2026, pode mudar em janeiro/, /ter conta lá/, /não é certidão/]) assert.match(text, part);
+  assert.match(await (await docs('niteroi00000')).innerText(), /R\$\s?51 a R\$\s?52[\s\S]*R\$\s?189 a R\$\s?194/);
+  const noNumber = await docs('edital000000');
+  assert.equal(await noNumber.getByRole('link', { name: /Pedir matrícula/ }).count(), 0);
+  assert.match(await noNumber.innerText(), /não informa o número da matrícula\./);
+  assert.equal(await noNumber.getByRole('link', { name: /edital/i }).count(), 1);
+  const bare = await docs('bare00000000');
+  assert.match(await bare.innerText(), /nem o cartório/);
+  assert.equal(await bare.getByRole('link', { name: /Procurar no anúncio/ }).getAttribute('href'), 'https://example.invalid/aaaaaaaaaaaa');
+  await healthy(page, 'matrícula');
+  await page.context().close();
+});
+
 await browser.close();
 server.close();
 if (problems.length) {

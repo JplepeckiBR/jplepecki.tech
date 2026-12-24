@@ -221,6 +221,11 @@
 .lx-buyer__sources { margin-top: 8px !important; font: 12px/2 var(--font-mono); }
 .lx-buyer a { color: inherit; }
 .lx-copy { display: inline-flex; align-items: center; gap: 8px; }
+.lx-order { display: flex; margin-top: 12px; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 1.45; }
+.lx-order > .lx-btn { align-self: stretch; }
+.lx-order .lx-links { margin-top: 0 !important; }
+.lx-order a:not(.lx-btn) { color: inherit; }
+.lx-order__warn { padding-left: 10px; border-left: 3px solid var(--danger); }
 .lx-sources { display: flex; margin: 0; padding: 0; flex-direction: column; gap: 10px; list-style: none; }
 .lx-sources li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
 
