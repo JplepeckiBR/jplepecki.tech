@@ -2,7 +2,8 @@
 
 Stage 2, "edital": the photos inside a notice or appraisal report. These files name people, and many are scans, so a
 picture goes through two gates. The filters here drop scanned pages, text, logos and maps. What is left is only a
-candidate: it is published when a person has looked at it and put its fingerprint in data/fotos-aprovadas.json.
+candidate: it is published when a person has looked at it, made sure that it shows this lot, and put its fingerprint and the address of
+the notice in data/fotos-aprovadas.json. Taking it out of that file takes the picture down.
 `python -m screener.photo_files URL FOLDER` writes a document's candidates to a folder for that check.
 
 Stage 6, "rua": Mapillary's street photos (CC BY-SA 4.0, faces and plates blurred by them), only with MAPILLARY_TOKEN.
@@ -24,16 +25,20 @@ from PIL import Image
 
 from . import documents
 from .geocode import _load, _save, metres
-from .http import Blocked, Missing
-from .photos import UNREAD, judge, key
+from .http import Blocked, Missing, Unfit
+from .photos import UNREAD, _set, judge, key, stage
 
 BASE = "https://jplepecki.tech/data/leiloes/fotos/"
 APPROVED = Path(__file__).parents[1] / "data" / "fotos-aprovadas.json"
 MAX_SIDE = 1200
 MIN_WIDTH, MIN_HEIGHT = 400, 300
+MAX_PIXELS = 60_000_000
 PAGE_SHARE = 0.6  # pictures covering more of a page than this are the page itself, scanned
 MAX_WORDS = 2  # readable words a photo may hold
 READ_DAYS = 30
+SECONDS = 600  # this stage's share of the time, so that the stages after it get theirs
+SPARE = 240  # what one document may still take when the time is up
+FILE_SECONDS = 90  # for one download
 MAPILLARY = "https://graph.mapillary.com/images"
 STREET_REACH = 40  # metres from the door to the camera
 
@@ -77,7 +82,8 @@ def promising(rows: list[dict], page_area: float) -> list[dict]:
             share[r["page"]] = share.get(r["page"], 0) + r["share"]
             pages.setdefault(r["object"], set()).add(r["page"])
     return [r for r in rows if r["type"] == "image" and r["parts"] >= 3
-            and r["width"] >= MIN_WIDTH and r["height"] >= MIN_HEIGHT and 0.5 <= r["width"] / r["height"] <= 2.4
+            and r["width"] >= MIN_WIDTH and r["height"] >= MIN_HEIGHT and r["width"] * r["height"] <= MAX_PIXELS
+            and 0.5 <= r["width"] / r["height"] <= 2.4
             and r["share"] <= PAGE_SHARE and (share[r["page"]] <= PAGE_SHARE or not _strips(rows, r["page"]))
             and len(pages[r["object"]]) == 1]  # on several pages: a letterhead
 
@@ -151,49 +157,63 @@ def candidates(data: bytes, deadline: float = math.inf) -> list[tuple[str, bytes
         return list(dict(found).items())
 
 
-def approved() -> set[str]:
-    return set(_load(APPROVED).get("fotos", []))
+def approved() -> dict[str, str]:
+    """{fingerprint: address of the notice it was approved for}"""
+    return dict(_load(APPROVED).get("fotos", {}))
 
 
-def from_documents(records: list[dict], client, folder: Path, deadline: float) -> None:
+def from_documents(records: list[dict], past: list[dict], client, folder: Path, deadline: float) -> None:
     """Fill records without a photo from their edital."""
-    known, now, fine = _load(folder / "documentos.json"), time.time(), approved()
+    deadline = min(deadline - SPARE, time.monotonic() + SECONDS)
+    known, now, approvals = _load(folder / "documentos.json"), time.time(), approved()
     shared: dict[str, int] = {}
-    for r in records:
+    for r in (*records, *past):
         shared[r.get("edital_url", "")] = shared.get(r.get("edital_url", ""), 0) + 1
-    waiting = 0
-    for record in records:
-        url = record.get("edital_url", "")
-        # A notice of several lots holds other lots' photos too.
-        if record.get("photos") or not url or shared[url] > 1 or urlsplit(url).netloc in UNREAD:
-            continue
-        entry = known.get(key(url))
-        missing = entry and any(n in fine and not (folder / "fotos" / f"{n}.jpg").exists() for n in entry[1])
-        if (not entry or missing or now - entry[0] > READ_DAYS * 86400) and time.monotonic() < deadline:
-            try:
-                data = documents.get_bytes(client, url)
-                found = candidates(data, deadline) if data[:1024].lstrip().startswith(b"%PDF") else []
-            except documents.Deferred as e:
-                print(f"photo_files: {e}", flush=True)
-                break
-            except (Blocked, Missing, documents.Unreadable):
-                found = []
-            except Exception as e:  # a slow server or a broken file: next run
-                print(f"photo_files: {type(e).__name__}", flush=True)
+    refused: set[str] = set()
+    tools = True
+    try:
+        for record in records:
+            url = record.get("edital_url", "")
+            host = urlsplit(url).netloc
+            # A notice of several lots holds other lots' photos too.
+            if record.get("photos") or not host or shared[url] > 1 or host in UNREAD:
                 continue
-            for name, copy in found:
-                if name in fine:
-                    _write(folder / "fotos" / f"{name}.jpg", copy)
-            entry = known[key(url)] = [int(now), [n for n, _ in found]]
-        names = entry[1] if entry else []
-        waiting += sum(n not in fine for n in names)
-        ready = [f"{BASE}{n}.jpg" for n in names if n in fine and (folder / "fotos" / f"{n}.jpg").exists()][:6]
-        if ready:
-            record["photos"], record["photo_sources"] = ready, {u: "edital" for u in ready}
-        for n in names:
-            if n not in fine:
-                print(f"photo_files: candidata {n} no edital de {record['id']}, à espera de aprovação", flush=True)
-    _save(folder / "documentos.json", known)
+            fine = {n for n, notice in approvals.items() if notice == url}
+            entry = known.get(key(url))
+            missing = entry and any(n in fine and not (folder / "fotos" / f"{n}.jpg").exists() for n in entry[1])
+            if (tools and host not in refused and time.monotonic() < deadline
+                    and (not entry or missing or now - entry[0] > READ_DAYS * 86400)):
+                try:
+                    found = _read(client, url, deadline)
+                except documents.Deferred as e:
+                    print(f"photo_files: {e}", flush=True)
+                    tools = False
+                except Blocked:  # says nothing about the document, and the rest of the site is left alone
+                    refused.add(host)
+                except Exception as e:  # a slow server or a broken file: next run
+                    print(f"photo_files: {type(e).__name__}", flush=True)
+                else:
+                    for name, copy in found:
+                        if name in fine:
+                            _write(folder / "fotos" / f"{name}.jpg", copy)
+                    entry = known[key(url)] = [int(now), [n for n, _ in found]]
+            names = entry[1] if entry else []  # after a failure, what an earlier run found still holds
+            ready = [f"{BASE}{n}.jpg" for n in names if n in fine and (folder / "fotos" / f"{n}.jpg").exists()][:6]
+            if ready:
+                record["photos"], record["photo_sources"] = ready, {u: "edital" for u in ready}
+            for n in names:
+                if n not in fine:
+                    print(f"photo_files: candidata {n} no edital de {record['id']}, à espera de aprovação", flush=True)
+    finally:
+        _save(folder / "documentos.json", known)
+
+
+def _read(client, url: str, deadline: float) -> list[tuple[str, bytes]]:
+    try:
+        data = client.picture(url, FILE_SECONDS, documents.MAX_BYTES)
+        return candidates(data, deadline) if data[:1024].lstrip().startswith(b"%PDF") else []
+    except (Missing, Unfit, documents.Unreadable, Image.DecompressionBombError):
+        return []
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -228,7 +248,7 @@ def pick(images: list[dict], door: tuple[float, float]) -> dict | None:
 
 def from_the_street(records: list[dict], client, folder: Path, deadline: float, token: str) -> None:
     """Fill records without a photo whose position is the very door."""
-    known, now = _load(folder / "mapillary.json"), time.time()
+    known, now, asking = _load(folder / "mapillary.json"), time.time(), True
     try:
         for record in records:
             geo = record.get("geo", {})
@@ -236,62 +256,93 @@ def from_the_street(records: list[dict], client, folder: Path, deadline: float, 
                 continue
             door = geo["lat"], geo["lon"]
             place = f"{door[0]:.6f},{door[1]:.6f}"
-            entry = known.get(place)
-            if not entry or now - entry[1] > 90 * 86400 or (
-                    entry[0] and not (folder / "fotos" / f"{entry[0]}.jpg").exists()):
-                if time.monotonic() > deadline:
-                    break
-                entry = known[place] = [_street_photo(client, folder, door, token), int(now)]
+            entry = known.get(place)  # [file name, when, author]
+            stale = not entry or now - entry[1] > 90 * 86400 or (
+                entry[0] and not (folder / "fotos" / f"{entry[0]}.jpg").exists())
+            if stale and asking and time.monotonic() < deadline:
+                try:
+                    name, author = _street_photo(client, folder, door, token)
+                    entry = known[place] = [name, int(now), author]
+                except Blocked as e:
+                    print(f"photo_files: {e}", flush=True)
+                    asking = False
+                except Exception as e:  # one door that fails leaves the others their turn
+                    print(f"photo_files: Mapillary: {type(e).__name__}", flush=True)
                 time.sleep(0.5)
-            if entry[0]:
+            if entry and entry[0] and (folder / "fotos" / f"{entry[0]}.jpg").exists():
                 url = f"{BASE}{entry[0]}.jpg"
                 record["photos"], record["photo_sources"] = [url], {url: "rua"}
+                if entry[2]:
+                    record["photo_authors"] = {url: entry[2]}
     finally:
         _save(folder / "mapillary.json", known)
 
 
-def _street_photo(client, folder: Path, door: tuple[float, float], token: str) -> str:
+def _street_photo(client, folder: Path, door: tuple[float, float], token: str) -> tuple[str, str]:
+    """(file name, author), both empty when nothing shows the door."""
     dy = STREET_REACH / 111_320
     dx = dy / math.cos(math.radians(door[0]))
     r = client.http.get(MAPILLARY, headers={"Authorization": f"OAuth {token}"}, params={
         "bbox": f"{door[1] - dx:.6f},{door[0] - dy:.6f},{door[1] + dx:.6f},{door[0] + dy:.6f}", "limit": 100,
         "fields": "id,computed_geometry,geometry,computed_compass_angle,compass_angle,captured_at,is_pano,"
-                  "thumb_1024_url"})
+                  "thumb_1024_url,creator"})
     if r.status_code in (401, 403, 429):
         raise Blocked(f"Mapillary: HTTP {r.status_code}")
     r.raise_for_status()
     best = pick(r.json().get("data", []), door)
     if not best:
-        return ""
+        return "", ""
     picture = client.http.get(best["thumb_1024_url"])
     picture.raise_for_status()
     if judge(picture.content) != "ok":
-        return ""
+        return "", ""
     name = f"mapillary-{re.sub(r'[^0-9]', '', str(best['id']))}"
     with Image.open(io.BytesIO(picture.content)) as image:
         _write(folder / "fotos" / f"{name}.jpg", clean(image))
-    return name
+    return name, str((best.get("creator") or {}).get("username") or "")
 
 
 # ---------------------------------------------------------------- the run
 
 def publish(records: list[dict], folder: Path, out: Path) -> int:
-    """Copy the pictures the records point at to the output, and nothing else."""
-    names = {u.removeprefix(BASE) for r in records for u in r.get("photos", []) if u.startswith(BASE)}
-    count = 0
-    for name in sorted(names):
-        source = folder / "fotos" / name
-        if re.fullmatch(r"[\w-]+\.jpg", name) and source.exists():
-            _write(Path(out) / "fotos" / name, source.read_bytes())
-            count += 1
-    return count
+    """Copy the pictures the records point at to the output, and nothing else. Runs even when the photo stage failed:
+    a picture whose approval was withdrawn is deleted, and links to pictures there are no more leave the records."""
+    approvals, store = approved(), folder / "fotos"
+    for file in store.glob("*") if store.is_dir() else ():
+        if not (file.stem in approvals or file.stem.startswith("mapillary-")) or file.suffix != ".jpg":
+            file.unlink()
+    credit: dict[str, str] = {}
+    for record in records:
+        fine = []
+        for url in record.get("photos", []):
+            name = url.removeprefix(BASE)
+            if url.startswith(BASE):
+                stem = name.removesuffix(".jpg")
+                street = re.fullmatch(r"mapillary-(\d+)", stem)
+                if not (re.fullmatch(r"[\w-]+\.jpg", name) and (store / name).exists()
+                        and (street or approvals.get(stem) == record.get("edital_url"))):
+                    continue
+                author = record.get("photo_authors", {}).get(url) or "autor não informado"
+                credit[name] = (f"{name}: {author}, https://www.mapillary.com/app/?pKey={street[1]}, CC BY-SA 4.0, reduzida"
+                                if street else f"{name}: do edital {record['edital_url']}")
+            fine.append(url)
+        if len(fine) < len(record.get("photos", [])):
+            _set(record, fine)
+            if "photo" in record:
+                record["photo"] = stage(record)
+    for name in credit:
+        _write(Path(out) / "fotos" / name, (store / name).read_bytes())
+    if credit:
+        lines = ["Licença das fotos do Mapillary: https://creativecommons.org/licenses/by-sa/4.0/", *sorted(credit.values())]
+        _write(Path(out) / "fotos" / "CREDITOS.txt", ("\n".join(lines) + "\n").encode())
+    return len(credit)
 
 
 def main(argv: list[str]) -> int:
     from .http import Client
     url, folder = argv
     with tempfile.TemporaryDirectory() as tmp:
-        for name, copy in candidates(documents.get_bytes(Client(tmp), url)):
+        for name, copy in candidates(Client(tmp).picture(url, FILE_SECONDS, documents.MAX_BYTES)):
             _write(Path(folder) / f"{name}.jpg", copy)
             print(name)
     return 0

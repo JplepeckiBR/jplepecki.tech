@@ -37,6 +37,10 @@ def _host(name: str) -> list:
         return _hosts.setdefault(name, [threading.Lock(), 0.0])
 
 
+class Unfit(ValueError):
+    """The answer is a web page or far too large: asking again tomorrow would bring the same."""
+
+
 class _LastRequest:
     """Dict-like view of the shared request times, for code that paces its own requests."""
 
@@ -136,7 +140,7 @@ class Client:
         return r
 
     def picture(self, url: str, seconds: float = 30.0, max_bytes: int = 15 * 1024 * 1024) -> bytes:
-        """A photo, under the same rules and never kept. A server that trickles is cut off after `seconds`. A web
+        """A photo or a PDF, under the same rules and never kept. A server that trickles is cut off after `seconds`. A web
         page in its place raises Blocked for a bot check and ValueError otherwise: it says nothing about the photo."""
         self._check(url)
         host = _host(urlsplit(url).netloc.lower())
@@ -152,14 +156,16 @@ class Client:
                     r.raise_for_status()
                     for block in r.iter_bytes():  # no block size: a full block could outlast the limit
                         data += block
-                        if len(data) > max_bytes or time.monotonic() - started > seconds:
-                            raise ValueError(f"too large or too slow at {url}")
+                        if len(data) > max_bytes:
+                            raise Unfit(f"too large at {url}")
+                        if time.monotonic() - started > seconds:
+                            raise ValueError(f"too slow at {url}")
             finally:
                 host[1] = time.monotonic()
         head = data[:2000].decode("utf-8", "ignore").lstrip("\ufeff")
         _not_a_challenge(head, url)
         if head.lstrip()[:1] == "<" and re.search(r"<(!doctype html|html|head|body|script)", head, re.I):
-            raise ValueError(f"a web page at {url}")
+            raise Unfit(f"a web page at {url}")
         return data
 
     def _store(self, path: Path, data: bytes) -> None:

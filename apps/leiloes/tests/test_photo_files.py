@@ -9,6 +9,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from screener import photo_files, photos
+from screener.http import Blocked, Unfit
 
 DOOR = (-22.9, -43.2)
 needs_tools = pytest.mark.skipif(not all(map(shutil.which, ("pdfimages", "pdfinfo", "tesseract"))), reason="no poppler")
@@ -109,11 +110,13 @@ def record(n, **more):
 
 class Web:
     def __init__(self, answer=None):
-        self.asked, self.answer, self.http = [], answer, self
+        self.asked, self.answer, self.http, self.fails = [], answer, self, None
 
-    def _response(self, url):
+    def picture(self, url, seconds=30, max_bytes=0):
         self.asked.append(url)
-        return httpx.Response(200, content=b"%PDF-1.4", request=httpx.Request("GET", url))
+        if self.fails:
+            raise self.fails
+        return b"%PDF-1.4"
 
     def get(self, url, **kw):
         self.asked.append(url)
@@ -126,22 +129,22 @@ def test_only_an_approved_picture_is_published(tmp_path, monkeypatch, capsys):
     copy = photo_files.clean(scene())
     monkeypatch.setattr(photo_files, "candidates", lambda data, deadline: [("aaa", copy), ("bbb", copy)])
     monkeypatch.setattr(photo_files, "APPROVED", tmp_path / "ok.json")
-    web, r, soon = Web(), record(1), time.monotonic() + 60
-    photo_files.from_documents([r], web, tmp_path, soon)
+    web, r, soon = Web(), record(1), time.monotonic() + 600
+    photo_files.from_documents([r], [], web, tmp_path, soon)
     assert "photos" not in r and "candidata aaa" in capsys.readouterr().out
     assert not (tmp_path / "fotos").exists()  # what nobody approved is not even kept
-    photo_files.from_documents([r], web, tmp_path, soon)
+    photo_files.from_documents([r], [], web, tmp_path, soon)
     assert len(web.asked) == 1  # read once
-    (tmp_path / "ok.json").write_text(json.dumps({"fotos": ["bbb"]}))
-    photo_files.from_documents([r], web, tmp_path, soon)
+    (tmp_path / "ok.json").write_text(json.dumps({"fotos": {"bbb": r["edital_url"], "aaa": "https://a.example/other.pdf"}}))
+    photo_files.from_documents([r], [], web, tmp_path, soon)
     assert r["photos"] == [photo_files.BASE + "bbb.jpg"] and photos.stage(r) == "edital"
     assert photo_files.publish([r], tmp_path, tmp_path / "out") == 1
-    assert [p.name for p in (tmp_path / "out/fotos").iterdir()] == ["bbb.jpg"]
+    assert sorted(p.name for p in (tmp_path / "out/fotos").iterdir()) == ["CREDITOS.txt", "bbb.jpg"]
 
 
 def test_a_notice_of_several_lots_is_not_read(tmp_path):
     web, same = Web(), "https://a.example/all.pdf"
-    photo_files.from_documents([record(1, edital_url=same), record(2, edital_url=same)], web, tmp_path, time.monotonic() + 60)
+    photo_files.from_documents([record(1, edital_url=same), record(2, edital_url=same)], [], web, tmp_path, time.monotonic() + 600)
     assert not web.asked
 
 
@@ -166,7 +169,7 @@ def test_street_photos_are_copied_once_and_only_for_the_exact_door(tmp_path):
     for _ in range(2):
         for r in records:
             r.pop("photos", None)
-        photo_files.from_the_street(records, web, tmp_path, time.monotonic() + 60, "token")
+        photo_files.from_the_street(records, web, tmp_path, time.monotonic() + 600, "token")
     assert records[0]["photos"] == [photo_files.BASE + "mapillary-7.jpg"] and photos.stage(records[0]) == "rua"
     assert "photos" not in records[1] and "photos" not in records[2] and len(web.asked) == 2
 
@@ -184,3 +187,91 @@ def test_no_token_no_question(tmp_path, monkeypatch):
 def test_a_long_document_stops_with_the_run():
     with pytest.raises(TimeoutError):
         photo_files.candidates(pdf([(scene(), 240, 180)]), time.monotonic() - 1)
+
+
+def approve(tmp_path, monkeypatch, **fotos):
+    (tmp_path / "ok.json").write_text(json.dumps({"fotos": fotos}))
+    monkeypatch.setattr(photo_files, "APPROVED", tmp_path / "ok.json")
+    monkeypatch.setattr(photo_files, "candidates", lambda data, deadline: [("aaa", photo_files.clean(scene()))])
+
+
+def soon():
+    return time.monotonic() + 600
+
+
+def test_a_withdrawn_approval_takes_the_picture_down(tmp_path, monkeypatch):
+    r, old = record(1), record(2, edital_url=record(1)["edital_url"])
+    approve(tmp_path, monkeypatch, aaa=r["edital_url"])
+    photo_files.from_documents([r], [], Web(), tmp_path, soon())
+    r["photo"] = "edital"
+    old |= {"photos": [*r["photos"], "https://a.example/own.jpg"], "photo_sources": dict(r["photo_sources"])}
+    assert photo_files.publish([r, old], tmp_path, tmp_path / "out") == 1  # finished ads keep theirs too
+    assert len(old["photos"]) == 2
+    approve(tmp_path, monkeypatch)
+    assert photo_files.publish([r, old], tmp_path, tmp_path / "out2") == 0
+    assert "photos" not in r and "photo_sources" not in r and r["photo"] == "nenhuma"
+    assert old["photos"] == ["https://a.example/own.jpg"] and not list((tmp_path / "fotos").iterdir())
+    assert not (tmp_path / "out2").exists()
+
+
+def test_a_notice_shared_with_a_finished_lot_is_not_read(tmp_path):
+    web, r = Web(), record(1)
+    photo_files.from_documents([r], [record(2, edital_url=r["edital_url"])], web, tmp_path, soon())
+    assert not web.asked
+
+
+@pytest.mark.parametrize("error", [Blocked("429"), httpx.ReadTimeout("slow")])
+def test_a_failed_reading_keeps_what_was_known(tmp_path, monkeypatch, error):
+    monkeypatch.setattr(photo_files, "READ_DAYS", -1)  # always read again
+    records = [record(1), record(2)]
+    approve(tmp_path, monkeypatch, aaa=records[0]["edital_url"])
+    photo_files.from_documents(records, [], Web(), tmp_path, soon())
+    again, web = [record(1), record(2)], Web()
+    web.fails = error
+    photo_files.from_documents(again, [], web, tmp_path, soon())
+    assert again[0]["photos"] == records[0]["photos"]
+    assert len(web.asked) == (1 if isinstance(error, Blocked) else 2)  # after a refusal the site is left alone
+
+
+def test_a_web_page_in_place_of_the_notice_is_read_once(tmp_path):
+    web = Web()
+    web.fails = Unfit("a web page")
+    for _ in range(2):
+        photo_files.from_documents([record(1)], [], web, tmp_path, soon())
+    assert len(web.asked) == 1
+
+
+def test_no_new_document_when_little_time_is_left(tmp_path):
+    web = Web()
+    photo_files.from_documents([record(1)], [], web, tmp_path, time.monotonic() + 60)
+    assert not web.asked
+
+
+def test_a_huge_picture_is_left_alone():
+    row = {"page": 1, "num": 0, "type": "image", "width": 15000, "height": 10000, "parts": 3, "object": "9",
+           "x_ppi": 3000, "y_ppi": 3000}
+    assert photo_files.promising([row | {"width": 1500, "height": 1000, "x_ppi": 300, "y_ppi": 300}], 93)
+    assert not photo_files.promising([row], 93)
+
+
+def test_one_door_that_fails_leaves_the_others_theirs(tmp_path, monkeypatch):
+    monkeypatch.setattr(photo_files.time, "sleep", lambda s: None)
+    broken = [False]
+
+    def answer(url):
+        if broken[0]:
+            raise httpx.ReadTimeout("slow")
+        return jpeg(scene()) if "m.example" in url else {
+            "data": [image(7, DOOR[0] - 15 / 111_320, DOOR[1], 0, creator={"username": "ana", "id": "1"})]}
+
+    def at(n, lat):
+        return record(n, geo={"lat": lat, "lon": DOOR[1], "precision": "numero", "source": "cnefe"})
+    web = Web(answer)
+    photo_files.from_the_street([at(2, DOOR[0])], web, tmp_path, soon(), "token")
+    broken[0] = True
+    for deadline in (soon(), time.monotonic() - 1):
+        records = [at(1, DOOR[0] + 0.01), at(2, DOOR[0])]
+        photo_files.from_the_street(records, web, tmp_path, deadline, "token")
+        assert "photos" not in records[0] and records[1]["photo_authors"] == {records[1]["photos"][0]: "ana"}
+    photo_files.publish(records, tmp_path, tmp_path / "out")
+    assert "ana, https://www.mapillary.com/app/?pKey=7, CC BY-SA 4.0" in (tmp_path / "out/fotos/CREDITOS.txt").read_text()

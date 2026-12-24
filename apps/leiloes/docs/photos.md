@@ -8,7 +8,7 @@ Item 18 of the brief. Started 24 Dec 2026.
 |---|---|
 | Page: a label on every photo, aerial view, map pin, "Ver no Street View" | done: PR 41, merged 24 Dec 2026 |
 | Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
-| Photos inside editais; Mapillary | branch `leiloes/photos-documents` |
+| Photos inside editais; Mapillary | done: `photo_files.py`; no picture approved yet, no Mapillary token |
 
 ## The stages
 
@@ -65,8 +65,14 @@ These PDFs name debtors, and many are scans, so a mistake could publish someone'
 
 1. Filters drop scanned pages, anything with more than 2 readable words, logos, plans, grey copies and letterheads.
 2. What is left is only a **candidate**. The run's log prints its fingerprint. To look at it:
-   `uv run python -m screener.photo_files URL_DO_EDITAL pasta/`. To publish it, add the fingerprint to
-   `data/fotos-aprovadas.json`; the next refresh does the rest.
+   `uv run python -m screener.photo_files URL_DO_EDITAL pasta/`. Make sure that it shows this very lot, not another one
+   in the same notice, and that no person, document or name can be seen. To publish it, add
+   `"fingerprint": "URL_DO_EDITAL"` to `fotos` in `data/fotos-aprovadas.json`; the next refresh does the rest. Use the
+   fingerprint from the run's log: another version of poppler may give another one, and then nothing is published.
+
+Taking a line out of that file removes the picture from the site, the cache and the data at the next refresh. The git
+history of the branch `leiloes-data` keeps it until someone purges it. A notice shared by several ads, open or finished,
+is never read.
 
 Tried on 24 Dec 2026 on 16 PDFs (properties without a photo, and a sample of others): no property photo in any of them.
 

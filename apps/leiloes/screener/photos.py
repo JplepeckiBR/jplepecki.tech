@@ -165,7 +165,8 @@ def _set(record: dict, photos: list[str]) -> None:
     """Write the photos, and drop what is said about photos that are gone."""
     for name, kept in (("photos", photos),
                        ("photos_illustrative", [u for u in record.get("photos_illustrative", []) if u in photos]),
-                       ("photo_sources", {u: s for u, s in record.get("photo_sources", {}).items() if u in photos})):
+                       ("photo_sources", {u: s for u, s in record.get("photo_sources", {}).items() if u in photos}),
+                       ("photo_authors", {u: s for u, s in record.get("photo_authors", {}).items() if u in photos})):
         if kept:
             record[name] = kept
         else:
@@ -265,7 +266,7 @@ def attach(records: list[dict], past: list[dict], client, folder: Path, seconds:
     checker.forget({u for r in (*records, *past) for u in r.get("photos", [])})
     check_ads(records, checker)
     files, token = Path(folder), os.getenv("MAPILLARY_TOKEN", "").strip()
-    _stage("edital", lambda: photo_files.from_documents(records, client, files, checker.deadline))
+    _stage("edital", lambda: photo_files.from_documents(records, past, client, files, checker.deadline))
     borrow(records, past, checker)
     if token:
         _stage("rua", lambda: photo_files.from_the_street(records, client, files, checker.deadline, token))
