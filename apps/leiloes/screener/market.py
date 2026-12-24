@@ -59,15 +59,12 @@ def load_buildings(path: Path = TABLE) -> dict:
     return json.loads(path.read_text(encoding="utf-8")).get("buildings", {})
 
 
-# A building whose sales sit under this share of the neighbourhood's median is mostly transfers that are not market
-# sales (seen next to normal ones, at a third of the price), so its own figure is not used.
-BUILDING_FLOOR = 0.5
+def own_building(buildings: dict, neighbourhood: str, street: str, number: str) -> list | None:
+    """[ppm2, n, median m², p25, p75] of the listing's own building, where it has one.
 
-
-def own_building(buildings: dict, neighbourhood: str, street: str, number: str, hood_ppm2: float) -> list | None:
-    """[ppm2, n, median m², p25, p75] of the listing's own building, where it has a usable figure."""
-    v = buildings.get(neighbourhood, {}).get(street, {}).get(number) if street and number else None
-    return v if v and v[0] >= BUILDING_FLOOR * hood_ppm2 else None
+    A figure far under the neighbourhood's is kept: in the backtest, ignoring it predicted 2.2 times what was paid.
+    """
+    return buildings.get(neighbourhood, {}).get(street, {}).get(number) if street and number else None
 
 
 def narrowest(groups: dict, street: str, area: float | None) -> tuple[str, list] | None:
@@ -95,7 +92,7 @@ def find(index: dict, city: str, neighbourhood: str, kind: str, street: str = ""
     # Narrower figures come from the same registry as the neighbourhood's, so only replace a figure of that registry.
     if narrow is not None and c == "rio de janeiro" and e["basis"] == "transaction":
         street = street if kind in STREET_KINDS else ""
-        own = own_building(buildings or {}, b, street, number, e["ppm2"])
+        own = own_building(buildings or {}, b, street, number)
         found = ("predio", own) if own else narrowest(narrow.get(b, {}).get(kind, {}), street, area)
         if found:
             level, (ppm2, n, typical, p25, p75, *dominated) = found

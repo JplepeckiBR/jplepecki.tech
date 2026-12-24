@@ -38,7 +38,7 @@ def predictors(train: list[tuple], cap: int | None, min_buildings: int) -> dict:
             if (hood, kind) not in base:
                 return None
             if building and kind in market.STREET_KINDS:
-                own = market.own_building(buildings, hood, s[5], streets.door(s[6]), base[hood, kind])
+                own = market.own_building(buildings, hood, s[5], streets.door(s[6]))
                 if own:
                     return own[0]
             found = market.narrowest(narrow.get(hood, {}).get(kind, {}), s[5] if street else "", s[4])

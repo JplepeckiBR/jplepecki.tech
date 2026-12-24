@@ -18,8 +18,8 @@ Arquivo: `data/market.json` (só medianas, quartis e contagens; nunca vendas ind
    certo, o imóvel fica **sem estimativa**.
 2. Apartamento e casa na cidade do Rio, com número do ITBI no bairro, usam o primeiro destes que existir (sempre
    com **pelo menos 8 vendas**):
-   1. o próprio prédio, só apartamento (`level: predio`): mesma rua e mesmo número. É ignorado quando fica abaixo
-      da metade da mediana do bairro (são transferências que não são vendas de mercado);
+   1. o próprio prédio, só apartamento (`level: predio`): mesma rua e mesmo número. Vale mesmo quando
+      fica muito abaixo do bairro: ignorá-lo previa 2,2 vezes o que foi pago (66 vendas de agosto a outubro/2026);
    2. a rua e a faixa de tamanho, só apartamento (`level: rua`);
    3. a rua, qualquer tamanho, só apartamento (`level: rua`);
    4. o bairro e a faixa de tamanho (`level: faixa`);
@@ -70,7 +70,7 @@ Todos os bairros:
 | Rua e faixa, sem limite por prédio | 21,4% / 47,9% | 23,1% / 43,4% | 16,9% / 57,1% | 14,6% / 64,8% |
 | Faixa, limite 3 | 20,6% / 48,9% | 23,9% / 43,0% | 21,3% / 47,4% | 21,7% / 46,1% |
 | Rua, faixa, limite 3 | 20,2% / 49,7% | 23,8% / 42,6% | 19,2% / 52,0% | 18,3% / 53,9% |
-| **Adotado: prédio, rua, faixa, limite 3** | **20,2% / 49,7%** | **23,8% / 42,6%** | **15,9% / 58,7%** | **12,7% / 66,2%** |
+| **Adotado: prédio, rua, faixa, limite 3** | **20,2% / 49,7%** | **23,8% / 42,6%** | **15,9% / 58,8%** | **12,6% / 66,3%** |
 
 Bairros caros (Leblon, Ipanema, Barra da Tijuca, Lagoa, Gávea, São Conrado, Jardim Botânico, Copacabana):
 
@@ -92,8 +92,8 @@ O que isso quer dizer:
 - O preço do prédio melhora muito (a) e (b): em vendas de prédios com 8 ou mais, o erro cai de cerca de 19% para
   10%. Parte disso é o lançamento prevendo o próprio lançamento; nos prédios com 8 a 11 vendas a queda é parecida.
 - **Casas**: rua não ajudou em (c) e (d) e não é usada. O erro segue em torno de 30%.
-- Limite de 1, 3, 5 ou 10 vendas por prédio e 3 ou 4 números por rua dão números próximos; 3 e 3 foram os melhores
-  na média de (c) e (d) na janela de escolha.
+- Limite de 1, 3, 5 ou 10 vendas por prédio e 3 ou 4 números por rua dão números próximos. Na janela de
+  escolha, 4 números foi melhor por muito pouco (21,60% contra 21,65%); ficamos com 3, que dá preço a mais ruas.
 
 A dispersão do grupo prevê o erro: em (c), no quarto com `(p75 − p25) / mediana` mais baixo o erro mediano é 16%,
 no mais alto (acima de 0,53) é 27%. Por isso acima de 0,5 a confiança não passa de média.

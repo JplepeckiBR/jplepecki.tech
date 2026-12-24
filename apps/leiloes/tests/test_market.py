@@ -139,11 +139,10 @@ def test_houses_have_no_street_or_building_figures():
     assert market_build.itbi_buildings(sales) == {}
 
 
-def test_the_listings_own_building_wins_unless_it_is_far_below_the_neighbourhood():
+def test_the_listings_own_building_wins():
     buildings = market_build.itbi_buildings([flat(30_000, "rua a", 5) for _ in range(market_build.MIN_NARROW)])
-    assert market.own_building(buildings, "leblon", "rua a", "5", 20_000)[:2] == [30_000, market_build.MIN_NARROW]
-    assert market.own_building(buildings, "leblon", "rua a", "6", 20_000) is None
-    assert market.own_building(buildings, "leblon", "rua a", "5", 70_000) is None
+    assert market.own_building(buildings, "leblon", "rua a", "5")[:2] == [30_000, market_build.MIN_NARROW]
+    assert market.own_building(buildings, "leblon", "rua a", "6") is None
     assert all(v[1] >= market_build.MIN_NARROW for h in market.load_buildings().values() for s in h.values()
                for v in s.values())
 
