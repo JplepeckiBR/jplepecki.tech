@@ -226,6 +226,11 @@ function type(item: Item, c: DetailContext): Value[] {
 
 /** A flag in words. In a sale in phases the date shown is not always the earliest, so the text does not say which one holds. */
 const warning = (flag: string, item: Item, lang: Lang): string => {
+  if (flag === 'sujeito_aprovacao') {
+    const { price_suggested: value, price } = item.listing;
+    const above = value && price && value > price ? t(lang, 'suggestedValue', { v: fmt.money(value, lang) }) : '';
+    return [flagText(flag, lang), above].filter(Boolean).join(' ');
+  }
   if (flag !== 'data_divergente') return flagText(flag, lang);
   // "The earliest one counts" only makes sense next to a date.
   return item.phase ? t(lang, 'phaseDatesDiffer') : item.next ? flagText(flag, lang) : t(lang, 'datesDifferNone');
@@ -407,8 +412,8 @@ function debts(item: Item, c: DetailContext): Value[] {
   const condo = debt(d.condo, d.condo_amount);
   // The estimate words every listing flag already; adding the flag labels would say each twice.
   const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => warning(f, item, lang)).filter(Boolean);
-  // These two do not lower the maximum bid, so the estimate does not list them.
-  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada'] as const) if (l.flags?.includes(f)) warnings.push(warning(f, item, lang));
+  // These do not lower the maximum bid, so the estimate does not list them.
+  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada', 'sujeito_aprovacao'] as const) if (l.flags?.includes(f)) warnings.push(warning(f, item, lang));
   return [
     h('h3', {}, term('onus', lang, t(lang, 'debtsTitle'))),
     iptu || condo

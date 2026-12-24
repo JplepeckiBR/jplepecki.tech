@@ -204,3 +204,9 @@ test('a partial seizure lowers the maximum bid but not the value: the whole prop
   assert.ok(part.maxBid! < plain.maxBid!);
   assert.ok(part.redFlags.includes(RED_FLAGS.partSeized) && !part.redFlags.includes(RED_FLAGS.share));
 });
+
+test('a minimum the seller may refuse is information: the maximum bid stays', () => {
+  const flagged = run({ flags: ['sujeito_aprovacao'], price_suggested: 2 * base.price! });
+  assert.equal(flagged.maxBid, run().maxBid);
+  assert.deepEqual(flagged.redFlags, run().redFlags);
+});

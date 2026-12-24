@@ -233,6 +233,8 @@ def parse_notice(html: str, post: dict, today: date | None = None) -> list[Listi
             named = [k for k in (text.kind(part) for part in re.split(r"\s+e\s+|[,+–-]", title, flags=re.I))
                      if k in ("apartamento", "casa")]  # "SALA E APARTAMENTO" is still a home
             x.kind = named[0] if named else text.kind(title, around)
+            if re.search(r"(?i)\bapartamentos e lojas\b|\blojas e apartamentos\b", title):
+                x.kind = "comercial"  # a block of shops and flats, sold as one
         else:
             x.kind = text.kind(x.address, segment[:600])
             x.title = f"{x.kind.title()} - {x.neighbourhood or x.city}".strip(" -")

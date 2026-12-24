@@ -326,12 +326,21 @@ def _check_city(record: dict) -> None:
         del record["city"]
 
 
+def _check_areas(record: dict) -> None:
+    """A "private area" that is the land's and exceeds everything built is the land's, wherever it was read."""
+    private, land, total = (record.get(k) for k in ("area_private", "area_land", "area_total"))
+    if private and land and total and record.get("kind") not in ("apartamento", "casa") and abs(private - land) < 1 and private > total * 2:
+        del record["area_private"]
+        record.get("origin", {}).pop("area_private", None)
+
+
 def write(out: Path, previous: Path, opened: list[dict], past: list[dict], status: dict[str, dict], merged: int,
           caixa_date: str = "", missing_ads: list[str] | None = None, pictures: dict | None = None) -> dict:
     out = Path(out)
     updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
     for record in (*opened, *past):
         _check_city(record)
+        _check_areas(record)
         record.pop("registry_office", None)  # always recomputed, so that a changed rule reaches old records
         if office := fields.registry_office(record.get("cartorio", ""), record.get("city", "")):
             record["registry_office"] = office

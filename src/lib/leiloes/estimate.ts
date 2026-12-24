@@ -27,6 +27,7 @@ export const RED_FLAGS = {
   elsewhere: 'Outra vara já levou este imóvel a leilão: confira o resultado',
   appeal: 'Há recurso pendente no processo',
   clause: 'A matrícula tem cláusula de inalienabilidade, sem baixa encontrada',
+  frozen: 'Há indisponibilidade na matrícula, e a baixa fica por conta de quem compra',
   possession: 'Outra pessoa diz ter a posse do imóvel',
   share: 'Só uma fração do imóvel está à venda',
   partSeized: 'A penhora atinge só uma parte: confira o que está à venda',
@@ -220,6 +221,7 @@ function work(listing: Listing, settings: Settings): Estimate | null {
   if (flags.has('outro_leilao')) redFlags.push(RED_FLAGS.elsewhere);
   if (flags.has('recurso_pendente')) redFlags.push(RED_FLAGS.appeal);
   if (flags.has('inalienabilidade')) redFlags.push(RED_FLAGS.clause);
+  if (flags.has('indisponibilidade')) redFlags.push(RED_FLAGS.frozen);
   if (flags.has('posse_disputada')) redFlags.push(RED_FLAGS.possession);
   if (share < 1 || flags.has('fracao')) redFlags.push(RED_FLAGS.share);
   // Not a partial sale: with several owners the whole property may be sold over one owner's share. The value is not scaled.
