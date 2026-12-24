@@ -3,7 +3,7 @@ import type { Lang } from './format';
 import type { Listing } from './types';
 
 /** Stages the data may name for a photo that is not from the ad. */
-const STAGES = ['edital', 'outro_site', 'predio', 'rua'] as const;
+const STAGES = ['edital', 'outro_site', 'predio', 'rua', 'rua_proxima'] as const;
 type Stage = (typeof STAGES)[number];
 /** 'foto': a stage this page does not know yet. 'aerea': no photo, the address seen from above. */
 export type PhotoSource = 'site' | 'caixa' | 'ilustrativa' | 'foto' | 'aerea' | Stage;
@@ -23,7 +23,6 @@ export function photoSource(url: string, l: Listing): PhotoSource {
   return host(url) === 'venda-imoveis.caixa.gov.br' ? 'caixa' : 'site';
 }
 
-// Short enough to fit on a 64 px thumbnail.
 export const PHOTO_LABEL: Record<PhotoSource, Record<Lang, string>> = {
   site: { pt: 'anúncio', en: 'ad' },
   caixa: { pt: 'Caixa', en: 'Caixa' },
@@ -31,14 +30,40 @@ export const PHOTO_LABEL: Record<PhotoSource, Record<Lang, string>> = {
   outro_site: { pt: 'outro site', en: 'other site' },
   predio: { pt: 'prédio', en: 'building' },
   rua: { pt: 'rua', en: 'street' },
+  rua_proxima: { pt: 'Rua (próximo)', en: 'Street (nearby)' },
   aerea: { pt: 'vista aérea', en: 'aerial view' },
   ilustrativa: { pt: 'ilustrativa', en: 'example' },
   foto: { pt: 'foto', en: 'photo' },
 };
 
-/** The label on a thumbnail, where "vista aérea" would not fit. */
-export const thumbLabel = (source: PhotoSource, lang: Lang): string =>
-  source === 'aerea' ? { pt: 'aérea', en: 'aerial' }[lang] : PHOTO_LABEL[source][lang];
+/** Shorter words where the whole label would not fit on a thumbnail. */
+const SHORT: Partial<Record<PhotoSource, Record<Lang, string>>> = {
+  aerea: { pt: 'aérea', en: 'aerial' },
+  rua_proxima: { pt: 'rua próx.', en: 'nearby' },
+};
+export const thumbLabel = (source: PhotoSource, lang: Lang): string => (SHORT[source] ?? PHOTO_LABEL[source])[lang];
+
+/** Taken from the street: at the door, or somewhere close on the same street. */
+export const fromStreet = (source: PhotoSource): boolean => source === 'rua' || source === 'rua_proxima';
+
+const MONTHS: Record<Lang, string[]> = {
+  pt: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
+/** "mai 2023": when a street photo was taken. Nothing for other pictures, or for anything that is not "YYYY-MM". */
+export function photoDate(url: string, l: Listing, lang: Lang): string | undefined {
+  if (!fromStreet(photoSource(url, l))) return undefined;
+  const found = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(l.photo_dates?.[url] ?? ''));
+  return found ? `${MONTHS[lang][Number(found[2]) - 1]} ${found[1]}` : undefined;
+}
+
+/** The words on a picture: where it comes from, and when for a street photo. */
+export function photoLabel(url: string, l: Listing, lang: Lang, thumbnail = false): string {
+  const source = photoSource(url, l);
+  const words = thumbnail ? thumbLabel(source, lang) : PHOTO_LABEL[source][lang];
+  return [words, photoDate(url, l, lang)].filter(Boolean).join(' · ');
+}
 
 export const PHOTO_NOTE: Record<PhotoSource, Record<Lang, string>> = {
   site: { pt: 'Foto do site do anúncio.', en: 'Photo from the listing’s own page.' },
@@ -51,6 +76,10 @@ export const PHOTO_NOTE: Record<PhotoSource, Record<Lang, string>> = {
   outro_site: { pt: 'Foto do mesmo imóvel em outro site.', en: 'Photo of the same property on another site.' },
   predio: { pt: 'Foto de outra unidade no mesmo prédio, não desta.', en: 'Photo from another unit in the same building, not of this unit.' },
   rua: { pt: 'Foto feita da rua: não mostra o imóvel por dentro e pode ser antiga.', en: 'Photo taken from the street: it does not show the inside and may be old.' },
+  rua_proxima: {
+    pt: 'Foto tirada na mesma rua, a até uns 50 m do endereço: pode não mostrar este imóvel.',
+    en: 'Photo taken on the same street, up to about 50 m from the address: it may not show this property.',
+  },
   aerea: { pt: 'Vista aérea do endereço, não uma foto do imóvel.', en: 'Aerial view of the address, not a photo of the property.' },
   ilustrativa: {
     pt: 'O site avisa que a imagem é só ilustrativa: pode não ser deste imóvel.',
@@ -105,6 +134,8 @@ export const aerialUrl = (l: Listing): string | undefined => aerialUrls(l)[0];
 export function photoNote(url: string, l: Listing, lang: Lang): string {
   const source = photoSource(url, l);
   const note = PHOTO_NOTE[source][lang];
+  const date = photoDate(url, l, lang);
+  if (date) return `${note} ${lang === 'pt' ? 'Tirada em' : 'Taken in'} ${date}.`;
   if (source !== 'aerea' || !approximate(spot(l)!)) return note;
   return `${note} ${lang === 'pt' ? 'A posição é aproximada.' : 'The position is approximate.'}`;
 }
@@ -114,9 +145,9 @@ export type Part = string | { text: string; href: string };
 const MAPILLARY_LICENCE = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const OSM_COPYRIGHT = 'https://www.openstreetmap.org/copyright';
 
-function streetCredit(url: string, author: string | undefined, lang: Lang): Part[] {
+function streetCredit(url: string, author: string | undefined, date: string | undefined, lang: Lang): Part[] {
   const id = /\/mapillary-(\d+)\.jpg$/.exec(url)?.[1];
-  return [lang === 'pt' ? 'Foto da rua: ' : 'Street photo: ', ...(author ? [`${author} / `] : []),
+  return [`${lang === 'pt' ? 'Foto da rua' : 'Street photo'}${date ? `, ${date}` : ''}: `, ...(author ? [`${author} / `] : []),
     id ? { text: 'Mapillary', href: `https://www.mapillary.com/app/?pKey=${id}` } : 'Mapillary', ', ', { text: 'CC BY-SA 4.0', href: MAPILLARY_LICENCE }, lang === 'pt' ? ', reduzida' : ', resized'];
 }
 
@@ -128,9 +159,41 @@ export function credits(shown: string[], l: Listing, lang: Lang): Part[][] {
     aerial && [host(aerial) === CITY_HOST
       ? { pt: 'Imagem: Prefeitura do Rio / IPP, 2025', en: 'Image: Prefeitura do Rio / IPP, 2025' }[lang]
       : { pt: 'Imagem: Esri, Vantor, Earthstar Geographics e comunidade GIS', en: 'Image: Esri, Vantor, Earthstar Geographics and the GIS community' }[lang]],
-    ...shown.filter((url) => l.photo_sources?.[url] === 'rua').map((url) => streetCredit(url, l.photo_authors?.[url], lang)),
+    ...shown.flatMap((url) => {
+      const source = photoSource(url, l);
+      if (!fromStreet(source)) return [];
+      // That it may show a neighbour is said in sight, not only when the pointer rests on the picture.
+      return [source === 'rua_proxima' && [PHOTO_NOTE.rua_proxima[lang]], streetCredit(url, l.photo_authors?.[url], photoDate(url, l, lang), lang)];
+    }),
     l.geo?.source === 'nominatim' && spot(l) && [lang === 'pt' ? 'Posição: ' : 'Position: ', { text: '© OpenStreetMap contributors', href: OSM_COPYRIGHT }],
   ].filter((line): line is Part[] => !!line);
+}
+
+/** One picture of a listing. The aerial view has several addresses, tried in order; a photo has one. */
+export interface Picture { source: PhotoSource; urls: string[] }
+
+/**
+ * Everything there is to show of a listing: the ad's photos, the street photo, the aerial view. `card` is the two a list
+ * shows, and `spare` what takes the place of one that fails, best first. `photos` are the data's, already checked.
+ */
+export function gallery(l: Listing, photos: string[]): { all: Picture[]; card: Picture[]; spare: Picture[] } {
+  const found: Picture[] = photos.map((url) => ({ source: photoSource(url, l), urls: [url] }));
+  const ads = found.filter((p) => !fromStreet(p.source));
+  // A position that only knows the neighbourhood places no street photo at this property.
+  const street = l.geo?.precision === 'bairro' ? undefined : found.find((p) => fromStreet(p.source));
+  const views = aerialUrls(l);
+  const aerial: Picture | undefined = views.length ? { source: 'aerea', urls: views } : undefined;
+  const real = ads.filter((p) => p.source !== 'ilustrativa');
+  const examples = ads.filter((p) => p.source === 'ilustrativa');
+  // An example picture leads only when a street photo and an aerial view are not both there.
+  const lead = real[0] ?? (street && aerial ? undefined : examples[0]);
+  const card = [lead, street, aerial, ...real, ...examples].filter((p): p is Picture => !!p);
+  const two = [...new Set(card)].slice(0, 2);
+  return {
+    all: [...ads, street, aerial].filter((p): p is Picture => !!p),
+    card: two,
+    spare: [...new Set([aerial, street, ...real, ...examples])].filter((p): p is Picture => !!p && !two.includes(p)),
+  };
 }
 
 export function streetViewUrl(l: Listing): string | undefined {
