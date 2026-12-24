@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 
 from .http import Blocked, Missing
 from .models import Listing
+from .text import residence
 
 log = logging.getLogger(__name__)
 
@@ -297,8 +298,7 @@ _BUSY = re.compile(
     rf"\b(?:encontra|encontrava|esta|estava|estando|achase|acha)\s*(?:-se )?(?:atualmente )?ocupad[oa]\b"
     rf"|\b{_THING}\b[^.;]{{0,40}}?(?<!nao )\bocupad[oa] (?:por|pelo|pela)\b|\b{_THING} ocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*ocupad[oa]\b"
-    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b"
-    r"|\b(?:reside|residindo|mora|morando) (?:no|neste|no referido) (?:imovel|apartamento)\b")
+    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b")
 _FREE = re.compile(
     rf"\b{_THING}\b[^.;]{{0,40}}?\b(?:desocupad[oa]|vazi[oa])\b|\blivre e desocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*(?:desocupad[oa]|livre|vazi[oa])\b"
@@ -306,7 +306,8 @@ _FREE = re.compile(
 
 
 def occupancy(folded: str) -> str:
-    found = set()
+    lived = residence(folded)
+    found = {"ocupado"} if lived == "ocupado" else set()
     for s in sentences(folded):
         if "ocupa" not in s and "vazi" not in s and "resid" not in s and "mora" not in s:
             continue
@@ -317,6 +318,8 @@ def occupancy(folded: str) -> str:
             found.add("ocupado")
         elif _FREE.search(s):
             found.add("livre")
+    if lived == "negado" and found == {"ocupado"}:
+        return ""
     return found.pop() if len(found) == 1 else ""
 
 

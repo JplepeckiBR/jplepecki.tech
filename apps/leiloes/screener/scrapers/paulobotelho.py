@@ -90,6 +90,9 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     x.photos = photos(pictures, BASE)
     x.kind = kind(card["address"], description[:200])
     x.occupancy = text.occupancy(description)
+    # The seizure record's remarks ("... residem no local") come after the description ends.
+    if x.occupancy == "desconhecido" and text.residence(notice) == "ocupado":
+        x.occupancy = text.occupancy(description, notice)
     _house(x, description, notice)
     x.matricula = fields.matricula(description) or fields.matricula(notice[:4000])
     return complete(x, description, notice)
