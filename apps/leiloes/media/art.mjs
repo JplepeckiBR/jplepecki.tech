@@ -50,11 +50,14 @@ const round = (x, y, w, h, r) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
 
 /** The caption beside (16:9) or above (9:16) the phone, with live figures while the slider moves. */
+/** The end card shows what the voice says. */
+export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, que traz as regras do leilão.';
+
 export function caption(format, { kicker, text, readout }) {
   const tall = format === '9x16';
   const figures = readout ? `
     <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · lance máximo estimado</div>
-    <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:#1d5a3c">≈ ${escape(readout.maximum)}</div>
+    <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:${readout.short ? '#8f2d1f' : '#1d5a3c'}">≈ ${escape(readout.maximum)}</div>
     <div class="mono" style="font-size:${tall ? 28 : 30}px;margin:6px 0 ${tall ? 16 : 40}px">${readout.label} ${escape(readout.minimum)}</div>` : '';
   const size = tall ? (readout ? 44 : 56) : (readout ? 48 : 64);
   const box = tall ? 'left:50px;width:980px;top:300px;transform:translateY(-50%);padding:34px 50px 38px'
@@ -111,7 +114,7 @@ export function closeHtml(format, second) {
   return page(`<div class="mat"></div>
     <div class="paper" id="card" style="${box};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:52px">
       <div id="a" style="font-size:${tall ? 92 : 88}px;font-weight:600;line-height:1.15;text-wrap:balance">Estimativas não são garantia.</div>
-      <div id="b" style="font-size:${tall ? 62 : 60}px;line-height:1.3;text-wrap:balance">Leia o edital, que traz as regras do leilão, e a matrícula antes de dar um lance.</div>
+      <div id="b" style="font-size:${tall ? 62 : 60}px;line-height:1.3;text-wrap:balance">${LAST_WORDS}</div>
       <div style="width:260px;border-top:3px solid #c89b5c;margin-top:16px"></div>
       <div class="mono" id="c" style="font-size:${tall ? 44 : 54}px;font-weight:600;color:#1d5a3c;white-space:nowrap">jplepecki.tech/tools/leiloes</div>
     </div>`,

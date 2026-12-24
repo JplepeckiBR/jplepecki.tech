@@ -419,7 +419,7 @@ function script(f) {
     ] },
     { id: 'close', drawn: true, cues: [
       cue('e1', 'Estimativas não são garantia.'),
-      cue('e2', 'Antes do lance, leia a matrícula e o edital, que traz as regras do leilão.'),
+      cue('e2', art.LAST_WORDS),
     ] },
   ];
 }
@@ -608,7 +608,7 @@ const SCENES = {
     // From here on every frame records what the page says, and the caption is drawn from that.
     c.watch = async () => {
       const { exact, text } = await maximumOf(screen);
-      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel };
+      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel, short: exact < f.price };
     };
     await point(c, at[0] + 0.5, screen.locator('.lx-hero p').filter({ hasText: /^Para render/ }));
     await c.until(at[1] - 0.5);
