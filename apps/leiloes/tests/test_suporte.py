@@ -31,3 +31,11 @@ def test_the_day_proposals_open_is_not_a_deadline():
                    "Rua das Amostras, 115. Este anúncio deverá ser liberado para habilitação de proposta no dia 01/01/2027",
                    "2027-01-01 23:59:59"))
     assert (x.date_1, x.date_2, x.price_1) == ("", "", 4500000)
+
+
+def test_a_comprei_direct_sale_of_seized_goods_is_judicial():
+    html = page("", {"valorInicial": 430000},
+                "Rua das Amostras, 16, Cabo Frio/RJ. Lances em https://comprei.pgfn.gov.br/anuncio/1 Em geral, os bens "
+                "estão penhorados em processos judiciais.")
+    html = html.replace('"vendaDireta": true', '"vendaDireta": true, "judicial": false')
+    assert parse(html).modality == "judicial"

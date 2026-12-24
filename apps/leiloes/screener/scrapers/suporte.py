@@ -162,6 +162,9 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
     x.occupancy = text.occupancy(title, description, notes)
     if "judicial" in leilao:
         x.modality = "judicial" if leilao["judicial"] else "extrajudicial"
+    # Comprei (the federal debt office's platform) sells what a court case has seized, whatever the flag says.
+    if re.search(r"comprei\.pgfn\.gov\.br", description, re.I) and re.search(r"\bpenhorad", description, re.I):
+        x.modality = "judicial"
     x.closed = bool(_CLOSED.search(text.norm(leilao.get("statusString", ""))))
     x.auctioneer = (leilao.get("leiloeiro") or "").strip().title()
     x.commission = _commission(lote)
