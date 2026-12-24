@@ -65,3 +65,19 @@ def test_stated_second_minimum_beats_the_legal_floor():
     text = d.fold("Preço vil: inferior a 50% do valor da avaliação. AVALIAÇÃO: R$ 600.000,00. "
                   "LANCE MÍNIMO NO 2º LEILÃO: R$ 450.000,00.")
     assert d.rounds(text, 600000)["price_2"] == 450000
+
+
+def test_select_keeps_every_block_of_the_unit_in_a_two_unit_notice():
+    listing = Listing(source="x", url="https://x.example/1", title="Apartamento", address="Rua das Amostras, 100, Apto 406",
+                      complement="Apto 406", kind="apartamento")
+    notice = (
+        "LOTE 1 - APTO 404 da Rua das Amostras, 100, com área de 57,00 m². "
+        "LOTE 2 - APTO 406 da Rua das Amostras, 100, com área de 58,80 m². "
+        "AUTO DE AVALIAÇÃO 1: imóvel residencial situado em prédio de quatro pavimentos, em bom estado de "
+        "conservação, servido de transporte e comércio, com portaria e área comum, que corresponde ao apto 406 da "
+        "Rua das Amostras, 100. Registrado no 4º Ofício de Registro de Imóveis. "
+    )
+    passage, several = d.select(notice, listing)
+    assert several
+    assert "58,80" in passage and "4º Ofício" in passage
+    assert "57,00" not in passage
