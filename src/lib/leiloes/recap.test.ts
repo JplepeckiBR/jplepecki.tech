@@ -5,7 +5,7 @@ import { toItem, type Context, type Item } from './filter.ts';
 import { dayLong, dayShort, daysAfter, short } from './format.ts';
 import { changeText, recap, recapText, vacantNote, type ChangesFile } from './recap.ts';
 import { atNext, dateOf } from './rounds.ts';
-import { verdict, verdictText } from './verdict.ts';
+import { doubts, verdict, verdictText } from './verdict.ts';
 import type { Listing } from './types';
 
 const NOW = '2027-01-10 08:00';
@@ -135,4 +135,15 @@ test('the recap keeps to the profile: range, place and kind; vacant first; the c
   assert.deepEqual([none.best.length, none.closest.map((i) => i.listing.id)], [0, ['less', 'dear', 'rough']]);
   assert.equal(none.unpriced, 1, 'the one with no estimate is counted, not ranked');
   assert.match(recapText(none, ctx, 'pt', ''), /Nenhum imóvel do seu perfil[\s\S]*1 do perfil não tem estimativa[\s\S]*Mais perto de caber[\s\S]*#less/);
+});
+
+test('a line of a list names its worst warnings, and a weak value where the verdict does not', () => {
+  const say = (over: Partial<Listing>, lang: 'pt' | 'en' = 'pt') => { const l = make('a', { rounds: undefined, ...over }).listing; return doubts(l, estimate(l, DEFAULTS), lang); };
+  assert.equal(say({}), '');
+  assert.equal(say({ flags: ['data_divergente', 'fracao'] }), 'só uma parte, datas divergem');
+  assert.equal(say({ flags: ['recurso_pendente', 'outro_leilao', 'fracao', 'direitos'] }), 'leilão em outra vara, só uma parte +2');
+  assert.equal(say({ flags: ['ainda_nao_existe' as never] }), '');
+  assert.equal(say({ flags: ['area_divergente'], price: 5_000_000 }), 'áreas divergem, estimativa fraca');
+  assert.equal(say({ flags: ['area_divergente'] }), 'áreas divergem', 'fits: the verdict says uncertain');
+  assert.equal(say({ flags: ['fracao'] }, 'en'), 'a share only');
 });

@@ -7,7 +7,7 @@ import { PHOTO_LABEL, PHOTO_NOTE, photoSource } from '../../../lib/leiloes/photo
 import { headline } from '../../../lib/leiloes/recap';
 import { dateOf } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
-import { fits, verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
+import { doubts, fits, verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
 import { h } from './dom';
 
 export interface RowContext {
@@ -60,6 +60,8 @@ export function nextNote(item: Item, lang: Lang): string {
 export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
   const l = item.listing;
   const { lang } = c;
+  const est = item.past ? null : c.estimate(item);
+  const doubt = item.past ? '' : doubts(l, est, lang);
   const how = item.how === 'desconhecido' ? t(lang, `kind_${l.kind}`) : t(lang, `cap_${item.how}`);
   const link = h('a', { class: 'lx-row', href: `#${encodeURIComponent(l.id)}` },
     thumb(l, lang),
@@ -68,7 +70,8 @@ export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
       h('span', { class: 'lx-row__sub' }, note ?? [l.kind !== 'apartamento' && t(lang, `kind_${l.kind}`), how !== t(lang, `kind_${l.kind}`) && how, when(item, lang), l.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · '))),
     h('span', { class: 'lx-row__deal' },
       h('strong', {}, l.price ? fmt.short(l.price, lang) : t(lang, 'noPrice')),
-      !item.past && verdictNode(verdict(l, c.estimate(item)), lang)));
+      !item.past && verdictNode(verdict(l, est), lang)),
+    !!doubt && h('span', { class: 'lx-row__doubt', 'data-doubt': true }, `${t(lang, 'attention')}: ${doubt}`));
   link.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();

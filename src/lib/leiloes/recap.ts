@@ -5,7 +5,7 @@ import { dayShort, daysAfter, money, number, short, type Lang } from './format.t
 import { t } from './i18n.ts';
 import { BUDGET, PRESETS, profileSearch, type Budget } from './presets.ts';
 import { atNext, dateOf } from './rounds.ts';
-import { fits, verdict, verdictText } from './verdict.ts';
+import { doubts, fits, verdict, verdictText } from './verdict.ts';
 
 /** Written by the pipeline: screener/history.py. */
 export interface Change {
@@ -142,7 +142,8 @@ export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): str
   };
   const line = (item: Item, extra?: string) => {
     const l = item.listing;
-    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), day(item)];
+    const doubt = doubts(l, ctx.estimate(item, null), lang);
+    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), day(item), doubt && `${t(lang, 'attention')}: ${doubt}`];
     return `• ${parts.filter(Boolean).join(' · ')}\n${page}#${l.id}`;
   };
   const block = (title: string, lines: string[]) => (lines.length ? [`*${title}*`, ...lines, ''] : []);
