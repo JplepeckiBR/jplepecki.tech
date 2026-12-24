@@ -334,7 +334,10 @@ const pt = {
   pill_breakEven: 'sem prejuízo estimado',
   minBid: 'Mínimo',
   appraisalSeller: 'Avaliação do vendedor',
-  appraisalCourt: 'Avaliação judicial',
+  appraisalCourt: 'Avaliação do processo',
+  notMarket: 'não de mercado',
+  roundShort: '{n}ª data',
+  dateShort: 'Data',
   appraisalMissing: 'Avaliação não informada',
   above: '{v} acima da avaliação',
   atAppraisal: 'igual à avaliação',
@@ -733,7 +736,10 @@ const en: Record<Key, string> = {
   pill_breakEven: 'no estimated loss',
   minBid: 'Minimum',
   appraisalSeller: 'Seller’s appraisal',
-  appraisalCourt: 'Court appraisal',
+  appraisalCourt: 'Appraisal in the case',
+  notMarket: 'not market value',
+  roundShort: 'Date {n}',
+  dateShort: 'Date',
   appraisalMissing: 'Appraisal not stated',
   above: '{v} above appraisal',
   atAppraisal: 'same as appraisal',
@@ -838,5 +844,8 @@ const REASONS: [RegExp, string][] = [
 export function reason(text: string, lang: Lang): string {
   if (lang === 'pt') return text;
   const found = REASONS.find(([pattern]) => pattern.test(text));
-  return found ? text.replace(found[0], found[1]) : text;
+  if (!found) return text;
+  // The captured pieces are numbers written the Portuguese way: 548.290 and 1,5.
+  const values = found[0].exec(text)!.slice(1).map((v) => v.replace(/[.,]/g, (c) => (c === '.' ? ',' : '.')));
+  return found[1].replace(/\$(\d)/g, (_, i) => values[Number(i) - 1]);
 }

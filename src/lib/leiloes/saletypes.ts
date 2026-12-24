@@ -36,11 +36,11 @@ export const HOW_TYPES: Record<How, SaleType> = {
     name: bi('Leilão judicial', 'Court auction'),
     summary: bi('Um juiz manda vender o imóvel para pagar uma dívida cobrada na Justiça.', 'A judge orders the sale to pay a debt claimed in court.'),
     contestation: bi(
-      'Assinado o auto (o registro da venda), a compra vale. Ainda pode ser anulada por preço baixo demais ou outra falha. Se aparecer uma dívida ou restrição que o edital não citou, dá para desistir, provando em 10 dias.',
-      'Once the record of sale is signed, the purchase stands. It can still be voided for a price that is too low or another flaw. If a debt or restriction the notice left out turns up, you can withdraw by proving it within 10 days.'),
+      'Assinado o auto (o registro da venda), a compra vale. Ainda pode ser anulada por preço baixo demais ou outra falha. Se houver um ônus registrado sobre o imóvel (como uma hipoteca) que o edital não citou, dá para desistir, provando em 10 dias.',
+      'Once the record of sale is signed, the purchase stands. It can still be voided for a price that is too low or another flaw. If the property carries a registered charge (such as a mortgage) that the notice left out, you can withdraw by proving it within 10 days.'),
     financing: bi(
-      'Em regra paga-se na hora. A lei permite propor por escrito 25% à vista e o resto em até 30 meses, com o imóvel em garantia. FGTS e financiamento: não conte com eles sem o edital prever.',
-      'As a rule you pay at once. The law lets you offer in writing 25% down and the rest within 30 months, secured on the property. Do not count on a loan or FGTS unless the notice provides for it.'),
+      'Em regra paga-se na hora. A lei permite propor por escrito, antes de o leilão começar, 25% à vista e o resto em até 30 meses, com o imóvel em garantia. Na 1ª data, a proposta não pode ficar abaixo da avaliação. FGTS e financiamento: não conte com eles sem o edital prever.',
+      'As a rule you pay at once. The law lets you offer in writing, before the auction starts, 25% down and the rest within 30 months, secured on the property. On the first date the offer cannot be below the appraisal. Do not count on a loan or FGTS unless the notice provides for it.'),
     commission: bi('Do leiloeiro, por fora do lance. Em geral 5%; o edital diz.', 'To the auctioneer, on top of the bid. Usually 5%; the notice says.'),
     occupancy: bi(
       'Depois do pagamento, o juiz expede a ordem para você entrar na posse. Se houver alguém morando, a saída pode demorar.',

@@ -342,7 +342,7 @@ await step('the closed card draws how it is sold and never writes it', async () 
   const page = await visit({ url: `${PAGE}?p=tudo`, listings });
   const names = await page.locator('.lx-card__how').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
   assert.deepEqual([...names].sort(), ['Leilão extrajudicial', 'Leilão judicial · Justiça', 'Venda Online (Caixa)']);
-  for (const text of await page.locator('.lx-card__head').allInnerTexts()) assert.doesNotMatch(text, /judicial\b(?!:)|Venda online|Leilão (extra)?judicial/i);
+  for (const text of await page.locator('.lx-card__head').allInnerTexts()) assert.doesNotMatch(text, /judicial|leilão|licitação|venda (online|direta)/i);
   const box = await byId(page).locator('.lx-card__how').boundingBox();
   assert.ok(box.width >= 44 && box.height >= 44);
   await byId(page).locator('.lx-card__how').tap();
@@ -355,8 +355,8 @@ await step('every card says whose appraisal it is, or that there is none', async
   const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial' }), flat('cccccccccccc', { appraisal: undefined }), flat('dddddddddddd', { appraisal: 1000000 })];
   const page = await visit({ url: `${PAGE}?p=tudo`, listings });
   const line = (id) => byId(page, id).locator('.lx-appraisal').innerText();
-  assert.match(await line('aaaaaaaaaaaa'), /Avaliação do vendedor: R\$\s?3\.000\.000\s+50% abaixo da avaliação/);
-  assert.match(await line('bbbbbbbbbbbb'), /Avaliação judicial: R\$/);
+  assert.match(await line('aaaaaaaaaaaa'), /Avaliação do vendedor, não de mercado: R\$\s?3\.000\.000\s+50% abaixo da avaliação/);
+  assert.match(await line('bbbbbbbbbbbb'), /Avaliação do processo, não de mercado: R\$/);
   assert.equal(await line('cccccccccccc'), 'Avaliação não informada');
   assert.match(await line('dddddddddddd'), /50% acima da avaliação/);
   assert.equal(await page.locator('.lx-appraisal').count(), await cards(page).count());
