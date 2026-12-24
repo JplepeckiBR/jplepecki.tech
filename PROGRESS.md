@@ -25,7 +25,7 @@ Pictures: the ad's own 5,369, marked illustrative 250, aerial view 12, none 15 (
 
 Within the maximum bid: 6 in the state, all only if vacant; none in the buyer's profile.
 
-What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to the lowest offer the site accepts; one LeilãoVip price went up from R$ 3,557,000 to R$ 4,000,000 on the site itself; 32 listings now say the seller may refuse the offer; 9 more show a lawsuit and 11 an appraisal to be updated; one dead ad left and one listing came in. No listing lost a photo of its own.
+What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to the lowest offer the site accepts; one LeilãoVip price went up from R$ 3,557,000 to R$ 4,000,000; 32 listings now say the seller may refuse the offer; 9 more show a lawsuit and 11 an appraisal to be updated; one dead ad left and one listing came in. No listing lost a photo of its own.
 
 ## Read this first
 
