@@ -9,8 +9,8 @@ The embed and the link are already on this branch; it does not build until those
 
 | # | Item | State |
 |---|---|---|
-| 11 | Photos with their source written on them | merged (PR 25); live after the next data refresh |
-| 10 | Sites whose rules name only AI crawlers | merged (PR 25); live after the next data refresh |
+| 11 | Photos with their source written on them | live (PR 25) |
+| 10 | Sites whose rules name only AI crawlers | live (PR 25) |
 | 12 | Final video | page and link ready on `leiloes/round3-video`; waits for the accuracy fix to be live before filming |
 
 ## Photos
@@ -22,6 +22,9 @@ Open listings with a photo link, on the data of 24 Dec 2026, 01:08 UTC (5,500 li
 | Caixa (5,029) | 196 | 5,029 |
 | Everything else (471) | 445 | 445 |
 | **All (5,500)** | **641 (12%)** | **5,474 (99.5%)** |
+
+Live since the refresh deployed on 24 Dec 2026, 03:32 UTC: 5,629 of 5,659 open properties have a photo link (99.5%): all 5,029
+from Caixa and 600 of the other 630. All the new sites answered.
 
 - **Caixa:** its property pages answer scripts with a bot check, so they are not read. Its photo files open normally
   and are named after the property number. The page links them; the scraper does not download them.
