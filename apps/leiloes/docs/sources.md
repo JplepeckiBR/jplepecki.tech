@@ -42,8 +42,8 @@ way and may repeat a property, so the share is a guide, not an exact figure.
 
 - **Where the gap is:** commercial property, land and rural, and auctioneers' lots more than Caixa's (5,029 against Nexus' 5,108).
   27 auctioneers and 4 platforms that refuse us explain part of it; how much cannot be known without reading them.
-- **After:** the 16 added sites had 22 open lots on 24 Dec. 9 match nothing we had; the other 13 repeat a price or a matrícula
-  already here, so some of them may also be new. Expect about 9 to 15 more listings, 0.2%, but 1% to 2% of the auctioneers' part.
+- **After:** the 16 added sites had 22 open lots on 24 Dec. Six are adverts of one piece of land we already had
+  (Campo Grande, matrícula 47,112). By address about 15 of the other 16 look new: 0.3% of the total, 1.6% of the auctioneers' part.
 - **Against each auctioneer's own list:** the last full run (13:34 UTC) paged through the lists of the 38 answering sites and
   logs "lots read, in RJ" for each (known limits of two platforms are under Limits). Lots left out are other states, closed ones or sales without a date.
 - **By city:** the aggregators' pages were read for the state and Rio city only. Reading stopped when we found that both terms of use forbid
@@ -102,7 +102,8 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | Saraiva, GP | Readable, but nothing in RJ on 23 Dec |
 | Sublime | Its nine RJ lots are all on Sold, with better dates and areas |
 | Brame | Its data needs an API key |
-| Lopes, Mauro Marcello | Site did not answer |
+| Lopes | Site did not answer |
+| Mauro Marcello, Elizabeth Amorim | Show a challenge page to programs |
 | Leilão Imóvel, Sodré Santoro, Leje, Jonas Leiloeiro, Fernando Leiloeiro, Leiloeiro Nacif, WMS | HTTP 403 (bot challenge or refusal) |
 | Superbid, Milan, João Emílio | robots.txt disallows, or is itself refused |
 | Sindicato JSON API | Asks for authentication (401). The public search page is used instead |

@@ -39,3 +39,11 @@ def test_the_window_with_the_other_pictures_of_the_lot():
         raise Blocked("403")
 
     assert msis.gallery(refused, BASE, block(2), "2 imagens") == []
+
+
+def test_the_matricula_after_a_plot_called_lote():
+    html = """<div id="divLote1">Lote nº 1 cód do lote 1/2 TERRENO - LOTE 1, da AVENIDA BRASIL, CAMPO GRANDE. MATRÍCULA n. 12.345 do 12º OFÍCIO
+    Fechamento: 18/02/2099 às 20:00 Lance inicial R$ 400.000,00 Observação: nada</div>"""
+    card = {"id": "1", "title": "TERRENO - CAMPO GRANDE - RJ", "address": "", "type": "", "dates": ["2099-02-18"]}
+    x, = msis.parse_detail(html, card, "Teste", BASE, "Teste")
+    assert x.matricula == "12345"

@@ -1,7 +1,8 @@
 /**
  * Sites that may have property for sale in RJ and that we do not read, because they refuse automatic
  * readers. We never work around that: the page links to them instead. See apps/leiloes/docs/sources.md.
- * Auctioneers' addresses come from JUCERJA's or the state court's official register (24 Dec 2026), except those marked in the docs.
+ * Auctioneers' addresses come from JUCERJA's or the state court's official register (24 Dec 2026), except
+ * Cravo, Fidalgo, NS, Portal Bayit and PW, found by search.
  */
 export type Group = 'auctioneers' | 'platforms' | 'sellers' | 'searches';
 export interface Unread { name: string; url: string; }

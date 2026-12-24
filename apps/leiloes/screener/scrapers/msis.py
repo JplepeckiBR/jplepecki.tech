@@ -129,7 +129,8 @@ def parse_detail(html: str, card: dict, source: str, base: str, auctioneer: str,
         x.city, x.neighbourhood = geo.locate(title)
         if not x.neighbourhood and x.city in ("", geo.RIO):
             x.city, x.neighbourhood = geo.locate(address, title)
-        x.matricula = fields.matricula(described) or fields.matricula(note)
+        # `described` ends at the first "LOTE", which may be the land's own name; the block is about this lot only.
+        x.matricula = fields.matricula(described) or fields.matricula(note) or fields.matricula(body)
         x.occupancy = text.occupancy(title, described, note)
         if x := complete(x, f"{described} {note}"[:3000], note):
             found.append(x)
