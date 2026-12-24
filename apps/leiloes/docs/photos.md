@@ -40,11 +40,13 @@ index), the city of Rio's map of door numbers, then Nominatim (1 request every 1
   "projetada", all their doors in that neighbourhood within a short walk.
 - A missing number is placed at a neighbour's door only between two known doors less than 150 m apart (up to 100 numbers
   away), or up to 30 numbers from the last one. In Rio the city's own door, where it has it, replaces that guess.
+- Neighbourhood borders cut streets: when the very number stands on the same street over the border, that door wins, or no
+  position is given if it is too far.
 - One address that ends up with two positions a walk apart uses neither.
 - A neighbourhood-level position never gets an aerial view or a Street View button.
 
 An independent review of the first version found about 60 listings on the wrong street, nearly all with names of this kind.
-These rules answer it, at a price: 57% of the open listings have a usable position, against 67% before.
+These rules answer it, at a price: 58% of the open listings have a usable position, against 67% before.
 
 **First version, checked against the city's own map of doors** (random addresses in Rio, 24 Dec 2026):
 
