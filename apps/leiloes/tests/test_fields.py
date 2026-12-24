@@ -245,3 +245,12 @@ def test_one_figure_for_ground_and_total_is_the_ground():
     x = Listing("s", "u", "Casa", kind="casa", area_total=100.0, area_land=100.0)
     fields.fill(x, "Área construída de 100 m² em terreno de 100 m².")
     assert x.area_total == 100.0
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("matrícula nº 93978-A do 8º Ofício", "93978-A"),
+    ("Matrícula 47.069-A Tipo Apartamento", "47069-A"),
+    ("matrícula 93978-RJ", "93978"),
+])
+def test_matricula_keeps_its_letter(text, expected):
+    assert fields.matricula(text) == expected

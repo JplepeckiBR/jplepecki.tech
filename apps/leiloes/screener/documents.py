@@ -189,14 +189,14 @@ def select(text: str, listing: Listing) -> tuple[str | None, bool]:
         own = set(matriculas_in(block))
         if len(own) > 1:
             continue
-        if (listing.matricula and listing.matricula in own) or _mentions(block, listing):
+        if (listing.matricula and listing.matricula.split("-")[0] in own) or _mentions(block, listing):
             chosen.append((text[start:end], own))
     # A long last block can mention this unit in passing. Once one block opens with this unit, a block that
     # opens with another is that one's; a block that opens with none (an appraiser's report) stays.
     opens = [_opening_unit(block, listing) for block, _ in chosen]
     if True in opens:
         chosen = [c for c, mine in zip(chosen, opens)
-                  if mine is not False or (listing.matricula and listing.matricula in c[1])]
+                  if mine is not False or (listing.matricula and listing.matricula.split("-")[0] in c[1])]
     if not chosen or len(set().union(*(own for _, own in chosen))) > 1:
         return None, True
     return " ".join(block for block, _ in chosen), True
@@ -867,7 +867,7 @@ _FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "par
 
 def apply(listing: Listing, found: dict, origin: str) -> list[str]:
     """Fill empty fields only; return the names filled."""
-    if origin == "matricula" and listing.matricula and found.get("matricula") not in (None, listing.matricula):
+    if origin == "matricula" and listing.matricula and found.get("matricula") not in (None, listing.matricula.split("-")[0]):
         return []  # a certificate for another property
     found = dict(found)
     # Round data must agree with what the page already says, or it is another lot or an older notice.

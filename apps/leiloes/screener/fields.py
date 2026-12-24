@@ -331,12 +331,12 @@ def fgts(text: str) -> bool | None:
 
 def matricula(text: str) -> str:
     for m in re.finditer(r"\bmatr(?:[íi]cula(?:d[oa]|s)?|\.)\s*(?:imobili[áa]ria\s*)?(?:do\s+im[óo]vel\s*:\s*)?(?:(?:de|sob)\s+)?(?:o\s+)?(?::\s*)?(?:n\.?[º°o]?\.?[\s:]*)?"
-                         r"(\d[\d.]{1,8}\d)(?![\d/]|-\d\d)", text, re.I):
+                         r"(\d[\d.]{1,8}\d(?:(?-i:-[A-Z])(?![\w-]))?)(?![\d/]|-\d\d)", text, re.I):
         if not re.search(r"leiloeir|jucer|juces|servidor|oficial\s+de\s+justi|avaliador|serventia|escriv",
                          text[max(0, m.start() - 70):m.start()], re.I):
-            digits = m.group(1).replace(".", "")
-            if len(digits) <= 7:
-                return digits
+            number_ = m.group(1).replace(".", "")  # "47069-A" is another registration than "47069"
+            if len(number_.split("-")[0]) <= 7:
+                return number_
     return ""
 
 

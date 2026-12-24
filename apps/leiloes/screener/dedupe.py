@@ -604,6 +604,9 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     for key in ("financing", "fgts"):
         put(key, first(key))
     put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
+    if number := record.get("matricula"):  # one source may drop the letter another keeps: "47069-A"
+        record["matricula"] = next((x.matricula for x in best if re.fullmatch(rf"{re.escape(number)}-[A-Z]", x.matricula)),
+                                   number)
     put("case_number", (_case_number(lead) if lead else "") or first("case_number", _case_number))
     # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
     pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
