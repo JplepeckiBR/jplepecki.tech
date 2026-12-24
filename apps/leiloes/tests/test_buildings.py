@@ -60,3 +60,19 @@ def test_survey_table_leaves_out_what_differs():
     door = lambda cl, np, n: {"cl": cl, "np": np, "num_pavimentos": n}  # noqa: E731
     doors = [door("1", "441", 12), door("1", "443", 4), door("1", "443", 6), door("2", "1", 3), door("1", "445", 400)]
     assert buildings_build.table(names, doors) == TABLE
+
+
+def test_a_street_name_that_repeats_needs_the_same_neighbourhood(monkeypatch):
+    monkeypatch.setattr(buildings, "city_table", lambda: {"rua conquista": None})
+    for street in ("Rua B, 200", "Rua Conquista, 200"):
+        a, b, c = (flat(street, neighbourhood=n) for n in ("Santa Cruz", "Santa Cruz", "Pavuna"))
+        a["built"] = 2010
+        assert buildings.attach([a, b, c], []) == 1 and b["built"] == 2010 and "built" not in c
+    assert buildings.place(flat("Rua B, 200")) is None
+
+
+def test_a_name_two_streets_share_has_no_storeys():
+    names = [{"cl": "1", "completo": "Rua Conquista"}, {"cl": "2", "completo": "Rua Conquista"}]
+    table = buildings_build.table(names, [{"cl": "1", "np": "5", "num_pavimentos": 4}])
+    assert table == {"rua conquista": None}
+    assert buildings.attach_storeys([flat("Rua Conquista, 5", neighbourhood="Pavuna")], table) == 0

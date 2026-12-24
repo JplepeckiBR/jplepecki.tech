@@ -102,3 +102,7 @@ def test_only_what_the_kind_can_have():
     assert facts.read(text, "apartamento") == {"bathrooms": 2, "floor": "3º andar", "built": 1990}
     assert facts.read(text, "casa") == {"bathrooms": 2, "built": 1990}
     assert facts.read(text, "terreno") == {}
+
+
+def test_a_waived_property_tax_is_not_a_cost():
+    assert facts.iptu(fold("Custos mensais IPTU 2026: R$ 188,55 (isento)")) is None

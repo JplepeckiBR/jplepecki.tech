@@ -36,6 +36,9 @@ def test_parking_said_without_a_number():
     assert fields.parking("a.serv, WC, sl, cozinha,1 vaga de garagem") == 1
     assert fields.parking("Vagas de garagem: 2 (conforme matrícula)") == 2
     assert fields.parking("portaria e vaga para visitantes") is None
+    assert fields.parking("Apartamento sem elevador e vaga de garagem") is None
+    assert fields.parking("imóvel não possui depósito e vaga de garagem") is None
+    assert fields.parking("o condomínio tem 84 apartamentos. Vagas: 84") is None
 
 
 def test_a_value_kept_from_a_failed_source_keeps_its_origin(tmp_path):

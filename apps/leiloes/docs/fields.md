@@ -18,17 +18,19 @@ Open homes (flats and houses) in the data of 24 December, 11:59 UTC: 5,157, of w
 | Parking | 2,173 | 2,173 | 200 | 200 |
 | Suites | 11 | 13 | 11 | 13 |
 | Bathrooms | 0 | 193 | 0 | 193 |
-| Year built | 0 | 473 | 0 | 113 |
-| Storeys of the building | 0 | 230 | 0 | 58 |
+| Year built | 0 | 472 | 0 | 113 |
+| Storeys of the building | 0 | 212 | 0 | 52 |
 | Floor | 0 | 15 | 0 | 15 |
-| IPTU a year | 0 | 4 | 0 | 4 |
+| IPTU a year | 0 | 3 | 0 | 3 |
 | Condo fee a month | 0 | 3 | 0 | 3 |
 | Apparent age | 0 | 1 | 0 | 1 |
 
 Bathrooms, condo fee and IPTU stay rare because the sources don't state them, not because the text goes unread:
 
 - **Caixa** (89% of homes) gives bedrooms and parking in its list, and for the rest only "WC". Of 111 of those homes that
-  PW Leilões also describes, 8 have two or three bathrooms, so "WC" is not taken as one.
+  PW Leilões also describes, 8 have two or three bathrooms, so "WC" in the list is not taken as one.
+- **Auctioneers that copy Caixa's detail page** (PW, Franco and others) do count: "2 quartos, WC, SL, COZINHA" for one and
+  "2 WCS" for more. There a lone "WC" is read as one bathroom, and most of the 193 values (about 160) come from that.
 - Notices usually give the unit's area and debts and nothing else; 324 of the 411 read cover several lots, and only the
   passage that names the property is used.
 - Fees found in notices are nearly always arrears. Those are debts, not the monthly charge.
@@ -42,7 +44,8 @@ The first source that states a fact wins, and `origin` in the data says which on
 3. The certificate (`matricula`): the year from any entry, floor and bathrooms only from the opening description.
 4. The valuation report (`laudo`).
 5. The building (`predio`): when papers of one flat give the year, the other flats at that street number get it, shown as
-   "do prédio". Used only when every flat that states a year agrees. Of 63 addresses with a stated year, 7 had two or
+   "do prédio". Used only when every flat that states a year agrees. Where the city has several streets of the same name (1,577 names, and any "Rua B"), the neighbourhood must
+   match too. Of 63 addresses with a stated year, 7 had two or
    more independent readings and all 7 agreed.
 
 The year is the stated one, or else the year of the occupancy permit (habite-se). A text that contradicts itself gives
@@ -50,8 +53,8 @@ nothing. No model reads anything: the rules reach what is there, and a small mod
 
 ## The city's open data
 
-- **Used: storeys of the building**, from "Número de porta" (Instituto Pereira Passos, data.rio, CC BY 4.0): 45,536
-  numbers with buildings in `data/predios.json`, rebuilt by hand with `python -m screener.buildings_build`. The survey
+- **Used: storeys of the building**, from "Número de porta" (Instituto Pereira Passos, data.rio, CC BY 4.0): 40,730
+  numbers with buildings in `data/predios.json`, rebuilt by hand with `python -m screener.buildings_build`. Street names that repeat in the city are left out. The survey
   rests on photographs of 2013 and later visits, so it is left out when the flat's number is higher than the building
   or the building was finished in 2013 or later. Shown as "Andares do prédio".
 - **Not available:** no open dataset found gives the year of construction, the number of units or the IPTU of one
@@ -64,8 +67,8 @@ Added to the model only if the back-test showed a lower error. None did.
 
 | Tried | Data | Median error before | After |
 |---|---|---|---|
-| Storeys, building not seen before | 5,195 ITBI sales | 17.4% | 16.6%, but 80% of errors within 33.3% became 33.6%, and a constant alone gives 17.1% |
-| Storeys, building seen before | 2,401 ITBI sales | 12.1% | 11.9%; a constant alone gives 11.7% |
+| Storeys, building not seen before | 4,574 ITBI sales | 17.2% | 16.5%, but the limit that holds 80% of the errors rose from 32.7% to 33.0%, and a constant alone gives 17.0% |
+| Storeys, building seen before | 2,118 ITBI sales | 12.0% | 11.8%; a constant alone gives 11.7% |
 | Bedrooms, beside size | 474 Caixa appraisals, in two halves | 15.1% and 17.9% | 14.8% and 18.8%, the same as size alone |
 | Age | 26 Caixa appraisals with a year | 14.3% and 25.9% | 14.9% and 24.8%: too few to tell |
 
@@ -85,6 +88,12 @@ had not seen the rules' answers) and compared:
 
 The excerpts of all 30 now run as a test. The rules were adjusted after this comparison, so the test guards against
 regressions and is not an error rate for new listings.
+
+## Independent review
+
+A second AI reader checked 105 values from ads and documents against their source text, drawn with its own random seed: none wrong, two doubtful.
+One was fixed (an IPTU marked "isento" was shown as a cost). The other is a house whose 4 spaces stay in the bank's use. The storeys
+have no second source to check against, only the flat's own number.
 
 ## Decisions
 

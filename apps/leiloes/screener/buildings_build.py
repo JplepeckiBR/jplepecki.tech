@@ -33,19 +33,20 @@ def rows(client, layer: str, where: str, fields: str) -> list[dict]:
 
 
 def table(names: list[dict], doors: list[dict]) -> dict:
-    """{street: {number: storeys}}. A number whose blocks differ, or a name that two streets share with different
-    figures there, is left out."""
+    """{street: {number: storeys}}. A number whose blocks differ is left out. A name that two streets share gets null:
+    the address alone does not say which one it is."""
     street = {r["cl"]: streets.key(r["completo"] or "") for r in names}
+    shared = {name for name, n in collections.Counter(street.values()).items() if n > 1}
     found = collections.defaultdict(set)
     for r in doors:
         name, number = street.get(r["cl"]), streets.door(r["np"])
-        if name and number and 0 < (r["num_pavimentos"] or 0) <= TALLEST:
+        if name and name not in shared and number and 0 < (r["num_pavimentos"] or 0) <= TALLEST:
             found[name, number].add(r["num_pavimentos"])
     out: dict = collections.defaultdict(dict)
     for (name, number), storeys in sorted(found.items()):
         if len(storeys) == 1:
             out[name][number] = storeys.pop()
-    return dict(out)
+    return dict(sorted((dict(out) | {name: None for name in shared if name}).items()))
 
 
 def main() -> None:
@@ -55,7 +56,7 @@ def main() -> None:
     found = table(names, doors)
     lines = ",\n".join(json.dumps(s, ensure_ascii=False) + ":" + json.dumps(n, separators=(",", ":")) for s, n in found.items())
     Path(buildings.STOREYS).write_text("{\n" + lines + "\n}\n", encoding="utf-8")
-    print(len(names), "stretches,", len(doors), "numbers read,", sum(map(len, found.values())), "kept")
+    print(len(names), "stretches,", len(doors), "numbers read,", sum(len(n) for n in found.values() if n), "kept")
 
 
 if __name__ == "__main__":

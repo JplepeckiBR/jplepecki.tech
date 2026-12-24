@@ -1,5 +1,6 @@
 """Facts of the building, found by street and number: the year in another flat's papers, the storeys in the city's survey."""
 import collections
+import functools
 import json
 import re
 from pathlib import Path
@@ -12,11 +13,28 @@ ORIGIN = "predio"
 SURVEYED = 2013  # a building finished later is not the one the survey saw
 
 
+# "Rua B", "Rua 12", "Rua Dezesseis": every other subdivision has one.
+_GENERIC = re.compile(r"^\S+ (?:projetada )?(?:\w{1,2}|\d+|um|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze"
+                      r"|deze\w+|dezoito|(?:vinte|trinta|quarenta|cinquenta)(?: e \w+)?|sem nome|projetada)$")
+
+
+@functools.cache
+def city_table() -> dict:
+    """{street: {number: storeys}} for Rio; a name that two or more streets share has null."""
+    return json.loads(STOREYS.read_text(encoding="utf-8"))
+
+
 def place(record: dict) -> tuple | None:
-    """City, street and number, or None when the address names no single building."""
+    """City, street and number, or None when the address names no single building. With the neighbourhood when the
+    city has several streets of that name."""
     address = record.get("address", "")
     city, street, number = market.key(record.get("city", "")), streets.of_address(address), streets.number_of(address)
-    return (city, street, number) if city and street and number and record.get("kind") in KINDS else None
+    if not (city and street and number) or record.get("kind") not in KINDS:
+        return None
+    if _GENERIC.match(street) or (record["city"] == geo.RIO and city_table().get(street, {}) is None):
+        hood = market.key(record.get("neighbourhood", ""))
+        return (city, street, number, hood) if hood else None
+    return (city, street, number)
 
 
 def attach(records: list[dict], known: list[dict] = ()) -> int:
@@ -49,15 +67,14 @@ def highest_unit(record: dict) -> int:
 
 def attach_storeys(records: list[dict], table: dict | None = None) -> int:
     """Add `storeys` to flats in the city of Rio, unless the flat itself shows the survey saw another building."""
-    if table is None:
-        table = json.loads(STOREYS.read_text(encoding="utf-8"))
+    table = city_table() if table is None else table
     filled = 0
     for r in records:
         r.pop("storeys", None)
         where = place(r)
         if not where or r.get("city") != geo.RIO or r.get("built", 0) >= SURVEYED:
             continue
-        storeys = table.get(where[1], {}).get(where[2])
+        storeys = (table.get(where[1]) or {}).get(where[2])
         floor = re.match(r"(\d+)º", r.get("floor", ""))
         if storeys and max(highest_unit(r), int(floor[1]) if floor else 0) <= storeys + 1:  # some count from the ground floor
             r["storeys"] = storeys

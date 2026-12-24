@@ -196,7 +196,9 @@ def condo_fee(folded: str) -> float | None:
 
 
 def iptu(folded: str) -> float | None:
-    """The property tax, reais a year. Never arrears, nor a figure whose period is not stated."""
+    """The property tax, reais a year. Never arrears, nor a figure whose period is not stated, nor one waived."""
+    if re.search(r"\biptu\b[^.;]{0,40}\(?\bisent[oa]\b", folded):
+        return None
     return _charges(folded, _TAX, 20, 500_000)
 
 
