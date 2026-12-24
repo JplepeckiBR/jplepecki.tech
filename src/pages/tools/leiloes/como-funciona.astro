@@ -121,7 +121,7 @@ const steps = [
     from: r.marketValue - all.slice(0, i + 1).reduce((sum, [, v]) => sum + (v as number), 0),
     kind: 'cost',
   })),
-  { label: r.profit >= 0 ? 'Lucro estimado' : 'Prejuízo estimado', value: Math.abs(r.profit), from: Math.min(0, r.profit), kind: 'profit' },
+  { label: r.profit >= 0 ? 'Lucro estimado' : 'Prejuízo estimado', value: Math.abs(r.profit), from: Math.min(0, r.profit), kind: r.profit >= 0 ? 'profit' : 'loss' },
 ];
 const low = Math.min(0, r.profit);
 const scale = 296 / (Math.max(r.marketValue, r.totalCost) - low);
@@ -222,7 +222,7 @@ const toc = [
           <source src={video} type="video/mp4" />
           <track kind="captions" src={videoCaptions} srclang="pt-BR" label="Português" />
         </video>
-        <p class="lx-meta">Os números são do dia da gravação e mudam. Estimativa não é garantia.</p>
+        <p class="lx-meta">Os números são do dia da gravação e mudam. O vídeo usa reforma de R$ 1.200 por m², o padrão daquele dia. Hoje o padrão é {brl(DEFAULTS.renovationPerM2)}, então os lances máximos na tela são menores. Estimativa não é garantia.</p>
         <p><a class="lx-link" href={videoWide}>Ver na horizontal, para computador ou TV</a></p>
       </section>
 
@@ -380,7 +380,7 @@ const toc = [
           {steps.map((s, i) => (
             <g transform={`translate(0 ${i * 46})`}>
               <text x="2" y="15" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.label}</text>
-              <text x="298" y="15" text-anchor="end" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.kind === 'cost' ? '− ' : ''}{brl(s.value)}</text>
+              <text x="298" y="15" text-anchor="end" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.kind === 'cost' || s.kind === 'loss' ? '− ' : ''}{brl(s.value)}</text>
               <rect x={bar(s).x} y="22" width={bar(s).width} height="16" class={`cf-bar cf-bar--${s.kind}`} />
             </g>
           ))}
@@ -497,6 +497,7 @@ const toc = [
   .cf-bar--total { fill: var(--text-on-paper); }
   .cf-bar--cost { fill: #a5653a; }
   .cf-bar--profit { fill: #1d5a3c; }
+  .cf-bar--loss { fill: #a3261c; }
 
   .cf-video { display: block; width: 100%; max-width: 360px; height: auto; border: 1px solid var(--dnp); background: var(--ink); }
 
