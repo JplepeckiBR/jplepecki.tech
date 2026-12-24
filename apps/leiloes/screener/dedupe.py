@@ -399,8 +399,8 @@ def _same_headline(a: Item, b: Item) -> bool:
 
 
 def _one_building(a: Item, b: Item) -> bool:
-    """A house one site calls a flat or a building: one case, street number, area and minimum, and no unit."""
-    return bool(len(a.case) == 20 and a.case == b.case and a.number and a.number == b.number and _same_street(a, b)
+    """A house one site calls a flat or a building: one street number, area and minimum, no unit, no other case."""
+    return bool(a.source != b.source and not (a.case and b.case and a.case != b.case) and a.number and a.number == b.number and _same_street(a, b)
                 and not a.units and not b.units and _same_area(a, b, 0.001) and "garagem" not in (a.x.kind, b.x.kind)
                 and {a.x.price_1, a.x.price_2} & {b.x.price_1, b.x.price_2} - {None})
 
