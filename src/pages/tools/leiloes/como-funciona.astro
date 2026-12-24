@@ -144,7 +144,7 @@ const path = [
   { title: '1. Os sites', lines: ['Leiloeiros, Caixa, bancos e', 'sindicato dos leiloeiros'] },
   { title: '2. Leitura, todo dia', lines: ['Páginas de cada imóvel e, quando', 'dá, o edital em PDF'] },
   { title: '3. Juntar os repetidos', lines: ['Um imóvel vira um cartão só,', 'com todas as fontes'] },
-  { title: '4. Preço de mercado', lines: ['Preço por m² da rua ou do', 'bairro, para o mesmo tipo'] },
+  { title: '4. Preço de mercado', lines: ['Preço por m² do prédio, rua', 'ou bairro, do mesmo tipo'] },
   { title: '5. A página', lines: ['A conta do retorno é feita no', 'seu aparelho'] },
 ];
 
@@ -166,7 +166,7 @@ const fields = [
     ['“anúncio”, “edital”, “matrícula”', 'Etiqueta ao lado do dado: diz de onde ele veio. Sem etiqueta, veio do anúncio.'],
   ] },
   { title: 'A estimativa', ids: ['retorno', 'lance_maximo', 'confianca', 'itbi', 'registro'], more: [
-    ['Valor de mercado', 'Preço por m² da rua ou do bairro, vezes a área.'],
+    ['Valor de mercado', 'Preço por m² do prédio, da rua ou do bairro, vezes a área.'],
     ['Premissa', 'Número que nós escolhemos porque o anúncio não diz. Dá para mudar.'],
   ] },
 ];
@@ -418,9 +418,9 @@ const toc = [
         <h3>A confiança</h3>
         <p>Diz se os <b>dados de entrada</b> são bons. Não diz se o negócio é bom.</p>
         <dl class="cf-dl">
-          <div><dt>Alta</dt><dd>30 ou mais imóveis comparáveis do bairro (ou preço da rua ou da faixa de tamanho, sem preços muito espalhados), área privativa conhecida e valor estimado perto da avaliação.</dd></div>
-          <div><dt>Média</dt><dd>De 10 a 29 comparáveis, ou fonte que não diz quantos são; imóvel sem avaliação; vendas com preços muito diferentes entre si; preço da cidade e não do bairro; casa sem área privativa; terreno ou comercial; valor estimado mais de 1,3 vez a avaliação, ou abaixo de 0,7; de 5 a 9 imóveis à venda no mesmo endereço.</dd></div>
-          <div><dt>Baixa</dt><dd>Menos de 10 comparáveis; só uma fração, a posse ou direitos à venda; apartamento ou loja sem área privativa; área muito diferente da típica; terreno avaliado pelo preço da cidade; imóvel sem avaliação e sem preço do bairro; preço de uma região ampla; fontes que divergem sobre a área; valor estimado mais de 1,6 vez a avaliação, ou menos de um terço dela; 10 ou mais imóveis à venda no mesmo endereço; retorno acima de 200%.</dd></div>
+          <div><dt>Alta</dt><dd>30 ou mais imóveis comparáveis do bairro, ou preço do prédio, da rua ou da faixa de tamanho (8 ou mais vendas); sem preços muito espalhados nem um prédio dominante; área privativa conhecida e valor estimado perto da avaliação.</dd></div>
+          <div><dt>Média</dt><dd>De 10 a 29 comparáveis, ou fonte que não diz quantos são; imóvel sem avaliação; vendas com preços muito diferentes entre si; um prédio com mais da metade das vendas usadas; preço da cidade e não do bairro; casa sem área privativa; terreno ou comercial; valor estimado mais de 1,3 vez a avaliação, ou abaixo de 0,7; de 5 a 9 imóveis à venda no mesmo endereço.</dd></div>
+          <div><dt>Baixa</dt><dd>Menos de 10 comparáveis (no preço do bairro ou da cidade); sem avaliação e com preço de prédio, rua ou faixa acima de 1,5 vez o do bairro; só uma fração, a posse ou direitos à venda; apartamento ou loja sem área privativa; área muito diferente da típica; terreno avaliado pelo preço da cidade; imóvel sem avaliação e sem preço do bairro; preço de uma região ampla; fontes que divergem sobre a área; valor estimado mais de 1,6 vez a avaliação, ou menos de um terço dela; 10 ou mais imóveis à venda no mesmo endereço; retorno acima de 200%.</dd></div>
         </dl>
         <p>Por cautela, o valor de mercado nunca passa de 1,2 vez a avaliação. Quando esse limite entra em ação, a ferramenta avisa.</p>
         <p>Sem área, sem preço ou sem preço de referência, não há estimativa.</p>
@@ -441,7 +441,7 @@ const toc = [
         <ul>
           <li>A lista da Caixa não informa se o imóvel está ocupado nem a data do leilão. E a Caixa é a maior parte dos imóveis desta página: confira cada um no site dela.</li>
           <li>O estado real do imóvel. Ninguém visitou.</li>
-          <li>Vista, andar e conservação. No Rio, o preço de apartamento e casa é o da rua quando há vendas bastantes; nos outros casos, do bairro (ou da cidade).</li>
+          <li>Vista, andar e conservação. No Rio, o preço de apartamento e casa é o do prédio ou da rua (só apartamento) quando há vendas bastantes; nos outros casos, do bairro (ou da cidade).</li>
           <li>Preço pedido não é preço de venda. Médias publicadas podem estar velhas.</li>
           <li>Imposto sobre o ganho na venda, laudêmio e foro (comuns na orla), juros de financiamento, advogado e aluguel não entram na conta.</li>
           <li>A prefeitura pode cobrar o ITBI sobre um valor maior que o lance.</li>

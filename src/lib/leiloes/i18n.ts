@@ -399,6 +399,7 @@ const pt = {
   reg_lookEdital: 'Procurar no edital',
   reg_lookListing: 'Procurar no anúncio',
   reg_findOffice: 'Descobrir o cartório',
+  level_predio: 'do prédio',
   level_rua: 'da rua',
   level_faixa: 'do bairro, para este tamanho',
 };
@@ -803,6 +804,7 @@ const en: Record<Key, string> = {
   reg_lookEdital: 'Look in the auction notice',
   reg_lookListing: 'Look on the listing',
   reg_findOffice: 'Find the registry office',
+  level_predio: 'for the building',
   level_rua: 'for the street',
   level_faixa: 'for the neighbourhood, at this size',
 };
@@ -830,6 +832,10 @@ const REASONS: [RegExp, string][] = [
   [/^Pela mediana valeria (.+?), (.+?) vezes a avaliação\. A conta usa no máximo 1,2 vez a avaliação: (.+)\.$/, 'At the median it would be worth $1, $2 times the appraisal. The estimate uses at most 1.2 times the appraisal: $3.'],
   [/^A mediana dá menos de um terço da avaliação.*$/, 'The median gives under a third of the appraisal: check the data.'],
   [/^A mediana fica bem abaixo da avaliação \((.+) vez\)\.$/, 'The median is well below the appraisal ($1 times).'],
+  [/^(\d+) imóveis à venda no mesmo endereço: tantos de uma vez.*$/, '$1 lots on sale at the same address: so many at once may not fetch the price of earlier sales.'],
+  [/^Sem avaliação, e o preço de referência é (.+?) vezes a mediana do bairro\.$/, 'No appraisal, and the reference price is $1 times the neighbourhood median.'],
+  [/^Um só prédio tem mais da metade das vendas usadas na referência\.$/, 'A single building has more than half of the sales behind the reference.'],
+  [/^(\d+) imóveis comparáveis do mesmo tipo no prédio, área conhecida.*$/, '$1 comparable properties of the same type in the building, a known area, and a value in line with the appraisal.'],
   [/^(\d+) imóveis à venda no mesmo endereço: a mediana da rua.*$/, '$1 lots on sale at the same address: the street median may not represent this building.'],
   [/^(\d+) imóveis à venda no mesmo endereço.*$/, '$1 lots on sale at the same address: the neighbourhood median may not represent this building.'],
   [/^Preços muito diferentes entre si: metade das vendas vai de (.+?) a (.+?) por m²\.$/, 'Prices differ a lot: half of the sales fall between $1 and $2 per m².'],

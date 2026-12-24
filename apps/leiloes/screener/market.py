@@ -20,10 +20,12 @@ _ALIASES = {
     "braz de pina": "bras de pina",
     "imperial de sao cristovao": "sao cristovao",
 }
-_FIELDS = ("ppm2", "n", "level", "source", "ref", "basis", "url", "area", "p25", "p75")
+_FIELDS = ("ppm2", "n", "level", "source", "ref", "basis", "url", "area", "p25", "p75", "dominated")
 # Upper limit, in m², of each size band; the last band is open. Chosen by backtest (docs/market.md).
 BANDS = (45, 70, 100, 150, 220)
 NARROW_KINDS = ("apartamento", "casa")
+# Street and building figures did not help houses in the backtest, so only flats have them.
+STREET_KINDS = ("apartamento",)
 
 
 def band(area: float) -> int:
@@ -52,8 +54,24 @@ def load_narrow(path: Path = TABLE) -> dict:
     return json.loads(path.read_text(encoding="utf-8")).get("narrow", {})
 
 
+def load_buildings(path: Path = TABLE) -> dict:
+    """Medians of single buildings of the city of Rio; see market_build.itbi_buildings."""
+    return json.loads(path.read_text(encoding="utf-8")).get("buildings", {})
+
+
+# A building whose sales sit under this share of the neighbourhood's median is mostly transfers that are not market
+# sales (seen next to normal ones, at a third of the price), so its own figure is not used.
+BUILDING_FLOOR = 0.5
+
+
+def own_building(buildings: dict, neighbourhood: str, street: str, number: str, hood_ppm2: float) -> list | None:
+    """[ppm2, n, median m², p25, p75] of the listing's own building, where it has a usable figure."""
+    v = buildings.get(neighbourhood, {}).get(street, {}).get(number) if street and number else None
+    return v if v and v[0] >= BUILDING_FLOOR * hood_ppm2 else None
+
+
 def narrowest(groups: dict, street: str, area: float | None) -> tuple[str, list] | None:
-    """(level, [ppm2, n, median m², p25, p75]) of the best group of one neighbourhood and type, narrower than the whole.
+    """(level, [ppm2, n, median m², p25, p75, and 1 when one building dominates]) of the best group of one neighbourhood and type, narrower than the whole.
 
     In order: the street at this size, the street, the size band of the neighbourhood.
     """
@@ -65,7 +83,7 @@ def narrowest(groups: dict, street: str, area: float | None) -> tuple[str, list]
 
 
 def find(index: dict, city: str, neighbourhood: str, kind: str, street: str = "", area: float | None = None,
-         narrow: dict | None = None) -> dict | None:
+         narrow: dict | None = None, buildings: dict | None = None, number: str = "") -> dict | None:
     c, b = key(city), key(neighbourhood)
     if not c:
         return None
@@ -75,10 +93,16 @@ def find(index: dict, city: str, neighbourhood: str, kind: str, street: str = ""
         return None
     m = {f: e[f] for f in _FIELDS if f in e}
     # Narrower figures come from the same registry as the neighbourhood's, so only replace a figure of that registry.
-    if narrow and c == "rio de janeiro" and e["basis"] == "transaction":
-        if found := narrowest(narrow.get(b, {}).get(kind, {}), street, area):
-            level, (ppm2, n, typical, p25, p75) = found
-            m.update(level=level, ppm2=ppm2, n=n, area=typical, p25=p25, p75=p75)
+    if narrow is not None and c == "rio de janeiro" and e["basis"] == "transaction":
+        street = street if kind in STREET_KINDS else ""
+        own = own_building(buildings or {}, b, street, number, e["ppm2"])
+        found = ("predio", own) if own else narrowest(narrow.get(b, {}).get(kind, {}), street, area)
+        if found:
+            level, (ppm2, n, typical, p25, p75, *dominated) = found
+            m.update(level=level, ppm2=ppm2, n=n, area=typical, p25=p25, p75=p75, ppm2_hood=e["ppm2"])
+            m.pop("dominated", None)
+            if dominated:
+                m["dominated"] = True
     return m
 
 
@@ -95,12 +119,13 @@ def building(r: dict) -> tuple | None:
 
 def attach(records: list[dict]) -> None:
     """Add `market` to records in the data contract's format, where a fair reference exists."""
-    index, narrow = load(), load_narrow()
+    index, narrow, buildings = load(), load_narrow(), load_buildings()
     lots = collections.Counter(building(r) for r in records)
     for r in records:
         area = r.get("area_private") or r.get("area_total")
-        street = streets.of_address(r.get("address", ""))
-        if m := find(index, r.get("city", ""), r.get("neighbourhood", ""), r.get("kind", ""), street, area, narrow):
+        address = r.get("address", "")
+        if m := find(index, r.get("city", ""), r.get("neighbourhood", ""), r.get("kind", ""), streets.of_address(address),
+                     area, narrow, buildings, streets.number_of(address)):
             b = building(r)
             if b and lots[b] >= CROWDED:
                 m["units"] = lots[b]

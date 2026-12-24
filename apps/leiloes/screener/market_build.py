@@ -5,6 +5,7 @@
 Only medians and counts are stored. See docs/market.md.
 """
 import argparse
+import bisect
 import collections
 import datetime
 import json
@@ -33,6 +34,13 @@ BOUNDS = {"apartamento": (800, 150_000), "casa": (500, 150_000), "terreno": (100
 
 # Below this, a street or size-band median is neither published nor used (see docs/market.md, backtest).
 MIN_NARROW = 8
+
+# One building (street number) counts as at most this many sales in any median, however many it had.
+BUILDING_CAP = 3
+# A street figure needs sales at this many different street numbers.
+MIN_BUILDINGS = 3
+# A group where one building has more than this share of the sales, before the cap, is marked as dominated.
+DOMINATED = 0.5
 
 # 2. Asking-price medians by neighbourhood and type, published under CC BY 4.0.
 ACB = "https://acorridadosbairros.com.br/rj/{}/"
@@ -89,10 +97,18 @@ def hood_name(bairro: str) -> str:
 
 
 def itbi_sales(rows: list[dict]) -> list[tuple]:
-    """(month number, neighbourhood, kind, R$/m², m², street key) of each usable transfer."""
+    """(month number, neighbourhood, kind, R$/m², m², street key, street number) of each usable transfer.
+
+    Rows equal in every column are one transfer listed twice (same unit, value and month).
+    """
     sales = []
     plots = collections.Counter()
+    seen = set()
     for r in rows:
+        row = tuple(r.values())
+        if row in seen:
+            continue
+        seen.add(row)
         kind = ITBI_KINDS.get(r["ds_imovel_tipologia"])
         whole = re.fullmatch(r"0?100([,.]0*)?", str(r["parte_transferida"]).strip())
         if not kind or not whole or not r["bairro"] or not r["vl_declarado"] or not r["area"]:
@@ -104,9 +120,10 @@ def itbi_sales(rows: list[dict]) -> list[tuple]:
             plots[plot] += 1
         low, high = BOUNDS[kind]
         if low <= ppm2 <= high:
-            sales.append((month, r["bairro"], kind, ppm2, float(r["area"]), streets.key(r["logradouro"] or ""), plot))
+            sales.append((month, r["bairro"], kind, ppm2, float(r["area"]), streets.key(r["logradouro"] or ""),
+                          str(r["numero"] or "").strip(), plot))
     # One plot sold many times is a building being sold off in fractions, not land.
-    return [s[:6] for s in sales if not (s[2] == "terreno" and plots[s[6]] > 1)]
+    return [s[:7] for s in sales if not (s[2] == "terreno" and plots[s[7]] > 1)]
 
 
 def recent(values: list[tuple], last: int, first: int, min_n: int) -> tuple[int, list[tuple]]:
@@ -117,7 +134,41 @@ def recent(values: list[tuple], last: int, first: int, min_n: int) -> tuple[int,
     return last - first + 1, values
 
 
-def itbi_entries(sales: list[tuple], url: str) -> list[dict]:
+def building(s: tuple) -> tuple:
+    """The building a sale is in: neighbourhood, street, number. A sale without a number is a building of its own."""
+    return (s[1], s[5], s[6]) if s[5] and s[6] not in ("", "0") else (id(s),)
+
+
+def quartiles(pairs: list[tuple]) -> tuple:
+    """p25, median, p75 of (value, weight) pairs; with every weight 1 this is statistics.quantiles."""
+    pairs = sorted(pairs)
+    total = sum(w for _, w in pairs) + 1
+    positions, before = [], 0.0
+    for _, w in pairs:
+        positions.append((before + (w + 1) / 2) / total)
+        before += w
+    out = []
+    for q in (0.25, 0.5, 0.75):
+        i = bisect.bisect_left(positions, q)
+        if i == 0 or i == len(pairs):
+            out.append(pairs[min(i, len(pairs) - 1)][0])
+            continue
+        share = (q - positions[i - 1]) / (positions[i] - positions[i - 1])
+        out.append(pairs[i - 1][0] + share * (pairs[i][0] - pairs[i - 1][0]))
+    return tuple(out)
+
+
+def summarise(sample: list[tuple], cap: int | None = BUILDING_CAP) -> dict:
+    """p25, median and p75 of R$/m², the typical m², and whether one building dominates the group."""
+    counts = collections.Counter(building(s) for s in sample)
+    weights = [min(1.0, cap / counts[building(s)]) if cap else 1.0 for s in sample]
+    p25, median, p75 = quartiles([(s[3], w) for s, w in zip(sample, weights)])
+    return {"p25": p25, "median": median, "p75": p75,
+            "area": quartiles([(s[4], w) for s, w in zip(sample, weights)])[1],
+            "buildings": len(counts), "dominated": max(counts.values()) > DOMINATED * len(sample)}
+
+
+def itbi_entries(sales: list[tuple], url: str, cap: int | None = BUILDING_CAP) -> list[dict]:
     """Median R$/m² per neighbourhood and type over the latest 12 months (all months when that is too few)."""
     first, last = min(s[0] for s in sales), max(s[0] for s in sales)
     ref = f"{last // 12}-{last % 12 + 1:02d}"
@@ -127,45 +178,73 @@ def itbi_entries(sales: list[tuple], url: str) -> list[dict]:
     out = []
     for (bairro, kind), values in sorted(groups.items()):
         months, sample = recent(values, last, first, MIN_N)
-        picked = [v[3] for v in sample]
-        if len(picked) < MIN_N:
+        if len(sample) < MIN_N:
             continue
-        p25, median, p75 = statistics.quantiles(picked, n=4)
+        stats = summarise(sample, cap)
+        p25, median, p75 = stats["p25"], stats["median"], stats["p75"]
         if kind == "terreno" and p75 > 4 * p25:  # too scattered to mean anything
             continue
-        out.append(entry("Rio de Janeiro", hood_name(bairro), kind, median, len(picked), "transaction", ITBI_NAME, ref,
-                         url, area=round(statistics.median(v[4] for v in sample)), months=months, p25=round(p25),
-                         p75=round(p75)))
+        out.append(entry("Rio de Janeiro", hood_name(bairro), kind, median, len(sample), "transaction", ITBI_NAME, ref,
+                         url, area=round(stats["area"]), months=months, p25=round(p25), p75=round(p75),
+                         dominated=stats["dominated"] or None))
     return out
 
 
-def itbi_narrow(sales: list[tuple], min_n: int = MIN_NARROW) -> dict:
-    """Medians narrower than the neighbourhood, for flats and houses: by street, by size band, and by both.
+def itbi_narrow(sales: list[tuple], min_n: int = MIN_NARROW, cap: int | None = BUILDING_CAP,
+                min_buildings: int = MIN_BUILDINGS) -> dict:
+    """Medians narrower than the neighbourhood: by size band for flats and houses; for flats also by street and both.
 
     {neighbourhood key: {kind: {street key or "": {band number or "": [ppm2, n, median m², p25, p75]}}}}
-    Street "" is the whole neighbourhood, band "" every size. Groups under `min_n` sales are left out.
+    Street "" is the whole neighbourhood, band "" every size. A sixth element 1 marks a dominated group. Groups under
+    `min_n` sales are left out, and so are street groups with fewer than `min_buildings` street numbers.
     """
     first, last = min(s[0] for s in sales), max(s[0] for s in sales)
     groups = collections.defaultdict(list)
     for s in sales:
-        _, bairro, kind, _, area, street = s
+        _, bairro, kind, _, area, street, _ = s
         if kind not in market.NARROW_KINDS:
             continue
         hood, band = market.key(hood_name(bairro)), str(market.band(area))
-        for group in ((street, ""), (street, band), ("", band)):
-            if group != ("", "") and (group[0] or group == ("", band)):
-                groups[(hood, kind) + group].append(s)
+        groups[hood, kind, "", band].append(s)
+        if street and kind in market.STREET_KINDS:
+            groups[hood, kind, street, ""].append(s)
+            groups[hood, kind, street, band].append(s)
     out: dict = {}
     for (hood, kind, street, band), values in sorted(groups.items()):
         _, sample = recent(values, last, first, min_n)
         if len(sample) >= min_n:
-            p25, median, p75 = statistics.quantiles([v[3] for v in sample], n=4)
-            stats = [round(median), len(sample), round(statistics.median(v[4] for v in sample)), round(p25), round(p75)]
+            s = summarise(sample, cap)
+            if street and s["buildings"] < min_buildings:
+                continue
+            stats = [round(s["median"]), len(sample), round(s["area"]), round(s["p25"]), round(s["p75"])]
+            if s["dominated"]:
+                stats.append(1)
             out.setdefault(hood, {}).setdefault(kind, {}).setdefault(street, {})[band] = stats
     return out
 
 
-def write(path: Path, built: str, entries: list[dict], narrow: dict) -> None:
+def itbi_buildings(sales: list[tuple], min_n: int = MIN_NARROW) -> dict:
+    """Median of the flats sold at one street number: {neighbourhood key: {street key: {number: [as itbi_narrow]}}}.
+
+    No cap here: the figure is about that building only. Buildings under `min_n` sales are left out.
+    """
+    first, last = min(s[0] for s in sales), max(s[0] for s in sales)
+    groups = collections.defaultdict(list)
+    for s in sales:
+        _, bairro, kind, _, _, street, number = s
+        if kind in market.STREET_KINDS and street and (number := streets.door(number)):
+            groups[market.key(hood_name(bairro)), street, number].append(s)
+    out: dict = {}
+    for (hood, street, number), values in sorted(groups.items()):
+        _, sample = recent(values, last, first, min_n)
+        if len(sample) >= min_n:
+            s = summarise(sample, None)
+            out.setdefault(hood, {}).setdefault(street, {})[number] = [
+                round(s["median"]), len(sample), round(s["area"]), round(s["p25"]), round(s["p75"])]
+    return out
+
+
+def write(path: Path, built: str, entries: list[dict], narrow: dict, buildings: dict) -> None:
     """One entry per line, and one line per street, so that a monthly rebuild has a readable diff."""
     def dump(v):
         return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
@@ -176,8 +255,10 @@ def write(path: Path, built: str, entries: list[dict], narrow: dict) -> None:
             dump(kind) + ":{\n" + ",\n".join(f"{dump(s)}:{dump(v)}" for s, v in by_street.items()) + "}"
             for kind, by_street in kinds.items()) + "}"
         for hood, kinds in narrow.items())
+    towers = ",\n".join(f"{dump(hood)}:{{\n" + ",\n".join(f"{dump(s)}:{dump(v)}" for s, v in by_street.items()) + "}"
+                        for hood, by_street in buildings.items())
     path.write_text(f'{{"built": "{built}", "bands": {dump(list(market.BANDS))}, "entries": [\n{lines}\n],\n'
-                    f'"narrow": {{\n{hoods}\n}}}}\n', encoding="utf-8")
+                    f'"narrow": {{\n{hoods}\n}},\n"buildings": {{\n{towers}\n}}}}\n', encoding="utf-8")
 
 
 # The aggregator's neighbourhood list includes addresses and other cities taken from badly filled ads.
@@ -265,7 +346,7 @@ def main() -> None:
     entries += fipezap_entries(report, yyyymm, url)
 
     narrow = itbi_narrow(sales)
-    write(Path(args.out), datetime.date.today().isoformat(), entries, narrow)
+    write(Path(args.out), datetime.date.today().isoformat(), entries, narrow, itbi_buildings(sales))
     print(len(entries), "entries", dict(collections.Counter((e["source"], e["kind"]) for e in entries)))
 
 

@@ -216,9 +216,13 @@ export function estimate(listing: Listing, settings: Settings): Estimate | null 
 // From this (p75 − p25) / median on, the backtest's error is about twice the typical one (docs/market.md).
 export const WIDE_SPREAD = 0.5;
 
+// With no appraisal to check it, a narrow figure this many times the neighbourhood's median is not trusted.
+export const FAR_ABOVE_HOOD = 1.5;
+
 const reais = (v: number) => `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
 
 const COMPARABLES: Partial<Record<NonNullable<Listing['market']>['level'], string>> = {
+  predio: 'no prédio',
   rua: 'na rua',
   faixa: 'no bairro e de tamanho parecido',
 };
@@ -232,7 +236,7 @@ function judge(l: Listing, area: { m2: number; exact: boolean }, reference: numb
   const flags = new Set(l.flags ?? []);
   // A street or size-band figure is one of the neighbourhood, only narrower. It is published from 8 sales on, and
   // the backtest's error does not fall with more of them, so the thresholds on the count do not apply to it.
-  const narrow = m.level === 'rua' || m.level === 'faixa';
+  const narrow = m.level === 'predio' || m.level === 'rua' || m.level === 'faixa';
   const local = narrow || m.level === 'bairro';
   const median = m.level === 'rua' ? 'a mediana da rua' : 'a mediana do bairro';
 
@@ -244,12 +248,19 @@ function judge(l: Listing, area: { m2: number; exact: boolean }, reference: numb
 
   if (m.units)
     (m.units >= 10 ? low : mid).push(
-      `${m.units} imóveis à venda no mesmo endereço: ${median} pode não representar este prédio.`,
+      m.level === 'predio'
+        ? `${m.units} imóveis à venda no mesmo endereço: tantos de uma vez podem não alcançar o preço das vendas anteriores.`
+        : `${m.units} imóveis à venda no mesmo endereço: ${median} pode não representar este prédio.`,
     );
 
   let capped = '';
   if (!l.appraisal) {
     (local ? mid : low).push('Sem avaliação para conferir o valor estimado.');
+    const times = m.ppm2_hood ? m.ppm2 / m.ppm2_hood : 0;
+    if (times > FAR_ABOVE_HOOD)
+      low.push(
+        `Sem avaliação, e o preço de referência é ${times.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} vezes a mediana do bairro.`,
+      );
   } else {
     const times = reference / l.appraisal;
     const shown = times.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -283,6 +294,8 @@ function judge(l: Listing, area: { m2: number; exact: boolean }, reference: numb
   // Measured on registered sales only.
   if (m.basis === 'transaction' && m.p25 && m.p75 && (m.p75 - m.p25) / m.ppm2 > WIDE_SPREAD)
     mid.push(`Preços muito diferentes entre si: metade das vendas vai de ${reais(m.p25)} a ${reais(m.p75)} por m².`);
+
+  if (m.dominated) mid.push('Um só prédio tem mais da metade das vendas usadas na referência.');
 
   if (m.n === undefined) mid.push('A fonte não informa quantos imóveis entraram na média.');
   else if (narrow) {

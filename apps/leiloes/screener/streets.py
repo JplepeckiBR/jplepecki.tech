@@ -54,3 +54,22 @@ def of_address(address: str) -> str:
     # A trailing number is the door number, unless it is all the name there is ("Rua 5").
     name = re.sub(r"^(\S+\s+\S.*?)\s+\d[\d.]*[a-z]?\s*$", r"\1", name.strip(" ."))
     return key(name)
+
+
+def door(number: str) -> str:
+    """A street number in comparable form ("1.117" is "1117"), "" when there is none."""
+    n = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", str(number or "")).strip()
+    m = re.match(r"0*([1-9]\d*)", n)
+    return m[1] if m else ""
+
+
+def number_of(address: str) -> str:
+    """The street number in a listing's address, "" when there is none."""
+    n = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text.norm(address))
+    cut = _AFTER_NAME.search(n)
+    if cut:
+        # The number follows the name: ", 54", ", n. 54", "no 54". Anything else there is not a door number.
+        m = re.match(r"[\s,;]*(?:(?:n|no|num|numero)\b\s*[.º°]*\s*)?(\d+)", n[cut.start():])
+    else:
+        m = re.match(r"\S+\s+\S.*?\s+(\d+)[a-z]?\s*$", n.strip(" ."))
+    return door(m[1]) if m else ""

@@ -199,3 +199,15 @@ test('a street or size-band figure is at least as good as a neighbourhood one', 
   assert.match(wide.confidenceReasons[0], /Preços muito diferentes/);
   assert.equal(at('rua', { p25: 10_000, p75: 15_000 }).confidence, 'alta');
 });
+
+test('a narrow figure far above the neighbourhood needs an appraisal, and a dominated group is never alta', () => {
+  const market = { ppm2: 30_000, ppm2_hood: 18_000, n: 20, level: 'rua' as const, source: 'teste', ref: '2026-11', basis: 'transaction' as const };
+  const bare = estimate({ ...base, appraisal: undefined, price: 1_500_000, market }, DEFAULTS)!;
+  assert.equal(bare.confidence, 'baixa');
+  assert.ok(bare.confidenceReasons.some((r) => r.includes('vezes a mediana do bairro')));
+  const near = estimate({ ...base, appraisal: undefined, price: 1_500_000, market: { ...market, ppm2_hood: 25_000 } }, DEFAULTS)!;
+  assert.equal(near.confidence, 'media');
+  const sound = { ...base, appraisal: 2_400_000, price: 1_500_000, market };
+  assert.equal(estimate(sound, DEFAULTS)!.confidence, 'alta');
+  assert.equal(estimate({ ...sound, market: { ...market, dominated: true } }, DEFAULTS)!.confidence, 'media');
+});
