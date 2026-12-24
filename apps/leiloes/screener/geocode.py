@@ -596,10 +596,13 @@ def _nearest(doors: list[tuple], number: int) -> dict | None:
 
 def _short(points: list[tuple]) -> dict | None:
     """The middle of a street's line, when all of it is near."""
-    if not points or not _together(points, SHORT_STREET):
+    if not points:
         return None
-    middle = _middle(points)
-    return _position(min(points, key=lambda p: metres(middle, p)), "rua", "rio")
+    ys, xs = [p[0] for p in points], [p[1] for p in points]
+    middle = (min(ys) + max(ys)) / 2, (min(xs) + max(xs)) / 2  # bends have more points than straight stretches
+    if any(metres(middle, p) > SHORT_STREET for p in points):
+        return None
+    return _position(min(points, key=lambda p: metres(middle, p)) if len(points) > 2 else middle, "rua", "rio")
 
 
 # ---------------------------------------------------------------- the address as it is asked about
