@@ -26,6 +26,9 @@ interface Props {
   width?: number;
   /** Larger, non-link rendering for the project page header. */
   asHeader?: boolean;
+  /** Drawing only, no paper tag (the tray labels it). */
+  bare?: boolean;
+  paused?: boolean;
 }
 
 const {
@@ -42,6 +45,8 @@ const {
   rotation = 1.5,
   width = 260,
   asHeader = false,
+  bare = false,
+  paused = false,
 } = Astro.props;
 
 const safeHref = cleanHref(href);
@@ -68,18 +73,20 @@ const tagWidth = art === 'vivarium' || art === 'tag'
   : Math.round(Math.min(196, Math.max(118, 26 + Math.max((safeName?.length ?? 0) * 7.3, statusChars * 5.5) + 16)));
 const tagPath = `M14 0H${tagWidth}V58H14L0 44V14Z`;
 const listRows = [0, 1, 2, 3, 4, 5, 6, 7];
+const hideTag = bare && art !== 'tag';
+const BARE_BOX: Record<ProjectArt, string> = { vivarium: '0 14 300 160', tag: '0 80 300 100', talaria: '0 0 200 184', leiloes: '0 0 300 166' };
 const uid = `specimen-${(safeTransition ?? safeName ?? 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-')}${asHeader ? '-header' : ''}`;
 const Tag = asHeader ? 'div' : 'a';
 ---
 
 {safeName && (asHeader || safeHref) && (
   <Tag
-    class:list={['project-specimen', `project-specimen--${art}`, { 'project-specimen--header': asHeader }]}
+    class:list={['project-specimen', `project-specimen--${art}`, { 'project-specimen--header': asHeader, 'project-specimen--paused': paused }]}
     href={asHeader ? undefined : safeHref}
     aria-label={asHeader ? undefined : `${safeName}: open the project`}
     style={`--object-width:${width}px;--object-rotation:${safeRotation}deg;${safeTransition ? `view-transition-name:${safeTransition};` : ''}`}
   >
-    <svg class="project-specimen__art" viewBox={VIEW_BOX[art]} aria-hidden="true" focusable="false">
+    <svg class="project-specimen__art" viewBox={bare ? BARE_BOX[art] : VIEW_BOX[art]} aria-hidden="true" focusable="false">
       <defs>
         <pattern id={`${uid}-paper`} patternUnits="userSpaceOnUse" width="120" height="120">
           <image href={paperGrainUrl} width="120" height="120" />
@@ -202,6 +209,7 @@ const Tag = asHeader ? 'div' : 'a';
       )}
 
       <!-- Paper specimen tag with a string loop; carries the only text on the object. -->
+      {!hideTag && (
       <g class="specimen__part specimen__tag" transform={TAG_AT[art]}>
         {art === 'vivarium' && <path class="tag__string" d="M8 29C-8 20-10-4 2-22S22-46 18-62" />}
         {art === 'talaria' && <path class="tag__string" d="M8 29C-10 22-14 2-4-18S16-44 22-60" />}
@@ -220,6 +228,7 @@ const Tag = asHeader ? 'div' : 'a';
         )}
         {showDay && <circle class="tag__now" cx={tagWidth - 10} cy="12" r="3.2" />}
       </g>
+      )}
     </svg>
     {!asHeader && safeAction && <span class="project-specimen__action">{safeAction}</span>}
   </Tag>
@@ -258,7 +267,7 @@ const Tag = asHeader ? 'div' : 'a';
   }
 
   .specimen__part {
-    filter: drop-shadow(0.5px 1.5px 1px rgba(4, 8, 6, 0.45)) drop-shadow(4px 8px 8px rgba(4, 8, 6, 0.26));
+    filter: drop-shadow(calc(var(--sx, 1.4) * 0.4px) calc(var(--sy, 2.4) * 0.6px) 1px rgba(4, 8, 6, 0.45)) drop-shadow(calc(var(--sx, 1.4) * 2.8px) calc(var(--sy, 2.4) * 3.2px) 8px rgba(4, 8, 6, 0.28));
   }
 
   .specimen__lead {
@@ -319,6 +328,8 @@ const Tag = asHeader ? 'div' : 'a';
   .tag__name { fill: var(--text-on-paper); font: 600 11px/1 var(--font-mono); letter-spacing: 0.6px; }
   .tag__status { fill: #4a504c; font: 8.5px/1 var(--font-mono); letter-spacing: 0.4px; }
   .tag__now { fill: var(--accent); }
+
+  .project-specimen--paused .specimen__part:not(.specimen__tag), .project-specimen--paused .specimen__lead { filter: saturate(0.3) brightness(0.86); }
 
   .project-specimen--header {
     transform: rotate(var(--object-rotation));

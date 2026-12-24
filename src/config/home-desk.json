@@ -60,6 +60,12 @@
       "top": "34.6%",
       "width": 278,
       "rotation": -1
+    },
+    "smart-vivarium": {
+      "right": "2%",
+      "top": "2.5%",
+      "width": 290,
+      "rotation": 1.5
     }
   }
 }

@@ -1,0 +1,68 @@
+---
+/** A paper punch card: one column per week, a hole for each kind of thing that went out that week. */
+import type { ShippedWeek } from '../../lib/content';
+import { clampRotation, cleanHref } from './_shared';
+
+interface Props { columns: ShippedWeek[]; total: number; href?: string; rotation?: number; width?: number; /** Small version for the mat: the last 12 weeks, larger print. */ compact?: boolean }
+
+const { columns: allColumns, total, href = '/posts', rotation = -1, width = 250, compact = false } = Astro.props;
+const columns = compact ? allColumns.slice(-12) : allColumns;
+const safeHref = cleanHref(href);
+const rows = [['post', 'POST'], ['video', 'VIDEO'], ['other', 'OTHER']] as const;
+const step = 440 / Math.max(1, columns.length);
+const months = columns.map((week, index) => {
+  const month = new Date(`${week.start}T00:00:00Z`).toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+  const previous = index > 0 ? columns[index - 1].start.slice(5, 7) : undefined;
+  return previous !== week.start.slice(5, 7) && index < columns.length - 1 ? month : undefined;
+});
+// A month that starts one or two columns after another label would print on top of it.
+months.forEach((month, index) => { if (month && months.slice(Math.max(0, index - 2), index).some(Boolean)) months[index - 1] = months[index - 2] = undefined; });
+---
+
+{safeHref && columns.length > 0 && (
+  <a class:list={['punch-card', { 'punch-card--compact': compact }]} href={safeHref} style={`--object-width:${width}px;--object-rotation:${clampRotation(rotation, -1)}deg`} aria-label={`Shipped in the last ${columns.length} weeks: ${total}. Open the posts.`}>
+    <svg viewBox="0 0 520 200" aria-hidden="true" focusable="false">
+      <path class="punch-card__paper" d="M24 0H520V200H0V24Z" />
+      <path class="punch-card__rule" d="M14 40H506M14 172H506" />
+      <text class="punch-card__title" x="34" y="28">{compact ? `SHIPPED · ${columns.length} WK` : `SHIPPED · LAST ${columns.length} WEEKS`}</text>
+      <text class="punch-card__title" x="506" y="27" text-anchor="end">{total} OUT</text>
+      {rows.map(([key, label], row) => (
+        <g>
+          <text class="punch-card__label" x="14" y={74 + row * 36}>{label}</text>
+          {columns.map((week, index) => (
+            <rect class:list={['punch-card__cell', { 'punch-card__cell--hole': week[key] }]} x={66 + index * step} y={56 + row * 36} width={step - 6} height="24" rx="2.5" />
+          ))}
+        </g>
+      ))}
+      {columns.map((week, index) => (
+        <>
+          {months[index] && <text class="punch-card__month" x={66 + index * step} y="188">{months[index]}</text>}
+          {week.current && <path class="punch-card__now" d={`M${66 + index * step + (step - 6) / 2 - 5} 43h10l-5 8Z`} />}
+        </>
+      ))}
+    </svg>
+  </a>
+)}
+
+<style>
+  .punch-card {
+    display: block;
+    width: min(var(--object-width), 100%);
+    filter: drop-shadow(calc(var(--sx, 1.4) * 0.5px) calc(var(--sy, 2.4) * 0.5px) 1px rgba(0, 0, 0, 0.45)) drop-shadow(calc(var(--sx, 1.4) * 2.5px) calc(var(--sy, 2.4) * 2.5px) 7px rgba(0, 0, 0, 0.3));
+    transform: rotate(var(--object-rotation));
+    transition: transform 160ms ease;
+  }
+  .punch-card:hover, .punch-card:focus-visible { transform: translateY(-4px) rotate(0); }
+  .punch-card svg { display: block; width: 100%; height: auto; }
+  .punch-card__paper { fill: #e9dfc3; }
+  .punch-card__rule { fill: none; stroke: #b6a67e; stroke-width: 1; }
+  .punch-card__title { fill: #5a4a2a; font: 600 13px/1 var(--font-mono); letter-spacing: 1.2px; }
+  .punch-card__label, .punch-card__month { fill: #7a6a48; font: 10px/1 var(--font-mono); letter-spacing: 0.8px; }
+  .punch-card__cell { fill: none; stroke: #c9bc98; stroke-width: 1; }
+  .punch-card__cell--hole { fill: #17261f; stroke: #8c7d57; }
+  .punch-card__now { fill: var(--accent); stroke: #5a4a2a; stroke-width: 0.6; }
+  .punch-card--compact .punch-card__title { font-size: 21px; letter-spacing: 1px; }
+  .punch-card--compact .punch-card__label, .punch-card--compact .punch-card__month { font-size: 15px; }
+  .punch-card--compact .punch-card__cell { stroke-width: 1.6; }
+  @media (prefers-reduced-motion: reduce) { .punch-card:hover, .punch-card:focus-visible { transform: rotate(var(--object-rotation)); } }
+</style>

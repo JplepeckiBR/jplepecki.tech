@@ -10,6 +10,8 @@ interface Props {
   loopLength?: number;
   nowHref?: string;
   talariaHref?: string;
+  /** U4: "how I work" while loops run, the tools tray while they are paused. */
+  u4?: { href: string; label: string };
   rotation?: number;
   width?: number;
 }
@@ -21,6 +23,7 @@ const {
   loopLength,
   nowHref,
   talariaHref,
+  u4 = { href: '/loop', label: 'HOW I WORK' },
   rotation = 0,
   width = 460,
 } = Astro.props;
@@ -168,11 +171,11 @@ const safeWidth = clampNumber(width, 320, 760, 460);
       )
     }
 
-    <a class="pcb-nav__link" href="/loop">
+    <a class="pcb-nav__link" href={u4.href}>
       <g data-part>
         <rect class="pcb-nav__chip" x="60" y="390" width="150" height="70" rx="4" />
         <text x="135" y="420" text-anchor="middle">U4</text>
-        <text x="135" y="443" text-anchor="middle">HOW I WORK</text>
+        <text x="135" y="443" text-anchor="middle">{u4.label}</text>
       </g>
     </a>
 

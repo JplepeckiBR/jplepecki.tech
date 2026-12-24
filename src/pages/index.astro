@@ -7,47 +7,58 @@ import PencilNote from '../components/desk/PencilNote.astro';
 import Stain from '../components/desk/Stain.astro';
 import HomeHeader from '../components/layout/HomeHeader.astro';
 import CallPad from '../components/objects/CallPad.astro';
-import CalloutMap from '../components/objects/CalloutMap.astro';
 import LoopCard from '../components/objects/LoopCard.astro';
 import Notebook from '../components/objects/Notebook.astro';
+import NotebookSpread from '../components/objects/NotebookSpread.astro';
 import PartsList from '../components/objects/PartsList.astro';
 import PcbNav from '../components/objects/PcbNav.astro';
-import NotebookSpread from '../components/objects/NotebookSpread.astro';
-import SocialPads from '../components/objects/SocialPads.astro';
 import ProjectSpecimen from '../components/objects/ProjectSpecimen.astro';
-import { projectArt } from '../config/project-art';
+import ProjectTray from '../components/objects/ProjectTray.astro';
+import PunchCard from '../components/objects/PunchCard.astro';
 import ShadowSlot from '../components/objects/ShadowSlot.astro';
+import SocialPads from '../components/objects/SocialPads.astro';
 import deskPositions from '../config/home-desk.json';
-import homeNotes from '../assets/notes/home.json';
+import { projectArt } from '../config/project-art';
+import { LOOPS_PAUSED, MAT_NOTES } from '../config/settings';
 import { CAL_URL, SITE_NAME, SITE_TAGLINE } from '../config/site';
 import { getHomeData, optionalVisitorText, projectPageHref, projectTransitionName } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 const data = await getHomeData();
-const { currentLoop, metrics, loopNumber, project, targets, shippedPosts, posts } = data;
-
-// Every project marked for the site sits on the mat. The one in the current loop is "on the bench";
-// the others take the slot reserved for them in home-desk.json.
-const slots = deskPositions.projects as Record<string, Record<string, string | number>>;
-const otherProjects = data.projects
-  .filter((entry) => entry.data.notionId !== project?.data.notionId && optionalVisitorText(entry.data.name))
-  .map((entry) => ({
-    entry,
-    href: projectPageHref(entry),
-    status: optionalVisitorText(entry.data.status)?.toLowerCase(),
-    slot: slots[entry.data.slug],
-  }));
-const talaria = data.projects.find((entry) => entry.data.slug === 'talaria');
-const mapX: Record<string, { x: number; y: number }> = { talaria: { x: 61, y: 74 }, 'leiloes-screener': { x: 88, y: 43 } };
+const { currentLoop, metrics, loopNumber, project, nowProject, shipped, targets, shippedPosts, posts } = data;
 const projectHref = project ? projectPageHref(project) : undefined;
 const paddedLoopNumber = loopNumber?.toString().padStart(2, '0');
 const loopStage = optionalVisitorText(currentLoop?.data.stage)?.toLowerCase();
 const loopName = optionalVisitorText(currentLoop?.data.name);
 const projectName = optionalVisitorText(project?.data.name);
-const projectDescription = optionalVisitorText(project?.data.whatItIs);
 const loopStart = currentLoop?.data.startDate;
 const loopEnd = currentLoop?.data.endDate;
 const postTarget = currentLoop?.data.postTarget;
+
+// One list drives everything on this page: the mat, the tray, the phone bench and the tidy list.
+// A project is added, renamed, paused or removed in one place and every view follows.
+const slots = deskPositions.projects as Record<string, Record<string, string | number>>;
+const isPaused = (status?: string) => /paused/i.test(status ?? '');
+const benchProjects = data.projects
+  .filter((entry) => optionalVisitorText(entry.data.name))
+  .map((entry) => {
+    const onBench = entry.data.notionId === project?.data.notionId;
+    const status = optionalVisitorText(entry.data.status)?.toLowerCase();
+    return {
+      entry,
+      onBench,
+      name: entry.data.name,
+      href: projectPageHref(entry),
+      art: projectArt(entry.data.slug),
+      status: onBench ? 'on the bench' : status,
+      paused: isPaused(status),
+      slot: onBench ? undefined : slots[entry.data.slug],
+      transition: projectTransitionName(entry),
+    };
+  })
+  .sort((a, b) => Number(b.onBench) - Number(a.onBench) || Number(a.paused) - Number(b.paused));
+const talaria = benchProjects.find((item) => item.entry.data.slug === 'talaria');
+const u4 = LOOPS_PAUSED ? { href: '/tools', label: 'TOOLS' } : { href: '/loop', label: 'HOW I WORK' };
 
 const positionStyle = (position: Record<string, string | number>) =>
   Object.entries(position)
@@ -55,38 +66,30 @@ const positionStyle = (position: Record<string, string | number>) =>
     .map(([key, value]) => `${key}:${typeof value === 'number' ? `${value}px` : value}`)
     .join(';');
 
-const partRows = [
-  { name: 'Projects', hint: 'the board', href: '/projects', x: 49, y: 7 },
-  project && projectHref
-    ? { name: `On the bench: ${project.data.name}`, hint: metrics ? `${metrics.day}/${metrics.length}` : 'current loop', href: projectHref, x: 92, y: 7 }
-    : undefined,
-  ...otherProjects.map(({ entry, href, status }) => ({
-    name: entry.data.name,
-    hint: status ?? 'project',
-    href,
-    ...(mapX[entry.data.slug] ?? {}),
-  })),
-  { name: 'Posts', hint: 'notebook', href: '/posts', x: 92, y: 66 },
-  { name: 'How I work', hint: 'the loop', href: '/loop', x: 38, y: 68 },
-  CAL_URL ? { name: 'Book a call', hint: 'call pad', href: '/call', x: 76, y: 70 } : undefined,
-  talaria ? undefined : { name: 'Talaria', hint: 'coming later', dnp: true, tooltip: 'Talaria · coming later', x: 61, y: 74 },
-].filter(Boolean) as Array<{ name: string; hint: string; href?: string; dnp?: boolean; tooltip?: string; x?: number; y?: number }>;
-const parts = partRows.map((part, index) => ({ ...part, number: index + 1 }));
+const parts = [
+  { name: 'Projects', hint: 'the board', href: '/projects' },
+  ...benchProjects.map((item) => ({ name: item.name, hint: item.status ?? 'project', href: item.href })),
+  { name: 'Posts', hint: 'notebook', href: '/posts' },
+  { name: 'Tools', hint: 'free to use', href: '/tools' },
+  LOOPS_PAUSED ? undefined : { name: 'How I work', hint: 'the loop', href: '/loop' },
+  CAL_URL ? { name: 'Book a call', hint: 'call pad', href: '/call' } : undefined,
+].filter(Boolean).map((part, index) => ({ ...part!, number: index + 1 }));
 
 const loopDescription = loopName && projectName && loopName !== projectName ? `${loopName} · ${projectName}` : loopName ?? projectName;
+const rulerMarks = Array.from({ length: 60 }, (_, index) => index);
+// Lamp off: what still glows on the mat (x, y in % of the mat, then extra pixels).
+const glows = [
+  { x: '29%', y: '7%', dx: 339, dy: 130, color: '245, 184, 65', size: 150 },
+  { x: '25.3%', y: '57.3%', dx: 0, dy: 0, color: '235, 70, 55', size: 110 },
+  { x: '70.5%', y: '46.3%', dx: 0, dy: 0, color: '90, 230, 120', size: 110 },
+  { x: '10.6%', y: '41.4%', dx: 0, dy: 0, color: '170, 220, 190', size: 170 },
+];
 ---
 
 <BaseLayout title={SITE_NAME} description={SITE_TAGLINE}>
   <HomeHeader />
 
-  <main
-    id="main"
-    class="home"
-    data-home-desk
-    data-loop-start={loopStart}
-    data-loop-end={loopEnd}
-    data-project-href={projectHref}
-  >
+  <main id="main" class="home" data-home-desk data-loop-start={loopStart} data-loop-end={loopEnd} data-project-href={projectHref}>
     <section class="desktop-desk" aria-label="Maker's desk">
       <Mat height={860} label="A maker's desk with navigation objects" class="home-mat">
         <BurnMark x={22} y={58} width={34} height={26} />
@@ -100,14 +103,15 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
         <Stain variant="mug" x={87} y={41} />
         <BenchEquipment />
         <KnifeScores />
-        {homeNotes.map((note) => (
+        {MAT_NOTES.map((note) => (
           <PencilNote svg={`${note.id}.svg`} text={note.text} x={note.x} y={note.y} rotation={note.rotation} width={note.width} />
         ))}
 
         <div class="desk-object home-pcb" style={positionStyle(deskPositions.pcb)}>
           <PcbNav
             currentProjectHref={projectHref}
-            talariaHref={talaria ? projectPageHref(talaria) : undefined}
+            talariaHref={talaria?.href}
+            u4={u4}
             loopNumber={loopNumber}
             loopDay={metrics?.day}
             loopLength={metrics?.length}
@@ -134,6 +138,28 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
           </div>
         )}
 
+        {benchProjects.filter((item) => item.slot).map((item) => (
+          <div class="desk-object" style={positionStyle(item.slot!)}>
+            <ProjectSpecimen
+              href={item.href}
+              name={item.name}
+              art={item.art}
+              note={item.status}
+              paused={item.paused}
+              actionLabel="open the project →"
+              transitionName={item.transition}
+              width={Number(item.slot!.width)}
+              rotation={Number(item.slot!.rotation)}
+            />
+          </div>
+        ))}
+
+        {!talaria && (
+          <div class="desk-object" style={positionStyle(deskPositions.shadowSlot)}>
+            <ShadowSlot width={deskPositions.shadowSlot.width} height={deskPositions.shadowSlot.height} rotation={deskPositions.shadowSlot.rotation} />
+          </div>
+        )}
+
         {CAL_URL && (
           <div class="desk-object" style={positionStyle(deskPositions.callPad)}>
             <CallPad width={deskPositions.callPad.width} rotation={deskPositions.callPad.rotation} />
@@ -145,38 +171,21 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
         </div>
 
         <div class="desk-object" style={positionStyle(deskPositions.loopCard)}>
-          <LoopCard width={deskPositions.loopCard.width} rotation={deskPositions.loopCard.rotation} />
+          {LOOPS_PAUSED
+            ? <PunchCard columns={shipped.columns} total={shipped.total} width={248} rotation={-1} compact />
+            : <LoopCard width={deskPositions.loopCard.width} rotation={deskPositions.loopCard.rotation} />}
         </div>
 
-        {otherProjects.filter(({ slot }) => slot).map(({ entry, href, status, slot }) => (
-          <div class="desk-object" style={positionStyle(slot)}>
-            <ProjectSpecimen
-              href={href}
-              name={entry.data.name}
-              art={projectArt(entry.data.slug)}
-              note={status}
-              actionLabel="open the project →"
-              transitionName={projectTransitionName(entry)}
-              width={Number(slot.width)}
-              rotation={Number(slot.rotation)}
-            />
-          </div>
+        {glows.map((glow) => (
+          <span class="glow" aria-hidden="true" style={`left:calc(${glow.x} + ${glow.dx}px);top:calc(${glow.y} + ${glow.dy}px);--glow:${glow.color};--glow-size:${glow.size}px`}></span>
         ))}
-
-        {!talaria && (
-          <div class="desk-object" style={positionStyle(deskPositions.shadowSlot)}>
-            <ShadowSlot
-              width={deskPositions.shadowSlot.width}
-              height={deskPositions.shadowSlot.height}
-              rotation={deskPositions.shadowSlot.rotation}
-            />
-          </div>
-        )}
       </Mat>
+
+      <ProjectTray items={benchProjects} />
 
       <div class="desk-controls">
         <div>
-          <span>dashed footprints mark parts not built yet</span>
+          <span>move the pointer to move the lamp · empty bins are projects not built yet</span>
           {(loopDescription || metrics || Number.isFinite(postTarget)) && (
             <p class="desk-readout">
               {loopDescription && <strong>{loopDescription}</strong>}
@@ -191,52 +200,79 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
             </ul>
           )}
         </div>
-        <button type="button" data-tidy-button aria-pressed="false">tidy the desk</button>
+        <span class="desk-buttons">
+          <button type="button" data-lamp-toggle aria-pressed="false">lamp off</button>
+          <button type="button" data-tidy-button aria-pressed="false">tidy the desk</button>
+        </span>
       </div>
     </section>
 
-    <section class="compact-desk" aria-label="Desk navigation">
+    <!-- Phone (and the tidy view): the bench as one long strip of mat that scrolls under the lamp. -->
+    <section class="compact-desk strip desk-mat" aria-label="The bench">
+      <div class="strip__lamp" aria-hidden="true"></div>
+      <div class="strip__ruler" aria-hidden="true">{rulerMarks.map((mark) => <span>{mark}</span>)}</div>
+
       <div class="organized-toolbar" data-organized-toolbar>
         <span><strong>DESK ORGANIZED</strong><small>List view is active.</small></span>
         <button type="button" data-restore-button>restore messy desk</button>
       </div>
-      <section class="compact-profile" aria-label="About JP">
-        <div class="compact-profile__row">
-        <a class="compact-profile__notebook" href="/posts" data-notebook-open aria-label="Open the lab notebook: about JP and posts">
-          <img src="/portraits/jp-sticker-360.png" srcset="/portraits/jp-sticker-360.png 358w, /portraits/jp-sticker-720.png 712w" sizes="96px" width="358" height="382" alt="" loading="eager" />
-          <span>LAB NOTEBOOK<br /><strong>open ↗</strong></span>
+
+      <div class="strip__top">
+        <a class="strip__notebook" href="/posts" data-notebook-open aria-label="Open the lab notebook: about JP and posts">
+          <img src="/portraits/jp-sticker-360.png" srcset="/portraits/jp-sticker-360.png 358w, /portraits/jp-sticker-720.png 712w" sizes="120px" width="358" height="382" alt="" loading="eager" />
+          <span>LAB NOTEBOOK<br />{posts.length} {posts.length === 1 ? 'entry' : 'entries'}<br /><strong>open ↗</strong></span>
         </a>
-          {CAL_URL && <CallPad compact width={104} rotation={2} />}
-        </div>
-        <SocialPads size="sm" />
-      </section>
-      <CalloutMap items={parts} built={otherProjects.map(({ entry }) => entry.data.slug)} />
-      <PartsList items={parts} />
-      {(loopDescription || Number.isFinite(postTarget) || targets.length > 0) && (
-        <aside class="compact-readout" aria-label="Current loop status">
-          {loopDescription && <strong>{loopDescription}</strong>}
-          <p>
-            {metrics && <span data-live-loop-day>{metrics.day}/{metrics.length}</span>}
-            {currentLoop?.data.stage && <span>{currentLoop.data.stage}</span>}
-            {Number.isFinite(postTarget) && <span>{shippedPosts}/{postTarget} posts shipped</span>}
-          </p>
-          {projectDescription && <p class="compact-readout__description">{projectDescription}</p>}
-          {targets.length > 0 && <ul>{targets.map((target) => <li>{target.data.task}</li>)}</ul>}
-        </aside>
-      )}
+        {CAL_URL && <CallPad compact width={104} rotation={2.5} />}
+      </div>
+      <div class="strip__socials"><SocialPads size="sm" /></div>
+
+      <h2 class="strip__heading"><span class="dymo">On the mat</span></h2>
+      <ol class="strip__objects">
+        {benchProjects.map((item, index) => (
+          <>
+            <li class:list={['strip__item', index % 2 ? 'strip__item--right' : 'strip__item--left']} style={`--r:${index % 2 ? 1.5 : -1.5}deg`}>
+              <ProjectSpecimen
+                href={item.href}
+                name={item.name}
+                art={item.art}
+                note={item.status}
+                paused={item.paused}
+                actionLabel="open the project →"
+                width={item.art === 'talaria' ? 232 : 320}
+                rotation={index % 2 ? 1.5 : -1.5}
+              />
+            </li>
+            {MAT_NOTES[index]?.text && <li class="strip__note" aria-hidden="true" style={`--r:${MAT_NOTES[index].rotation ?? 0}deg`}>{MAT_NOTES[index].text}</li>}
+          </>
+        ))}
+        <li class="strip__item strip__item--empty" aria-hidden="true" style="--r:1deg"><span>DNP<br />empty spot</span></li>
+      </ol>
+
+      <h2 class="strip__heading"><span class="dymo">Shipped</span></h2>
+      <div class="strip__card strip__item" style="--r:-1deg"><PunchCard columns={shipped.columns} total={shipped.total} width={520} rotation={-1} /></div>
+
+      <div class="strip__parts"><PartsList items={parts} /></div>
     </section>
   </main>
 
+  <nav class="edge-nav" aria-label="Main navigation">
+    <a href="/projects"><span>projects</span></a>
+    <a href="/posts"><span>posts</span></a>
+    <a href="/tools"><span>tools</span></a>
+    {CAL_URL && <a class="edge-nav__call" href="/call"><span>call</span></a>}
+    <button type="button" data-lamp-toggle aria-pressed="false" aria-label="Switch the lamp">lamp</button>
+  </nav>
+
   <NotebookSpread
-    now={project && projectHref && projectName
+    now={nowProject
       ? {
-          name: projectName,
-          href: projectHref,
-          description: projectDescription,
-          loop: paddedLoopNumber,
-          day: metrics?.day,
-          length: metrics?.length,
-          stage: currentLoop?.data.stage,
+          name: nowProject.data.name,
+          href: projectPageHref(nowProject),
+          description: optionalVisitorText(nowProject.data.whatItIs),
+          loop: project ? paddedLoopNumber : undefined,
+          day: project ? metrics?.day : undefined,
+          length: project ? metrics?.length : undefined,
+          stage: project ? currentLoop?.data.stage : undefined,
         }
       : undefined}
     entries={posts.map((post) => ({
@@ -252,6 +288,43 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
     (() => {
       const root = document.querySelector('[data-home-desk]');
       if (!(root instanceof HTMLElement)) return;
+      const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+      const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+
+      // Lamp: off means the room goes dark and only LEDs, the meter and the pencil notes glow.
+      const lampButtons = document.querySelectorAll('[data-lamp-toggle]');
+      const setLamp = (off) => {
+        document.documentElement.dataset.lamp = off ? 'off' : 'on';
+        lampButtons.forEach((button) => {
+          button.setAttribute('aria-pressed', String(off));
+          if (!button.closest('.edge-nav')) button.textContent = off ? 'lamp on' : 'lamp off';
+        });
+      };
+      setLamp(read('jpl-lamp') === 'off');
+      lampButtons.forEach((button) => button.addEventListener('click', () => {
+        const off = document.documentElement.dataset.lamp !== 'off';
+        setLamp(off);
+        write('jpl-lamp', off ? 'off' : 'on');
+      }));
+
+      // The lamp follows the pointer; every shadow on the mat leans away from it.
+      const mat = root.querySelector('.home-mat');
+      if (mat instanceof HTMLElement && matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let frame = 0;
+        mat.addEventListener('pointermove', (event) => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            const box = mat.getBoundingClientRect();
+            const x = (event.clientX - box.left) / box.width;
+            const y = (event.clientY - box.top) / box.height;
+            mat.style.setProperty('--lx', `${(x * 100).toFixed(1)}%`);
+            mat.style.setProperty('--ly', `${(y * 100).toFixed(1)}%`);
+            mat.style.setProperty('--sx', ((0.5 - x) * 7).toFixed(2));
+            mat.style.setProperty('--sy', ((0.5 - y) * 7 + 1.2).toFixed(2));
+          });
+        });
+      }
 
       const tidyButton = root.querySelector('[data-tidy-button]');
       const restoreButton = root.querySelector('[data-restore-button]');
@@ -262,16 +335,15 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
           tidyButton.textContent = tidy ? 'put it back' : 'tidy the desk';
         }
       };
-
-      try { setTidy(localStorage.getItem('jpl-desk-tidy') === 'true'); } catch { setTidy(false); }
+      setTidy(read('jpl-desk-tidy') === 'true');
       tidyButton?.addEventListener('click', () => {
         const next = root.dataset.tidy !== 'true';
         setTidy(next);
-        try { localStorage.setItem('jpl-desk-tidy', String(next)); } catch {}
+        write('jpl-desk-tidy', String(next));
       });
       restoreButton?.addEventListener('click', () => {
         setTidy(false);
-        try { localStorage.setItem('jpl-desk-tidy', 'false'); } catch {}
+        write('jpl-desk-tidy', 'false');
         if (tidyButton instanceof HTMLButtonElement) tidyButton.focus();
       });
 
@@ -283,20 +355,12 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
       const endMs = parse(end);
       if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return;
       const ny = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-      const todayMs = parse(ny.format(new Date()));
       const length = Math.floor((endMs - startMs) / 86400000) + 1;
-      const day = Math.min(length, Math.max(1, Math.floor((todayMs - startMs) / 86400000) + 1));
+      const day = Math.min(length, Math.max(1, Math.floor((parse(ny.format(new Date())) - startMs) / 86400000) + 1));
       root.querySelectorAll('[data-live-loop-day]').forEach((node) => { node.textContent = `${day}/${length}`; });
-      const pcbTexts = root.querySelectorAll('.home-pcb svg text');
-      pcbTexts.forEach((node) => { if (/^day \d+\/\d+$/.test(node.textContent || '')) node.textContent = `day ${day}/${length}`; });
+      root.querySelectorAll('.home-pcb svg text').forEach((node) => { if (/^day \d+\/\d+$/.test(node.textContent || '')) node.textContent = `day ${day}/${length}`; });
       const battery = root.querySelector('.home-pcb .pcb-nav__battery-fill');
       if (battery) battery.setAttribute('width', String(Math.round(Math.min(1, day / length) * 146)));
-      const projectHref = root.dataset.projectHref;
-      if (projectHref) {
-        const projectPart = [...root.querySelectorAll('.parts-list__row')].find((row) => row.getAttribute('href') === projectHref);
-        const hint = projectPart?.querySelector('.parts-list__hint');
-        if (hint) hint.textContent = `${day}/${length}`;
-      }
     })();
   </script>
 </BaseLayout>
@@ -316,59 +380,6 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
   .desk-object {
     position: absolute;
     z-index: 4;
-  }
-
-  .compact-profile {
-    display: flex;
-    padding: 16px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--line);
-    background-color: var(--mat);
-    background-image: var(--texture-mat);
-  }
-
-  .compact-profile__row {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .compact-profile__row > :global(.call-pad) { flex: none; margin-top: 6px; }
-
-  .compact-profile__notebook {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    min-height: 44px;
-    padding: 12px 16px 12px 12px;
-    align-items: center;
-    gap: 14px;
-    border-radius: 3px 8px 8px 3px;
-    background-color: var(--page);
-    background-image: var(--texture-dark);
-    box-shadow: var(--shadow-object), var(--wear-cover);
-    color: var(--text-muted);
-    font: 11px/1.5 var(--font-mono);
-    text-decoration: none;
-  }
-
-  .compact-profile__notebook img {
-    width: min(96px, 40%);
-    height: auto;
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
-    transform: rotate(3deg);
-  }
-
-  .compact-profile__notebook strong { color: var(--accent); font-weight: 600; }
-
-  :global(.home-pcb a[href='/loop'] rect) {
-    transform: scaleY(1.06);
-    transform-box: fill-box;
-    transform-origin: center;
   }
 
   .desk-controls {
@@ -465,40 +476,159 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
     color: var(--accent);
   }
 
-  .compact-readout {
-    padding: 18px 16px 20px;
-    border-top: 1px solid var(--line);
+
+  .desk-buttons { display: flex; flex: 0 0 auto; gap: 10px; }
+
+  /* Lamp off. */
+  .glow {
+    position: absolute;
+    z-index: 9;
+    width: var(--glow-size);
+    height: var(--glow-size);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--glow), 0.95) 0 4%, rgba(var(--glow), 0.42) 14%, rgba(var(--glow), 0.12) 42%, transparent 70%);
+    mix-blend-mode: screen;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: opacity 400ms ease;
+  }
+  :global(html[data-lamp='off']) .glow { opacity: 1; }
+  :global(html[data-lamp='off'] .home-mat .mat__light) { background-color: rgba(1, 6, 4, 0.84); }
+  :global(html[data-lamp='off'] .home-mat .pencil-note) {
+    z-index: 9;
+    color: #c4ffd9;
+    filter: drop-shadow(0 0 5px rgba(120, 255, 180, 0.75));
+  }
+
+  /* ---- The strip: phone bench ---- */
+  .strip { padding: 0 16px 40px 30px; }
+
+  .strip__lamp {
+    position: sticky;
+    z-index: 6;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    margin: 0 -16px calc(-1 * 100vh) -30px;
+    margin-bottom: calc(-1 * 100svh);
+    background: radial-gradient(ellipse 85% 46% at 50% 40%, rgba(255, 240, 205, 0.12), transparent 62%), radial-gradient(ellipse 110% 62% at 50% 42%, transparent 48%, rgba(2, 8, 5, 0.5) 100%);
+    pointer-events: none;
+    transition: background-color 400ms ease;
+  }
+  :global(html[data-lamp='off']) .strip__lamp {
+    background: radial-gradient(ellipse 62% 30% at 50% 42%, rgba(255, 236, 190, 0.1), transparent 70%), radial-gradient(ellipse 78% 38% at 50% 42%, transparent 30%, rgba(1, 5, 3, 0.93) 100%);
+  }
+
+  .strip__ruler {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 24px;
+    overflow: hidden;
+    border-right: 1px solid rgba(255, 255, 255, 0.22);
+    color: var(--text);
+    font: 10px/1 var(--font-mono);
+    opacity: 0.7;
+  }
+  .strip__ruler span { display: block; height: 100px; padding: 4px 0 0 5px; border-top: 1px solid rgba(255, 255, 255, 0.5); }
+
+  .strip__top { position: relative; z-index: 2; display: flex; padding-top: 22px; align-items: center; gap: 14px; }
+  .strip__top > :global(.call-pad) { flex: none; }
+  .strip__notebook {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 14px 14px 14px 12px;
+    align-items: center;
+    gap: 12px;
+    border-radius: 3px 9px 9px 3px;
+    border-left: 7px solid #070908;
     background-color: var(--page);
     background-image: var(--texture-dark);
+    box-shadow: var(--shadow-object), var(--wear-cover);
+    color: var(--text-muted);
+    font: 11px/1.6 var(--font-mono);
+    text-decoration: none;
+    transform: rotate(-1.5deg);
   }
+  .strip__notebook img { width: min(104px, 42%); height: auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55)); transform: rotate(4deg); }
+  .strip__notebook strong { color: var(--accent); font-weight: 600; }
+  .strip__socials { position: relative; z-index: 2; margin-top: 18px; }
 
-  .compact-readout strong { display: block; font-size: 18px; font-weight: 600; }
-
-  .compact-readout p {
-    display: flex;
-    margin: 8px 0 0;
-    flex-wrap: wrap;
-    gap: 7px 14px;
-    color: var(--accent);
+  .strip__heading { position: relative; z-index: 2; margin: 44px 0 6px; font-size: 0; transform: rotate(-2deg); transform-origin: left; }
+  .strip__objects { position: relative; z-index: 2; display: flex; margin: 0; padding: 0; flex-direction: column; gap: 26px; list-style: none; }
+  .strip__item { width: fit-content; max-width: 100%; }
+  .strip__item--right { align-self: flex-end; }
+  .strip__note {
+    align-self: center;
+    color: var(--pencil);
+    font: 13px/1.45 var(--font-mono);
+    white-space: pre-line;
+    transform: rotate(var(--r));
+  }
+  :global(html[data-lamp='off']) .strip__note { position: relative; z-index: 7; color: #c4ffd9; text-shadow: 0 0 6px rgba(120, 255, 180, 0.8); }
+  .strip__item--empty {
+    display: grid;
+    width: 210px;
+    height: 104px;
+    align-self: center;
+    place-items: center;
+    border: 1.5px dashed rgba(236, 232, 222, 0.6);
+    border-radius: 4px 4px 4px 18px;
+    color: var(--text);
     font: 11px/1.5 var(--font-mono);
+    text-align: center;
+    transform: rotate(var(--r));
+  }
+  .strip__card { position: relative; z-index: 2; width: 100%; margin-top: 14px; }
+  .strip__parts { display: none; }
+
+  /* Objects settle onto the mat as they scroll into view. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .strip__item, .strip__note {
+        animation: settle linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 80%;
+      }
+    }
+  }
+  @keyframes settle {
+    from { opacity: 0.25; translate: 0 44px; scale: 0.93; rotate: calc(var(--r, 0deg) * 4); }
+    to { opacity: 1; translate: 0 0; scale: 1; rotate: 0deg; }
   }
 
-  .compact-readout .compact-readout__description {
-    display: block;
-    max-width: 56ch;
-    color: var(--text-body);
-    font: 17px/1.55 var(--font-serif);
+  /* Bottom navigation on phones: the gold fingers of a board edge. */
+  .edge-nav {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: flex;
+    padding: 9px 10px calc(9px + env(safe-area-inset-bottom));
+    gap: 7px;
+    border-top: 2px solid var(--copper);
+    background-color: var(--pcb);
+    background-image: var(--texture-dark);
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.5);
   }
-
-  .compact-readout p span + span::before { content: '·'; margin-right: 14px; color: var(--copper); }
-
-  .compact-readout ul {
-    margin: 12px 0 0;
-    padding-left: 20px;
-    color: var(--text-body);
-    font-size: 16px;
-    line-height: 1.5;
+  .edge-nav a, .edge-nav button {
+    display: grid;
+    min-height: 46px;
+    flex: 1 1 0;
+    place-items: center;
+    border: 1px solid var(--copper);
+    border-radius: 3px 3px 9px 9px;
+    background: linear-gradient(rgba(200, 155, 92, 0.2), rgba(200, 155, 92, 0.07));
+    color: var(--text);
+    cursor: pointer;
+    font: 600 11px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    text-transform: uppercase;
   }
+  .edge-nav .edge-nav__call { border-color: var(--accent); color: var(--accent); }
+  .edge-nav button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+  :global(body:has(.edge-nav)) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
 
   @media (min-width: 1100px) {
     .desktop-desk { display: block; }
@@ -511,6 +641,9 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
       margin: 0 auto;
       padding: 24px;
     }
-    .home[data-tidy='true'] .organized-toolbar { display: flex; }
+    .home[data-tidy='true'] .organized-toolbar { display: flex; margin: 0 -16px 0 -30px; }
+    .home[data-tidy='true'] .strip__parts { display: block; position: relative; z-index: 2; margin: 34px -16px 0 -30px; }
+    .edge-nav { display: none; }
+    :global(body:has(.edge-nav)) { padding-bottom: 0; }
   }
 </style>

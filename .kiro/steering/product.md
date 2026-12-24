@@ -12,7 +12,8 @@ decisions. The site never says this. The work and the details show it.
 - NEVER invent facts, numbers, quotes, dates or opinions about JP, and never write text in his voice.
   Missing content is a `TODO(JP): …` in code or a `[BRACKETED PLACEHOLDER]` in mockups. Neither may
   ever render on the live site: empty or placeholder sections are hidden.
-- All published content comes from Notion (Lab Loop HQ). Do not hardcode posts or project write-ups.
+- All published content comes from Notion or from /admin (files in `src/content/`). Do not hardcode posts or project write-ups.
+- While `loopsPaused` is on in `src/content/site/settings.json`, nothing on the site mentions lab loops.
 - Do not mention JP's family or family businesses.
 - Do not describe him as a "business student who builds" or a "walking contradiction". His only
   self-description is "Proudly a maker."

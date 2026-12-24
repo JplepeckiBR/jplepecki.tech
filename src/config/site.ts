@@ -1,3 +1,5 @@
+import { BIO_LINES } from './settings';
+
 export const SITE_NAME = 'João Pedro Lepecki';
 export const SITE_TAGLINE = 'Proudly a maker.';
 
@@ -12,11 +14,8 @@ export const EMAIL_URL = `mailto:${CONTACT_EMAIL}`;
 export const PORTRAIT_POST_HREF = '/posts/how-a-photo-becomes-a-riso-print';
 export const PORTRAIT_REPO_URL = 'https://github.com/JplepeckiBR/portrait-filters';
 
-// Shown on the left page of the open lab notebook. JP: rewrite in your own words.
-// The "Right now" line under it is built from the current lab loop in Notion, not from here.
-export const PROFILE_BIO = [
-  'Brazilian maker based in Boston. I build at the edge of embedded hardware and data, and I write up everything I learn along the way.',
-];
+// Shown on the left page of the open lab notebook. Edited in /admin (Site settings).
+export const PROFILE_BIO = BIO_LINES;
 
 // Recurring Notion Calendar scheduling link (conflicts with JP's calendars are blocked automatically).
 const DEFAULT_CAL_URL = 'https://calendar.notion.com/meet/joaolepecki/qb673yrq';

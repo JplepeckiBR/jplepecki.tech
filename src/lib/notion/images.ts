@@ -30,11 +30,13 @@ function cleanText(value: unknown): string | undefined {
   return cleaned || undefined;
 }
 
+// Local images: sample data, and pictures uploaded through /admin.
+const LOCAL_ROOTS = ['src/assets/notion-fixtures', 'src/assets/uploads'].map((root) => path.resolve(root));
+
 function safeFixturePath(candidate: string): string {
-  const fixtureRoot = path.resolve('src/assets/notion-fixtures');
-  const resolved = path.resolve(candidate);
-  if (resolved !== fixtureRoot && !resolved.startsWith(`${fixtureRoot}${path.sep}`)) {
-    throw new Error(`Fixture image must be inside src/assets/notion-fixtures: ${candidate}`);
+  const resolved = path.resolve(candidate.replace(/^\/+/, ''));
+  if (!LOCAL_ROOTS.some((root) => resolved.startsWith(`${root}${path.sep}`))) {
+    throw new Error(`Local image must be inside src/assets/notion-fixtures or src/assets/uploads: ${candidate}`);
   }
   return resolved;
 }
@@ -85,7 +87,7 @@ export async function localizeImage(
     if (!mime || !extension) throw new Error(`${context}: unsupported fixture image type`);
     await validateImage(bytes, mime, context);
     return {
-      asset: `../assets/notion-fixtures/${path.basename(resolved)}`,
+      asset: `../assets/${path.relative(path.resolve('src/assets'), resolved).split(path.sep).join('/')}`,
       alt,
       caption: cleanText(reference.caption),
     };
