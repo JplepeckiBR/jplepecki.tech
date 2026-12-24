@@ -2,25 +2,25 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
-**Next step if this stops:** the redesign is live and the recording script is adapted to it (rehearsed on 24 Dec, 87.8 s). Left:
+**Next step if this stops:** the final take was recorded on 24 Dec 2026, 07:03 UTC, on the live site with the 06:59 data (86.0 s).
+Left: independent review, PR of `leiloes/round3-video`, check of the live page.
 
-1. Wait for the data refresh that brings the new market values and the accuracy fix (PR 28, other session).
-2. Run `source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs --listing e0e6640b9bae` and watch the result frame by frame.
-   That listing is a 121 m² flat in Flamengo. **The brief asks for Barra; this is a deliberate change:** no Barra listing that
-   fits its maximum bid survived a full reading of its court notice. This one's notice was read on 24 Dec: whole flat, empty
-   according to the doorman, debts paid from the price, appraised in July 2026. The story is that it looks cheap, and the
-   tool shows the most to pay and how fast it would have to sell. Read the notice again if the listing changed.
-   Ruled out: `df853eecf536` (2022 appraisal will be updated; perhaps only rights to the flat are seized), `3cb8777d1b85`
-   (seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out), `284ca9c4b6f0` (perhaps occupied),
-   `31bc62ed59e5` (another court auctioned it in December, result unknown; it has residents and no photo).
-3. Copy `leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into
-   `apps/leiloes/media/`; the site does not build without them. Then open the PR.
+**The example is a 121 m² flat in Flamengo, not Barra as the brief asks.** No Barra listing that fits its maximum bid survived a
+full reading of its court notice. This one's notice was read on 24 Dec: whole flat, empty according to the doorman, debts paid
+from the price, appraised in July 2026. It is shown as an example of the calculation, not as a good deal: at 24 months the
+maximum (R$ 554,906) is practically the minimum of the second date (R$ 555,000); 36 months gives R$ 444,044, 12 months R$ 678,398.
+To record again: `source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs --voice faber --listing e0e6640b9bae`,
+and copy `leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into `apps/leiloes/media/`
+(the site does not build without them).
+Ruled out: `df853eecf536` (2022 appraisal will be updated; perhaps only rights to the flat are seized), `3cb8777d1b85`
+(seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out), `284ca9c4b6f0` (perhaps occupied),
+`31bc62ed59e5` (another court auctioned it in December, result unknown; it has residents and no photo).
 
 | # | Item | State |
 |---|---|---|
 | 11 | Photos with their source written on them | live (PR 25) |
 | 10 | Sites whose rules name only AI crawlers | live (PR 25) |
-| 12 | Final video | rehearsed on the redesigned site; waits for the data refresh with the new market values |
+| 12 | Final video | recorded on the live site; in review |
 
 ## Photos
 

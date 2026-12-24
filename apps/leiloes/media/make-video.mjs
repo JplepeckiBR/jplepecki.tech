@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import * as art from './art.mjs';
 import { streetName, strayNumber } from './address.mjs';
-import { farEnough, roundsOf, longestThatFits } from './rules.mjs';
+import { farEnough, levelWith, roundsOf, longestThatFits } from './rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = process.env.VIDEO_SITE ?? 'https://jplepecki.tech/tools/leiloes/';
@@ -277,7 +277,8 @@ async function probe() {
   const maximum = [(await maximumOf(screen)).exact];
   let later = LATER;
   let fitsUntil = null;
-  if (maximum[0] < l.price) {
+  if (levelWith(maximum[0], l.price)) later = [LATER[0], 12]; // one step each way from the minimum
+  else if (maximum[0] < l.price) {
     const range = await slider.evaluate((e) => ({ min: Number(e.min), max: Number(e.max), step: Number(e.step) || 1 }));
     const all = [];
     for (let m = range.min; m <= range.max; m += range.step) {
@@ -357,7 +358,7 @@ function script(f) {
   const hood = `${/^(Barra|Gávea|Lagoa)/.test(f.hood) ? 'Na' : /^(Flamengo|Leblon|Recreio|Joá|Leme|Itanhangá)/.test(f.hood) ? 'No' : 'Em'} ${f.hood}`;
   const trend = (a, b) => (b < a ? 'cai para' : b > a ? 'sobe para' : 'fica em');
   // Said once, at the first period whose maximum does not reach the minimum.
-  const first = f.maximum.findIndex((m) => m < l.price);
+  const first = f.maximum.findIndex((m) => m < l.price && !levelWith(m, l.price));
   // Rounds with different minimums are both said; the price on the card is one round's.
   const { rounds, staged, now } = roundsOf(l);
   const ordinal = ['primeira', 'segunda', 'terceira'];
@@ -373,6 +374,7 @@ function script(f) {
   const under = (i, spoken) => (i === first ? `, abaixo do lance mínimo${spoken ? sayOfNow : ofNow}` : '');
   // Already short at the first period: say so before anything else about it, so it cannot pass for a good deal.
   const short = first === 0;
+  const level = levelWith(f.maximum[0], l.price);
   const cue = (id, text, say = text) => ({ id, text, say });
   // The listing's alerts raise the target.
   const alert = f.totalRate === f.baseRate ? { text: '', say: '' }
@@ -404,12 +406,16 @@ function script(f) {
     { id: 'months', kicker: 'Lance máximo', cues: [
       cue('s1', `O lance máximo é o teto para render ${f.baseRate} ao mês${alert.text}.`,
         `O lance máximo é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
-      short ? cue('s3', `Parece barato, mas em ${f.months[0]} meses o teto é de ${max[0].text}, abaixo do mínimo.`,
+      level ? cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}, praticamente o lance mínimo. Não há folga para disputar.`,
+        `Vendendo em ${words(f.months[0])} meses: ${max[0].say}, praticamente o lance mínimo. Não há folga para disputar.`)
+        : short ? cue('s3', `Parece barato, mas em ${f.months[0]} meses o teto é de ${max[0].text}, abaixo do mínimo.`,
         `Parece barato, mas em ${words(f.months[0])} meses o teto é de ${max[0].say}, abaixo do mínimo.`)
         : cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}.`, `Vendendo em ${words(f.months[0])} meses: ${max[0].say}.`),
       { ...cue('s4', `Em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}${under(1)}.`,
         `Em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}${under(1, true)}.`), arrives: f.months[1] },
-      f.fitsUntil ? { ...cue('s5', `A conta só fecha vendendo em até ${f.fitsUntil} meses: ${max[2].text}.`,
+      level ? { ...cue('s5', `Se vender em ${f.months[2]} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].text}.`,
+        `Se vender em ${words(f.months[2])} meses, ${trend(f.maximum[1], f.maximum[2])} ${max[2].say}.`), arrives: f.months[2] }
+        : f.fitsUntil ? { ...cue('s5', `A conta só fecha vendendo em até ${f.fitsUntil} meses: ${max[2].text}.`,
         `A conta só fecha vendendo em até ${words(f.fitsUntil)} meses: ${max[2].say}.`), arrives: f.fitsUntil }
         : { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
     ] },
@@ -608,7 +614,7 @@ const SCENES = {
     // From here on every frame records what the page says, and the caption is drawn from that.
     c.watch = async () => {
       const { exact, text } = await maximumOf(screen);
-      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel, short: exact < f.price };
+      return { months: Number(await sliderOf(screen).inputValue()), maximum: text, exact, minimum: `R$ ${br(Math.round(f.price))}`, label: f.minimumLabel, level: levelWith(exact, f.price), short: exact < f.price };
     };
     await point(c, at[0] + 0.5, screen.locator('.lx-hero p').filter({ hasText: /^Para render/ }));
     await c.until(at[1] - 0.5);

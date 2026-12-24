@@ -23,6 +23,9 @@ export function longestThatFits(maximums, price) {
   return miss ? maximums[miss - 1][0] : null;
 }
 
+/** A maximum the page writes with the same figure as the minimum (both to the thousand): neither above it nor below it. */
+export const levelWith = (maximum, price) => Math.round(maximum / 1000) === Math.round(price / 1000);
+
 /** The example's next date is at least three weeks away, so the video does not look old within days. */
 export function farEnough(listing, updated) {
   const dates = (listing.rounds ?? []).map((r) => r.date).filter(Boolean).sort();

@@ -57,7 +57,7 @@ export function caption(format, { kicker, text, readout }) {
   const tall = format === '9x16';
   const figures = readout ? `
     <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · lance máximo estimado</div>
-    <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:${readout.short ? '#8f2d1f' : '#1d5a3c'}">≈ ${escape(readout.maximum)}</div>
+    <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:${readout.level ? '#1c2320' : readout.short ? '#8f2d1f' : '#1d5a3c'}">≈ ${escape(readout.maximum)}</div>
     <div class="mono" style="font-size:${tall ? 28 : 30}px;margin:6px 0 ${tall ? 16 : 40}px">${readout.label} ${escape(readout.minimum)}</div>` : '';
   const size = tall ? (readout ? 44 : 56) : (readout ? 48 : 64);
   const box = tall ? 'left:50px;width:980px;top:300px;transform:translateY(-50%);padding:34px 50px 38px'

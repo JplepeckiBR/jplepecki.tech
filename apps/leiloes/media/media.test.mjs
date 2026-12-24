@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { STRINGS } from '../../../src/lib/leiloes/i18n.ts';
 import { strayNumber, streetName } from './address.mjs';
 import { escape } from './art.mjs';
-import { farEnough, roundsOf, longestThatFits } from './rules.mjs';
+import { farEnough, levelWith, roundsOf, longestThatFits } from './rules.mjs';
 
 test('the price source line is not an address, at any level', () => {
   for (const lang of ['pt', 'en']) {
@@ -64,4 +64,11 @@ test('the longest time to sell that still fits', () => {
   assert.equal(longestThatFits([[6, 500], [12, 400]], 555), null); // never fits
   assert.equal(longestThatFits([[6, 700], [12, 600]], 555), null); // always fits
   assert.equal(longestThatFits([[6, 700], [12, 500], [18, 600]], 555), null); // not "up to" any month
+});
+
+test('a maximum a few reais off the minimum is told as the same, not as below it', () => {
+  assert.equal(levelWith(554906, 555000), true);
+  assert.equal(levelWith(555400, 555000), true);
+  assert.equal(levelWith(541000, 555000), false);
+  assert.equal(levelWith(585000, 555000), false);
 });

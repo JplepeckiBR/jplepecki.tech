@@ -56,7 +56,8 @@ Among equals, a photo the page labels "site" comes before one labelled "Caixa" (
 puts on a photo stays.
 
 `--listing ID` forces one listing (same requirements, any neighbourhood with a chip; it may be occupied). If its
-maximum bid is below the minimum at the first period, the narration says so before anything else.
+maximum bid is below the minimum at the first period, the narration says so before anything else; when the two are the
+same to the thousand, it says there is no room to bid higher, then shows a slower sale and a faster one.
 
 **Read the court notice of the chosen listing before the final take:** people living there, a share, seizures, appeals. The
 data misses some of these. `--appraised YEAR` makes the narration say that the appraisal is from that year and will be
