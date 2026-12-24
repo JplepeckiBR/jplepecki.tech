@@ -34,8 +34,15 @@ _AREA = re.compile(r"(?<![\d.,])(\d[\d.]*(?:,\d+)?)\s*(m²|m2\b|mts²|mts2\b|met
 _BREAK = re.compile(r"(?<![\s.][A-Za-z])(?<!\bmatr)(?<!\bapto)\.(?=\s+[A-ZÀ-Ü0-9])|[;|•]")
 _NOT_AN_AREA = re.compile(r"comum|piscina|equivalente|fra[çc][ãa]o|por\s+m|valor\s+d[oe]\s+m|pre[çc]o|"
                           r"descoberta|varanda|terra[çc]o|quintal|[aá]rea\s+livre|m[ée]dia|amostra|homogeneiz", re.I)
+# Ground that carries a right of way, the part someone leases, what may be built, an exclusive yard: not the
+# property's size.
+_NOT_THE_PROPERTY = re.compile(r"servid[ãa]o|[aá]rea\s+(?:a\s+ser\s+)?(?:locada|arrendada)|em\s+uso\s+pelo|permitid[ao]|"
+                               r"ocupa[çc][ãa]o\s+m[áa]xima|potencial\s+construtivo|(?:uso|utiliza[çc][ãa]o)\s+exclusiv[oa]", re.I)
+# A figure that closes a plot's measurements is the plot's.
+_MEASURES = re.compile(r"\blado\s+(?:direito|esquerdo)\b|\bde\s+frente\b|\bde\s+fundos?\b|\bconfronta", re.I)
 _LABELS = (
-    ("private", re.compile(r"privativ[ao](?:\s+(?:edificad|constru[ií]d)[ao]\s*)?|[aá]rea\s+[uú]til|metragem\s+[uú]til", re.I)),
+    ("private", re.compile(r"privativ[ao](?:\s+(?:edificad|constru[ií]d)[ao]\s*)?|[aá]rea\s+[uú]til|metragem\s+[uú]til|"
+                           r"(?:edificad|constru[ií]d)[ao]\s+de\s+propriedade\s+exclusiva", re.I)),
     ("land", re.compile(r"terreno|[aá]rea\s+d[oe]\s+lote|lote\s+(?:[uú]nico\s+)?(?:de|com)\b", re.I)),
     ("total", re.compile(r"constru[ií]d[ao]|edificad[ao]|[aá]rea\s+total|total\s+de|constru[çc][ãa]o", re.I)),
 )
@@ -46,6 +53,8 @@ def _label(before: str, after: str) -> str:
     if re.match(r"\s*\(\s*privativa\s*\+\s*comum", after, re.I):
         return "total"
     head = before[-60:]
+    if _NOT_THE_PROPERTY.search(before[-70:]):
+        return ""
     if re.search(r"n[º°]\s*\d+\s+que\b[^.;]{0,60}$", head):
         return ""  # "o nº 20 que ... tem 61 m²" is one of several plots
     if re.search(r"R\$\s*[\d.,]+\s*/?\s*$", head) or after.startswith("/"):
@@ -69,6 +78,8 @@ def _label(before: str, after: str) -> str:
     spoiler = max((m.end() + len(head) - len(near) for m in _NOT_AN_AREA.finditer(near)), default=None)
     if spoiler is not None and (best is None or spoiler > best[0]):
         return ""
+    if best is None and re.search(r"com\s+(?:a\s+)?[aá]rea(?:\s+de)?\s*$", head, re.I) and _MEASURES.search(before):
+        return "land"
     if best and best[1] == "land" and re.search(r"fra[çc][ãa]o", head, re.I):
         return ""  # "fração de 1/680 do terreno, com 45 m²" is ambiguous
     return best[1] if best else "plain"
@@ -97,6 +108,11 @@ def _distinct(values: list[float]) -> int:
     return len(kept)
 
 
+def _says_built(text: str, value: float) -> bool:
+    return any(abs(number(m.group(1).rstrip(".")) - value) < 0.01 for m in re.finditer(
+        r"(?:[aá]rea\s+(?:constru[ií]da|edificada)|constru[çc][ãa]o)\s+(?:de\s+|com\s+)?(\d[\d.]*(?:,\d+)?)", text, re.I))
+
+
 def _fill_areas(x: Listing, texts: list[str]) -> None:
     for t in texts:
         found = areas(t)
@@ -112,6 +128,9 @@ def _fill_areas(x: Listing, texts: list[str]) -> None:
             attr = "area_land" if x.kind in ("terreno", "rural") else "area_total"
             if x.area_private is None and x.area_total is None and getattr(x, attr) is None:
                 setattr(x, attr, plain[0])
+    # One figure for both is the ground, unless the ad says that much is built.
+    if x.area_total and x.area_total == x.area_land and not any(_says_built(t, x.area_total) for t in texts):
+        x.area_total = None
 
 
 # ---- rooms -----------------------------------------------------------------

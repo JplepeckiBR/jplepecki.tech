@@ -221,3 +221,27 @@ def test_cartorio_wordings(text, found):
 
 def test_matricula_after_an_abbreviated_number_sign():
     assert fields.matricula("constantes na matrícula sob o n.º 19.447 do Registro de Imóveis") == "19447"
+
+
+@pytest.mark.parametrize("text", [
+    "O imóvel está sujeito a servidão pública de passagem sob galeria, com área de 259,00 m².",
+    "A área a ser locada para o Banco corresponde Área total em uso pelo BB 390 m2.",
+    "Área total permitida de construção 149,69m².",
+    "Área de utilização exclusiva de 73,02 m².",
+])
+def test_areas_that_are_not_the_property_s_size(text):
+    assert fields.areas(text) == {}
+
+
+def test_areas_of_exclusive_building_and_of_a_measured_plot():
+    assert fields.areas("com área edificada de propriedade exclusiva de 41,38 m²") == {"private": [41.38]}
+    assert fields.areas("e 30,00 m do lado esquerdo, para o lote 01, com a área de 525,00 m².") == {"land": [525.0]}
+
+
+def test_one_figure_for_ground_and_total_is_the_ground():
+    x = Listing("s", "u", "Casa", kind="casa", area_total=612.0, area_land=612.0)
+    fields.fill(x, "Terreno com 612 m².")
+    assert (x.area_total, x.area_land) == (None, 612.0)
+    x = Listing("s", "u", "Casa", kind="casa", area_total=100.0, area_land=100.0)
+    fields.fill(x, "Área construída de 100 m² em terreno de 100 m².")
+    assert x.area_total == 100.0
