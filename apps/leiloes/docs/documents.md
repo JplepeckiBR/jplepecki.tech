@@ -149,8 +149,8 @@ kind of each burden leave this step. A copy names owners and debtors, so the pag
   speaks of lifting or absence.
 
 Measured on 24 Dec 2026 on every document we may read: 320 separate copies, 184 PDF notices.
-**No notice had the matrícula attached inside it** (0 of 184), so that path is tested on invented text only. 53 of 184
-cite burdens with an entry number; 125 mention burdens without one. An issue date was found on 216 of 317 copies that
+**No notice had the matrícula attached inside it** (0 of 184), so that path is tested on invented text only. 44 of 184
+cite burdens with an entry number that we show; 133 mention burdens otherwise, or in words too doubtful to show. An issue date was found on 216 of 317 copies that
 match their listing (68%); 202 of the 216 were over 30 days old.
 
 A scan that a registry stamped has a little real text on each page. It used to pass for a readable page; now a page

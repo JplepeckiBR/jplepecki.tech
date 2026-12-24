@@ -649,7 +649,8 @@ def from_edital(text: str, listing: Listing) -> dict:
     where = registry_copy.attached([fold(p) for p in pages])
     copied = "\n".join(pages[where[0] - 1:where[1]]) if where else ""
     if where:  # the owners' history in the copy is not the terms of this sale
-        text = "\n".join(pages[:where[0] - 1] + pages[where[1]:])
+        text = "\f".join(pages[:where[0] - 1] + pages[where[1]:])
+    loose = any(registry_copy.like_sheet(fold(p)) for p in text.split("\f"))
     text = clean(text)
     passage, several = select(text, listing)
     whole = fold(text)
@@ -669,7 +670,7 @@ def from_edital(text: str, listing: Listing) -> dict:
         out["case_number"] = m.group(0)
     if passage is not None:
         t = fold(passage)
-        out["registry_acts"] = registry_copy.cited(t) or None
+        out["registry_acts"] = None if loose else registry_copy.cited(t) or None
         parents = parent_matriculas(whole)
         out["matricula"] = _only(n for n in matriculas_in(t) if n not in parents)
         out["cartorio"] = cartorio(t)

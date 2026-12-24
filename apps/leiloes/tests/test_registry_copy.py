@@ -18,6 +18,7 @@ def folded(text: str) -> str:
     ("Matrícula: 12345 / CNM: 1 / Recibo: 9 / Data da Certidão: 24/09/2026. Valide este documento", "2026-09-24"),
     ("Solicitado por: Fulano - CPF/CNPJ: ***.111.111-** Data: 12/11/2026 15:57:40", "2026-11-12"),
     ("prenotados até o dia anterior. Rio de Janeiro, RJ, 28/09/2026. A presente certidão foi confeccionada", "2026-09-28"),
+    ("Data da Certidão: 24/09/2026. Município do Rio de Janeiro", "2026-09-24"),
     ("Certidão emitida em: 23/09/2026 às 15:52:44", "2026-09-23"),
     ("Certidão expedida às 15:29h. JF. Dou fé. Rio de Janeiro, RJ, 16/09/2026. O Oficial.", "2026-09-16"),
     ("do ano de dois mil e vinte e seis (23/07/2026) às 14:59:26. Eu, Fulana", "2026-07-23"),
@@ -114,7 +115,9 @@ def test_of_two_copies_the_one_whose_day_is_known():
 @pytest.mark.parametrize("text", [
     "Cancelada a R-5 hipoteca.", "Foi cancelada: R-5 penhora.", "Não consta R-5 hipoteca.", "R-5 hipoteca, AV-6 cancelamento da hipoteca.",
     "R-5 hipoteca. AV-7 cancelamento do R-5.", "R-5 hipoteca. AV-7 cancelamento da hipoteca.", "R-5 penhora. O R-5 penhora foi cancelado.",
-    "R-5 penhora, desconstituida.", "R-5 hipoteca, sem efeito.", "R-5 hipoteca, quitada.", "R-5 hipoteca. Cancelada."])
+    "R-5 penhora, desconstituida.", "R-5 hipoteca, sem efeito.", "R-5 hipoteca, quitada.", "R-5 hipoteca. Cancelada.",
+    "R-5 hipoteca. Averbado o cancelamento na AV-7.", "Baixadas as penhoras: R-5 penhora; R-6 penhora.", "R-5 hipoteca. Tal ônus já foi objeto de baixa.",
+    "R-5 penhora, já foi dada baixa.", "R-5 hipoteca. AV-7 liberação da hipoteca."])
 def test_a_burden_that_was_lifted_or_denied_is_not_shown(text):
     assert rc.cited(folded(text)) == []
 
@@ -158,3 +161,9 @@ def test_a_kept_day_stays_with_its_own_link():
     same = {"edital_url": "https://a.br/e.pdf", "sources": [{"url": "https://a.br/1"}]}
     export._keep_unread(same, old, unread, "2026-12-23", "2026-12-24", False)
     assert (same["registry_url"], same["registry_issued"]) == (old["registry_url"], "2026-12-01")
+
+
+def test_a_sheets_own_history_is_not_what_the_notice_cites():
+    for word in ("conforme edital", "leilões negativos"):
+        sheet = SHEET + f"R-4-12.345 penhora, {word}. "
+        assert "registry_acts" not in d.from_edital("\f".join([NOTICE, sheet, CLOSING]), flat())
