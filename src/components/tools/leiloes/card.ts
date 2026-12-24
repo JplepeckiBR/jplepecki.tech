@@ -4,6 +4,7 @@ import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
 import { reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
+import { PHOTO_LABEL, PHOTO_NOTE, SEE_MAP, mapUrl, photoSource } from '../../../lib/leiloes/photos';
 import type { PresetId } from '../../../lib/leiloes/presets';
 import { reasonText, reasons } from '../../../lib/leiloes/reasons';
 import {
@@ -33,6 +34,9 @@ export interface CardContext {
   onCopy(text: string): void;
 }
 
+const CC_BY: Record<Lang, string> = {
+  pt: 'https://creativecommons.org/licenses/by/4.0/deed.pt-br', en: 'https://creativecommons.org/licenses/by/4.0/deed.en',
+};
 const SECTIONS = ['property', 'auction', 'return', 'risks', 'docs', 'sources'] as const;
 
 const signed = (value: number, lang: Lang) => `${value > 0 ? '+' : ''}${fmt.percent(value, lang, Math.abs(value) < 10 ? 1 : 0)}`;
@@ -44,12 +48,47 @@ function noEstimateKey(item: Item): 'area' | 'price' | 'market' {
 /** "Recreio dos Bandeirantes", or what else places it. */
 export const placeName = (l: Listing, lang: Lang) => l.neighbourhood || l.city || t(lang, 'neighbourhoodUnknown');
 
-function photo(url: string | undefined, alt: string, lang: Lang): HTMLElement {
+/** The first of these pictures that loads, with its source written on it; if none does, a link to the street. */
+function photo(urls: string[], alt: string, l: Listing, lang: Lang): HTMLElement {
   const box = h('div', { class: 'lx-photo' });
-  const fallback = () => box.replaceChildren(h('span', {}, t(lang, 'noPhoto')));
-  const src = fmt.safeUrl(url);
-  if (!src) fallback();
-  else box.append(h('img', { src, alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', error: fallback }));
+  const show = (left: string[]) => {
+    const [src, ...others] = left;
+    if (src) {
+      const source = photoSource(src, l);
+      box.replaceChildren(
+        h('img', { src, alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', error: () => show(others) }),
+        h('span', { class: 'lx-photo__source', title: PHOTO_NOTE[source][lang] }, PHOTO_LABEL[source][lang]));
+      return;
+    }
+    const map = mapUrl(l);
+    box.replaceChildren(h('span', {}, t(lang, 'noPhoto'),
+      map && h('a', { href: map, target: '_blank', rel: 'noopener nofollow' }, SEE_MAP[lang])));
+  };
+  show(urls.flatMap((u) => fmt.safeUrl(u) ?? []));
+  return box;
+}
+
+/** Every picture, larger, each opening the original, and what kind of pictures they are. */
+function gallery(l: Listing, lang: Lang): HTMLElement | false {
+  const urls = [...new Set((l.photos ?? []).flatMap((u) => fmt.safeUrl(u) ?? []))].slice(0, 6);
+  if (!urls.length) return false;
+  const box = h('div', {});
+  const pictures = urls.map((url, i) => {
+    const source = photoSource(url, l);
+    const link = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' });
+    const failed = () => {
+      link.remove();
+      if (!box.querySelector('.lx-gallery img')) box.remove();
+    };
+    link.append(h('span', { class: 'lx-photo__source' }, PHOTO_LABEL[source][lang]), h('img', { src: url, alt: t(lang, 'photoOf', { n: i + 1 }), loading: 'lazy', decoding: 'async',
+      referrerpolicy: 'no-referrer', error: failed }));
+    return link;
+  });
+  const map = mapUrl(l);
+  box.append(
+    h('div', { class: `lx-gallery${urls.length === 1 ? ' lx-gallery--one' : ''}` }, ...pictures),
+    h('p', { class: 'lx-gallery__note' }, [...new Set(urls.map((u) => PHOTO_NOTE[photoSource(u, l)][lang]))].join(' '), ' ',
+      map && h('a', { href: map, target: '_blank', rel: 'noopener nofollow' }, SEE_MAP[lang])));
   return box;
 }
 
@@ -168,7 +207,7 @@ export function card(item: Item, c: CardContext): HTMLLIElement {
 
   const why = chips(item, c);
   const head = h('div', { class: 'lx-card__head' },
-    photo(l.photos?.[0], '', lang),
+    photo(l.photos ?? [], '', l, lang),
     h('div', { class: 'lx-card__main' },
       saleIcon(item, lang),
       h('p', { class: 'lx-kicker' }, [kind, norm(l.city) !== norm(placeName(l, lang)) && l.city].filter(Boolean).join(' · ')),
@@ -244,8 +283,8 @@ function property(item: Item, c: CardContext): Value[] {
   const { lang } = c;
   const m2 = (v?: number) => (v ? fmt.area(v, lang) : undefined);
   const num = (v?: number) => (v === undefined ? undefined : fmt.number(v, lang));
-  const more = [...new Set(l.photos ?? [])].slice(1, 6);
   return [
+    gallery(l, lang),
     rows(l, lang, [
       ['address', l.address], ['complement', l.complement], ['condo', l.condo], ['neighbourhood', l.neighbourhood],
       ['city', l.city], ['cep', l.cep],
@@ -256,7 +295,6 @@ function property(item: Item, c: CardContext): Value[] {
       ['share', l.share !== undefined && l.share < 100 && fmt.percent(l.share, lang, 2), term('fracao', lang, t(lang, 'shareSold'))],
       ['furnished', l.furnished && t(lang, 'yes')], ['luxury', l.luxury && t(lang, 'yes')],
     ]),
-    more.length > 0 && h('div', { class: 'lx-gallery' }, ...more.map((url, i) => photo(url, t(lang, 'photoOf', { n: i + 2 }), lang))),
   ];
 }
 
@@ -380,7 +418,11 @@ function returns(item: Item, c: CardContext): Value[] {
       rows({ ...l, origin: {} }, lang, [
         ['marketValue', `≈ ${money(est.marketValue)}`],
         ['reference', h('span', { class: 'lx-long' }, `${reference} · `,
-          source ? h('a', { href: source, target: '_blank', rel: 'noopener nofollow' }, `${m.source} ↗`) : m.source)],
+          source ? h('a', { href: source, target: '_blank', rel: 'noopener nofollow' }, `${m.source} ↗`) : m.source,
+          // CC BY asks for the licence and for a note that the figure was changed.
+          /CC BY 4\.0/.test(m.source) && h('span', {}, ' · ',
+            h('a', { href: CC_BY[lang], target: '_blank', rel: 'noopener nofollow' }, lang === 'pt' ? 'licença ↗' : 'licence ↗'),
+            lang === 'pt' ? ' · valor ajustado por nós' : ' · figure adjusted by us'))],
       ]),
       h('h4', {}, t(lang, 'atMinBid')),
       table,

@@ -80,6 +80,7 @@ def parse_detail(html: str, x: Listing) -> Listing:
     if re.search(r"usucapiao|acao judicial", text.norm(x.description)):
         x.flags = ["acao_judicial"]
     number = x.url.rsplit("/", 1)[-1]
+    x.photos_illustrative = True  # "As imagens dos imóveis são meramente ilustrativas"
     x.photos = list(dict.fromkeys(urljoin(BASE, i["src"]) for i in soup.select("img[src]")
                                   if f"/imagem/imovel/{number}_" in i["src"]))[:6]
     return x

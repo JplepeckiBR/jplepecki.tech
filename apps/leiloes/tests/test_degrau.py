@@ -54,3 +54,10 @@ def test_neighbours_are_not_published():
                                           "Terreno confrontando nos fundos com o lote de Fulano ou sucessores.")
     entry = degrau.parse_sitemap(read("degrau_sitemap.xml"))[1][0]
     assert "Fulano" not in degrau.parse_detail(html, entry, state(), "Franco Leilões").description
+
+
+def test_a_building_described_by_its_plot_is_not_land():
+    entry = degrau.parse_sitemap(read("degrau_sitemap.xml"))[1][0]
+    html = read("degrau_lot.html").replace("Apartamento com 52m²", "Terreno de 359m² | Constr. de 2.490m²", 1)
+    x = degrau.parse_detail(html, entry, state(), "Franco Leilões")
+    assert (x.kind, x.area_total) == ("comercial", 2490)

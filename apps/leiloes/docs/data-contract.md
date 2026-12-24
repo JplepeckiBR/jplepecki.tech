@@ -18,7 +18,7 @@ The single agreement between scrapers, pipeline, return estimate and page.
 - **No personal data.** Never export names, CPF or contacts of debtors, owners or occupants, nor raw text
   that may hold them. Case number, matrícula number and company names (bank, auctioneer) are fine.
 - **Links** are exported only when they start with `https://` or `http://`. Photos are links, never copies.
-- **Blocked sources** (403, CAPTCHA, login, robots.txt, or rules naming AI crawlers) are skipped and logged.
+- **Blocked sources** (403, CAPTCHA, login, or a robots.txt rule that covers us) are skipped and logged.
 
 ## One record in `leiloes.json`
 
@@ -45,7 +45,8 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `commission` | Auctioneer's commission, percent |
 | `financing` `fgts` | `true` or `false`; absent when not stated |
 | `matricula` `cartorio` `case_number` | Registry and court references |
-| `photos` | Up to 6 links |
+| `photos` | Up to 6 links, Caixa's last. The page writes the source on each one (`src/lib/leiloes/photos.ts`) |
+| `photos_illustrative` | Those of `photos` whose site says they are only illustrative |
 | `edital_url` `registry_url` | Documents |
 | `furnished` `luxury` | `true` only when the text says so |
 | `flags` | Red flags: `fracao` `uso_e_posse` `direitos` `acao_judicial` `area_divergente` `preco_divergente` `data_divergente` |

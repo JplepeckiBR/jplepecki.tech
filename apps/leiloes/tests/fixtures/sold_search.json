@@ -1,0 +1,70 @@
+{
+ "total": 1,
+ "offers": [
+  {
+   "id": 4540470,
+   "price": 119000,
+   "endDate": "2026-12-30 17:00:00",
+   "offerStatus": {
+    "closed": false,
+    "sold": false,
+    "removed": false
+   },
+   "auction": {
+    "modalityDesc": "Tomada de preço"
+   },
+   "store": {
+    "name": "SOLD"
+   },
+   "seller": {
+    "name": "BANCO INTER S/A"
+   },
+   "groupOffer": {
+    "commissionPercent": 5
+   },
+   "product": {
+    "shortDesc": "Sala Comercial com 28,97 m² - Freguesia (Jacarepaguá), Rio de Janeiro/RJ - Entrada de 30% + Saldo em 240x",
+    "location": {
+     "city": "Rio de Janeiro - RJ"
+    },
+    "subCategory": {
+     "description": "Salas"
+    },
+    "judicial": {},
+    "detailedDescription": "<p>Endereço - RUA ARAGUAIA,1763,SALA 540 - FREGUESIA (JACAREPAGUÁ), RIO DE JANEIRO/RJ - CEP: 22745-271</p><p></p><p>Imóvel Ocupado - Caberá ao arrematante sua Desocupação e propositura de eventual Ação de Imissão na Posse por conta e risco do mesmo nos termos do Edital</p><p></p><p></p><p>Informações Relevantes:</p><p>1 - CONDIÇÕES DE PAGAMENTO DO LEILÃO: À vista; Financiado: Imóvel Ocupado, Sinal de 30% + Saldo de 24 a 240 parcelas mensais com juros de 10,47% a.a + IPCA - vide condições completas no Edital.</p><p>2 - Bens no estado que se encontram (imóveis vendidos em caráter \"Ad Corpus\"). Fotos disponibilizadas do imóvel podem não estar atualizadas, e, devido à ocupação dos mesmos, a Comitente Vendedora, a SOLD Leilões e o Leiloeiro não se responsabilizam pelo seu atual estado de conservação.</p><p>3 - Débitos de IPTU ficarão por conta do VENDEDOR até a data de encerramento do leilão. Débitos de IPTU após o encerramento do leilão serão de responsabilidade do COMPRADOR. Débitos de Condominio, anteriores e posteriores à data de encerramento do leilão ficarão por conta do COMPRADOR </p>",
+    "template": {
+     "groups": [
+      {
+       "properties": [
+        {
+         "id": "areatotal",
+         "value": "28.97"
+        },
+        {
+         "id": "matricula",
+         "value": "419562"
+        }
+       ]
+      }
+     ]
+    },
+    "attachments": [
+     {
+      "originalFileName": "Matricula.pdf",
+      "link": "https://s.superbid.net/attachment/a3/40/a340c613-5044-439b-a6b0-29f0efab539f.pdf"
+     }
+    ],
+    "galleryJson": [
+     {
+      "type": "photo",
+      "link": "https://ms.sbwebservices.net/photos/46449495-00ac-42be-97e0-72266c9a7150.jpg"
+     },
+     {
+      "type": "photo",
+      "link": "https://ms.sbwebservices.net/photos/4a7fabed-b626-432e-9af4-cd4b22428764.jpg"
+     }
+    ]
+   }
+  }
+ ]
+}

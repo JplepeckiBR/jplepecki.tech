@@ -244,11 +244,27 @@ def _offer(x: Listing, case: str) -> dict:
     return {"appraisal": x.appraisal, "case": case, "price": x.price_1}
 
 
+def _twins(a: Item, b: Item) -> bool:
+    """Two sites selling one property at one price to the cent, on one street, with a detail mistyped:
+    the house number or the area (same matrícula), or the matrícula (same number, unit and area)."""
+    if a.source == b.source or a.catalogue or b.catalogue or _unit_clash(a, b) or not _same_street(a, b):
+        return False
+    if not a.city or a.city != b.city or not a.x.price_1 or a.x.price_1 != b.x.price_1:
+        return False
+    if "garagem" in (a.x.kind, b.x.kind) and a.x.kind != b.x.kind:
+        return False
+    if a.matricula and a.matricula == b.matricula:
+        return not (a.office and b.office and a.office != b.office)
+    return _same_address_unit(a, b) and a.units == b.units and _same_area(a, b, 0.001)
+
+
 def hard_conflict(a: Item, b: Item) -> bool:
     """These cannot be one property."""
     # The bank numbers each property once, which settles it whatever the two ads say.
     if a.ref and b.ref:
         return a.ref != b.ref
+    if _twins(a, b):
+        return False
     # Notices and aggregators republish one lot with corrections, so this is only for a seller's own pages.
     if not a.rank and not b.rank and a.source == b.source and a.x.url.split("#")[0] != b.x.url.split("#")[0]:
         if _two_offers(_offer(a.x, a.case), _offer(b.x, b.case)):
@@ -332,6 +348,8 @@ def match(a: Item, b: Item) -> int:
         return 0
     if a.ref and a.ref == b.ref:
         return 4
+    if _twins(a, b):
+        return 3
     if a.x.url == b.x.url:
         if a.source != b.source:
             return 4
@@ -569,7 +587,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
     put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
     put("case_number", first("case_number", _case_number))
-    put("photos", list(dict.fromkeys(u for x in best for p in x.photos if (u := link(p))))[:6])
+    # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
+    pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
+    put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])
+    illustrative = {u for x in best if x.photos_illustrative for p in x.photos if (u := link(p))}
+    put("photos_illustrative", [u for u in record.get("photos", []) if u in illustrative])
     put("edital_url", first("edital_url", lambda x: link(x.edital_url)))
     put("registry_url", first("registry_url", lambda x: link(x.registry_url)))
     for key in ("furnished", "luxury"):
