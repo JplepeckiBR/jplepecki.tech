@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
+from ..dedupe import now_sp, over
 from .common import CLOSED as _CLOSED, finish, keep, photos
 
 SITES = {
@@ -81,6 +82,31 @@ def _commission(lote: dict) -> float | None:
     return None
 
 
+_PHASES = re.compile(r"1[ªa] fase\s+(\d\d/\d\d/\d{4})(?:\s+[àa]s\s+(\d{1,2})h(\d\d)?)?\s+2[ªa] fase\s+(\d\d/\d\d/\d{4})", re.I)
+_NOT_OPEN_YET = re.compile(r"liberado para (?:habilita[çc][ãa]o de )?propostas? no dia", re.I)
+
+
+def _proposal_phases(x: Listing, body: str, description: str, second: float | None) -> None:
+    """A direct sale may take proposals in two phases, and some are announced before they open."""
+    if _NOT_OPEN_YET.search(description):
+        x.date_1 = ""  # the platform's date is the day proposals open, not a deadline
+        return
+    m = _PHASES.search(" ".join(body.split()))
+    if not m:
+        return
+    hour = f" {int(m.group(2)):02d}:{m.group(3) or '00'}" if m.group(2) else ""
+    first = text.date_time(m.group(1) + hour)
+    last = text.date_time(m.group(4))
+    if not first or not last:
+        return
+    # The record's own deadline has the hour of the second phase.
+    x.date_2 = x.date_1 if x.date_1[:10] == last[:10] else last
+    x.date_1 = first
+    minimum, x.price_2 = x.price_1, second or x.price_1
+    # The page states one minimum, today's: a finished phase has a known one only when the record keeps both.
+    x.price_1 = minimum if second or not over(first, now_sp()) else None
+
+
 def parse_detail(html: str, url: str, source: str) -> Listing | None:
     """None for a lot in another state."""
     lote, leilao = _embedded(html, "lote"), _embedded(html, "leilao")
@@ -118,6 +144,8 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
             x.price_1, x.price_2 = fields.number(proposals.group(1).rstrip(".")), None
     elif not x.date_1:
         x.date_1 = _date(leilao.get("dataProximoLeilao"))
+    if leilao.get("vendaDireta"):
+        _proposal_phases(x, body, description, _number(lote.get("valorInicial2")))
 
     for a in soup.select("a[href]"):
         if ".pdf" not in a["href"].lower():

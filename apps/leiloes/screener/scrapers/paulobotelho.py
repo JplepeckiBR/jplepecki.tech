@@ -77,7 +77,7 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     x.date_1 = card["dates"][0] if card["dates"] else text.date_time(body.partition("Encerramento:")[2][:40])
     if "venda-direta" in card["url"]:
         x.direct_sale, x.sale = 1, "venda_direta"
-    elif len(card["dates"]) > 1:
+    if len(card["dates"]) > 1:  # a direct sale too can run in two rounds, the second at half
         x.date_2, x.price_2 = card["dates"][1], value("Lance Inicial para Segundo Leilão")
     x.modality = "judicial" if x.case_number else ""
     for a in soup.select('a[href^="/editais/"]'):
