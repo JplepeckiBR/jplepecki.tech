@@ -511,3 +511,10 @@ def test_ads_of_different_court_cases_never_lend_an_undated_ad_their_case():
     [shown] = [r for r in records if any(s["name"] == "MV Leilões" for s in r["sources"])]
     if len(shown["sources"]) == 3:
         assert "case_number" not in shown and "debts" not in shown
+
+
+def test_a_clean_picture_goes_before_one_under_a_banner():
+    banner = _broker("Rafael Coutinho", price_1=50_000, matricula="8", photos=["https://www.rafaelcoutinho.lel.br/a.jpg"])
+    clean = _broker("Grupo Lance", price_1=50_000, matricula="8", photos=["https://cdn.grupolance.com.br/b.jpg"])
+    [record], _ = dedupe([banner, clean], NOW)
+    assert record["photos"] == ["https://cdn.grupolance.com.br/b.jpg", "https://www.rafaelcoutinho.lel.br/a.jpg"]

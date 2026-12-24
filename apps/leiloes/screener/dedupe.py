@@ -628,6 +628,14 @@ def _case_number(x: Listing) -> str:
     return m.group(0) if m else re.sub(r"[^\d./-]", "", x.case_number)[:30]
 
 
+def _photo_rank(url: str) -> int:
+    """Clean first; then Caixa's; then a street picture under a promo; then a map with auction text on it."""
+    for rank, part in enumerate(("caixa.gov.br/fotos/", "leiloeiropublico.com.br/", "rafaelcoutinho.lel.br/"), 1):
+        if part in url:
+            return rank
+    return 0
+
+
 def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     """(record, still open). The most authoritative source wins; the others fill what it leaves out,
     except the terms of sale, which all come from the one offer whose next round is soonest."""
@@ -755,9 +763,10 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         record["matricula"] = next((x.matricula for x in best if re.fullmatch(rf"{re.escape(number)}-[A-Z]", x.matricula)),
                                    number)
     put("case_number", (_case_number(lead) if lead else "") or of_sale("case_number", _case_number))
-    # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
+    # Caixa's one picture usually shows the building from the street, so an auctioneer's go first; but not those of
+    # the two that print their banner over the picture.
     pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
-    put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])
+    put("photos", sorted(pictures, key=_photo_rank)[:6])
     illustrative = {u for x in best if x.photos_illustrative for p in x.photos if (u := link(p))}
     put("photos_illustrative", [u for u in record.get("photos", []) if u in illustrative])
     put("edital_url", of_sale("edital_url", lambda x: link(x.edital_url)))
