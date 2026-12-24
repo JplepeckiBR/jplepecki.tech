@@ -129,6 +129,23 @@ def _stale(record: dict, today: str, listed: bool = False) -> bool:
     return record.get("first_seen", today) < (date.fromisoformat(today) - timedelta(days=UNDATED_DAYS)).isoformat()
 
 
+def _restore_rounds(record: dict, lost: list[dict], now: str) -> None:
+    """A bank's list has no dates, so an auctioneer that failed today still knows the rounds best."""
+    if any(r.get("date") for r in record.get("rounds", [])):
+        return
+    # What the sources that answered today ask for the first round.
+    asked = {s["price_1"] for s in record["sources"] if s not in lost and s.get("price_1")}
+    for s in lost:
+        rounds = [{"n": n, "date": s[f"date_{n}"]} | ({"min": s[f"price_{n}"]} if s.get(f"price_{n}") else {})
+                  for n in (1, 2) if s.get(f"date_{n}")]
+        if not rounds or all(over(r["date"], now) for r in rounds):
+            continue
+        if asked and s.get("price_1") and s["price_1"] not in asked:
+            continue  # the price changed since, so this may be another auction
+        record["rounds"] = rounds
+        return
+
+
 def _reprice(record: dict, now: str) -> None:
     if record.get("rounds"):
         price, n = price_of(record["rounds"], now)
@@ -170,6 +187,7 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
             for key, value in old.items():
                 if key not in ("market", "ended"):
                     record.setdefault(key, value)
+            _restore_rounds(record, lost, now)
             _reprice(record, now)
 
     shared = _shared_urls(fresh, was_open + was_past)

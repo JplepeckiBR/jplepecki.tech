@@ -101,12 +101,15 @@ class Client:
                 rp.ai_ban = bans_ai(r.text) if r.status_code == 200 else ""
                 if r.status_code in (401, 403, 429) or r.status_code >= 500:
                     rp.parse(["User-agent: *", "Disallow: /"])
+                    rp.refused = r.status_code
                 else:
                     rp.parse(r.text.splitlines() if r.status_code == 200 else [])
                 self._robots[parts.netloc] = rp
             rp = self._robots[parts.netloc]
         if rp.ai_ban:
             raise Blocked(f"robots.txt of {parts.netloc} shuts out AI crawlers ({rp.ai_ban})")
+        if status := getattr(rp, "refused", 0):
+            raise Blocked(f"{parts.netloc} refused us its robots.txt (HTTP {status})")
         if not rp.can_fetch(USER_AGENT, url):
             raise Blocked(f"robots.txt disallows {url}")
 
