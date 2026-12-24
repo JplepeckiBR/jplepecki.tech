@@ -397,7 +397,7 @@ def matricula(text: str) -> str:
 
 
 _REGISTRY = re.compile(
-    r"(?<![\d.,])\b\d{1,2}\s*[º°ªo]?\s*(?:(?:[Oo]f[íi]cio|OF[ÍI]CIO|Servi[çc]o|SERVI[ÇC]O|Zona|Circunscri[çc][ãa]o)?\s*"
+    r"(?<![\d.,])\b\d{1,2}\s*[º°ªo]?\s*(?:(?:[Oo]f[íi]cio|OF[ÍI]CIO|Servi[çc]o|SERVI[ÇC]O|Zona|Circunscri[çc][ãa]o|[Cc]art[óo]rio|CART[ÓO]RIO)?\s*"
     r"(?:d[oe]\s+|D[OE]\s+)?)(?:RGI\b|CRI\b|RI\b|SRI\b|ORI\b|(?i:registr(?:o|al)\s+(?:geral\s+)?(?:de\s+)?im[óo]veis|registro\s+imobili[áa]rio))"
     r"(?:\s*(?:/|-|d[aeo]\s+(?:Comarca\s+de\s+)?)\s*(?!RJ\b)(?:[A-ZÀ-Ü][\wÀ-ü]+)(?:\s+(?:de\s+|da\s+|do\s+)?[A-ZÀ-Ü][\wÀ-ü]+){0,2})?"
     r"(?:\s*[/-]\s*RJ\b)?")

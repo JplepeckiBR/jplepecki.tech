@@ -1,3 +1,5 @@
+import pytest
+
 from datetime import date
 
 from screener import dedupe, documents, fields, legal, text
@@ -197,3 +199,17 @@ def test_an_updated_appraisal_leaves_the_published_minimums():
     legal.restate(x, old, new)
     assert (x.appraisal, x.price_1, x.price_2) == (194598.37, 178000.0, 143000.0)
     assert x.flags == ["preco_divergente"]
+
+
+@pytest.mark.parametrize("said", [
+    "O valor da avaliação não será atualizado na data do leilão.",
+    "Imóvel avaliado em R$ 500.000,00. O débito da execução será atualizado até a data do leilão.",
+    "Conforme a avaliação, o condomínio devido será atualizado no dia do leilão.",
+])
+def test_no_update_of_the_appraisal_is_read_into_a_denial_or_a_debt(said):
+    assert "avaliacao_atualizada" not in fields.flags(said)
+
+
+def test_only_a_quarter_seized():
+    said = "fica penhorado tão somente a proporção de 25% do imóvel objeto desta matrícula"
+    assert legal.warnings(documents.fold(said), registry=True) == ["penhora_parcial"]

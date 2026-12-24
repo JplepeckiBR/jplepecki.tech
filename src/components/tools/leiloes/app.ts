@@ -9,8 +9,7 @@ import {
 import { GLOSSARY } from '../../../lib/leiloes/glossary';
 import { t, type Key } from '../../../lib/leiloes/i18n';
 import {
-  CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery,
-} from '../../../lib/leiloes/presets';
+  CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery, BUDGET, profileSearch, type Budget } from '../../../lib/leiloes/presets';
 import { changeText, recap, recapLead, recapText, headline, vacantNote, type ChangesFile, type Period } from '../../../lib/leiloes/recap';
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { detail, placeName } from './detail';
@@ -20,7 +19,7 @@ import { nextNote, row, type RowContext } from './rows';
 const PAGE = 40;
 const DATA = '/data/leiloes/';
 const STORE = {
-  search: 'leiloes.v2.busca', lang: 'leiloes.v2.idioma', settings: 'leiloes.v2.premissas',
+  search: 'leiloes.v2.busca', lang: 'leiloes.v2.idioma', settings: 'leiloes.v2.premissas', budget: 'leiloes.v2.perfil',
   saved: 'leiloes.v2.salvos', mine: 'leiloes.v2.buscas', hint: 'leiloes.v2.dica',
 };
 const SCREENS = ['hoje', 'explorar', 'resumo', 'ajustes'] as const;
@@ -41,6 +40,7 @@ let current: Filters = fromQuery(location.search)
 let past = new URLSearchParams(location.search).get('ver') === 'passados';
 let screen: Screen = 'hoje';
 let settings: Settings = loadSettings();
+let budget: Budget = loadBudget();
 let period: Period = 'dia';
 let mine = read<{ name: string; query: string }[]>(STORE.mine, []);
 const saved = new Set<string>(read<string[]>(STORE.saved, []));
@@ -79,6 +79,11 @@ function loadSettings(): Settings {
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0) out[key] = value;
   }
   return out;
+}
+function loadBudget(): Budget {
+  const { min, max } = read<Partial<Budget>>(STORE.budget, {});
+  const good = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  return good(min) && good(max) && min <= max ? { min, max } : { ...BUDGET };
 }
 const customised = () => (Object.keys(DEFAULTS) as (keyof Settings)[]).some((key) => settings[key] !== DEFAULTS[key]);
 
@@ -267,7 +272,7 @@ const dataDay = () => {
   const date = new Date(meta?.updated ?? '');
   return Number.isNaN(date.getTime()) ? fmt.nowSaoPaulo().slice(0, 10) : fmt.nowSaoPaulo(date).slice(0, 10);
 };
-const makeRecap = (p: Period) => recap(openItems, history_, ctx, dataDay(), fmt.nowSaoPaulo(), p);
+const makeRecap = (p: Period) => recap(openItems, history_, ctx, dataDay(), fmt.nowSaoPaulo(), p, budget);
 
 function renderToday() {
   const line = $('[data-today]');
@@ -283,31 +288,39 @@ function renderToday() {
   const hello = t(lang, hour < 12 ? 'hello' : hour < 18 ? 'helloNoon' : 'helloNight');
   const n = r.best.length;
   // With nothing that fits, the closest ones are still worth a look, under their own name.
-  const top = n ? r.best.slice(0, 3)
-    : applyFilters(openItems.filter((i) => !i.past), PRESETS.alto, ctx).matches.filter((i) => (ctx.estimate(i, null)?.confidence ?? 'baixa') !== 'baixa').slice(0, 3);
+  const top = (n ? r.best : r.closest).slice(0, 3);
+  const search = profileSearch(budget);
   const tile = (value: number, label: string, click: () => void) =>
     h('button', { type: 'button', class: 'lx-stat', click }, h('strong', {}, fmt.number(value, lang)), h('span', {}, label));
   const next = r.soonest;
   box.replaceChildren(
     h('h1', { tabindex: '-1' }, ...(n
       ? [`${hello} ${t(lang, 'today_before')} `, h('span', { class: r.bestClear ? 'lx-good' : 'lx-if' }, n === 1 ? t(lang, 'today_n_one') : t(lang, 'today_n', { n })), ` ${t(lang, n === 1 ? 'today_after_one' : 'today_after')}`]
-      : [`${hello} ${t(lang, 'today_none')}`])),
+      : [`${hello} ${t(lang, r.followed ? 'today_none' : 'today_empty')}`])),
     ...(n ? [h('p', { class: 'lx-lead', 'data-vacant': r.bestVacant }, [vacantNote(r.bestVacant, n, lang), t(lang, 'firstPass')].filter(Boolean).join(' '))] : []),
+    profileLine(),
     h('div', { class: 'lx-stats' },
-      tile(r.followed, t(lang, 'tile_alto'), () => choose(PRESETS.alto)),
+      tile(r.followed, t(lang, 'tile_alto'), () => choose(search)),
       r.freshAll && r.fresh ? tile(r.freshAll, t(lang, 'tile_new'), () => go('resumo')) : tile(openItems.filter((i) => !i.past).length, t(lang, 'tile_open'), () => choose(PRESETS.tudo)),
       tile(r.next.length, t(lang, 'tile_next'), () => { period = 'dia'; go('resumo'); })),
     ...(top.length ? [
       h('div', { class: 'lx-head' }, h('h2', {}, t(lang, n ? 'bestToday' : 'nearToday')),
-        h('button', { type: 'button', class: 'lx-link', 'data-preset': n ? 'top' : 'alto', click: () => choose(n ? PRESETS.top : PRESETS.alto) }, t(lang, 'seeAllShort'))),
+        h('button', { type: 'button', class: 'lx-link', 'data-all': true, click: () => choose(n ? { ...search, room: true } : search) }, t(lang, 'seeAllShort'))),
       h('ul', { class: 'lx-list lx-list--cards' }, ...rows(top)),
     ] : []),
+    ...(r.unpriced ? [h('p', { class: 'lx-meta', 'data-unpriced': r.unpriced }, t(lang, r.unpriced === 1 ? 'unpriced_one' : 'unpriced', { n: r.unpriced }))] : []),
+    ...(r.statewide > n ? [h('button', { type: 'button', class: 'lx-link', 'data-statewide': r.statewide, click: () => choose(PRESETS.top) },
+      t(lang, r.statewide === 1 ? 'statewide_one' : 'statewide', { n: fmt.number(r.statewide, lang) }))] : []),
     ...(read(STORE.hint, false) ? [] : [hint()]),
     ...(next ? [h('a', { class: 'lx-next', href: `#${next.listing.id}`, click: (event) => { event.preventDefault(); openListing(next.listing.id); } },
       h('span', {}, t(lang, 'nextAuction')),
       h('strong', {}, [headline(next, lang), fmt.dayShort(next.next, lang, true), next.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')))] : []),
   );
 }
+
+/** What Hoje and Resumo are looking at, and where to change it. */
+const profileLine = () => h('button', { type: 'button', class: 'lx-profile', 'data-profile-line': true, click: () => go('ajustes') },
+  `${t(lang, 'profile_line', { min: fmt.short(budget.min, lang), max: fmt.short(budget.max, lang) })} `, h('u', {}, t(lang, 'profile_change')));
 
 /** Shown once, until dismissed. */
 function hint(): HTMLElement {
@@ -324,7 +337,7 @@ function renderRecap() {
   if (!meta) return box.replaceChildren(h('h1', { tabindex: '-1' }, t(lang, 'nav_resumo')), ...(failure ? [] : [h('p', {}, t(lang, 'loading'))]));
   const r = makeRecap(period);
   const part = (name: string, items: Item[], none: string, note?: (item: Item) => string | undefined) => h('section', { class: 'lx-part', 'data-part': name },
-    h('h2', {}, t(lang, `recap_${name}` as Key)),
+    h('h2', {}, t(lang, name === 'closest' ? 'nearToday' : `recap_${name}` as Key)),
     items.length ? h('ul', { class: 'lx-list' }, ...rows(items.slice(0, 5), null, note)) : h('p', { class: 'lx-meta' }, none),
     items.length > 5 && h('p', { class: 'lx-meta' }, t(lang, 'recap_more', { n: fmt.number(items.length - 5, lang) })));
   const change = new Map(r.changes.map((c) => [c.item, changeText(c.change, lang)]));
@@ -335,8 +348,8 @@ function renderRecap() {
     h('div', { class: 'lx-seg', role: 'group', 'aria-label': t(lang, 'recap_period') }, seg('dia', 'recap_day'), seg('semana', 'recap_week')),
     h('p', { class: 'lx-lead' }, recapLead(r, lang)),
     ...(r.best.length ? [h('p', { class: 'lx-lead' }, t(lang, 'firstPass'))] : []),
-    h('p', { class: 'lx-meta' }, t(lang, 'recap_scope')),
-    part('best', r.best, t(lang, 'recap_noneBest')),
+    profileLine(),
+    r.best.length ? part('best', r.best, '') : part('closest', r.closest.slice(0, 3), t(lang, r.followed ? 'recap_nonePriced' : 'recap_noneBest')),
     part('new', r.fresh ?? [], t(lang, r.fresh ? 'recap_noneNew' : 'recap_noHistory')),
     part('changes', r.changes.map((c) => c.item), t(lang, history_ && history_.since < dataDay() ? 'recap_noneChanges' : 'recap_noHistory'), (item) => change.get(item)),
     part('next', r.next, t(lang, 'recap_noneNext'), (item) => nextNote(item, lang)),
@@ -790,21 +803,30 @@ const SETTING_ORDER: Exclude<keyof Settings, 'renovationPerM2'>[] = [
   'evictionMonths', 'unknownDebts', 'annualIptu', 'condoPerM2Month',
 ];
 const shownNumber = (value: number) => String(value).replace('.', lang === 'pt' ? ',' : '.');
-/** Typed values wait a moment before they count; a button pressed meanwhile cancels them. */
-const typed = new Map<keyof Settings, number>();
-const cancelTyped = (...keys: (keyof Settings)[]) => (keys.length ? keys : [...typed.keys()]).forEach((key) => clearTimeout(typed.get(key)));
+/** Typed values wait a moment before they count. A button pressed meanwhile cancels them; leaving, or changing the language, counts them first. */
+const typed = new Map<string, { timer: number; save: () => void }>();
+function later(key: string, save: () => void) {
+  cancelTyped(key);
+  typed.set(key, { save, timer: window.setTimeout(() => { typed.delete(key); save(); }, 300) });
+}
+function cancelTyped(...keys: string[]) {
+  for (const key of keys.length ? keys : [...typed.keys()]) { clearTimeout(typed.get(key)?.timer); typed.delete(key); }
+}
+function countTyped() {
+  const waiting = [...typed.values()];
+  cancelTyped();
+  waiting.forEach(({ save }) => save());
+}
+addEventListener('pagehide', countTyped);
 
 function settingInput(key: keyof Settings, after?: () => void): HTMLInputElement {
   const value = settings[key];
   const input = h('input', { name: key, inputmode: 'decimal', autocomplete: 'off', placeholder: key === 'itbi' ? t(lang, 'automatic') : shownNumber(DEFAULTS[key]!) });
   input.value = value === null ? '' : shownNumber(value);
-  input.addEventListener('input', () => {
-    cancelTyped(key);
-    typed.set(key, window.setTimeout(() => {
-      applySettings({ ...settings, [key]: parse(input.value) ?? DEFAULTS[key] });
-      after?.();
-    }, 300));
-  });
+  input.addEventListener('input', () => later(key, () => {
+    applySettings({ ...settings, [key]: parse(input.value) ?? DEFAULTS[key] });
+    after?.();
+  }));
   return input;
 }
 
@@ -835,6 +857,38 @@ function renderSettings() {
     }));
 }
 
+/** The range of the profile, typed in millions. An empty or unreadable end goes back to what it was before the typing; swapped ends are put in order. */
+function renderBudget() {
+  const MILLION = 1_000_000;
+  const input = (key: keyof Budget) => h('input', { name: `budget_${key}`, inputmode: 'decimal', autocomplete: 'off', placeholder: shownNumber(BUDGET[key] / MILLION) });
+  const [min, max] = [input('min'), input('max')];
+  let held = budget;
+  const show = () => { held = budget; min.value = shownNumber(budget.min / MILLION); max.value = shownNumber(budget.max / MILLION); };
+  const save = () => {
+    const value = (node: HTMLInputElement, key: keyof Budget) => { const v = parse(node.value); return v === null ? held[key] : Math.round(v * MILLION); };
+    const [low, high] = [value(min, 'min'), value(max, 'max')].sort((a, b) => a - b);
+    applyBudget({ min: low, max: high });
+  };
+  show();
+  const field = (node: HTMLElement, key: 'min' | 'max') => h('label', { class: 'lx-field' }, h('span', {}, t(lang, `profile_${key}`)), node,
+    h('small', {}, t(lang, 'set_default', { v: shownNumber(BUDGET[key] / MILLION) })));
+  for (const node of [min, max]) node.addEventListener('input', () => later('budget', save));
+  // Once the person is done with both, the fields show what is in force.
+  const done = (event: FocusEvent) => {
+    if ([min, max].includes(event.relatedTarget as HTMLInputElement)) return;
+    if (typed.has('budget')) { cancelTyped('budget'); save(); }
+    show();
+  };
+  for (const node of [min, max]) node.addEventListener('blur', done);
+  $('[data-profile]').replaceChildren(field(min, 'min'), field(max, 'max'));
+}
+
+function applyBudget(next: Budget) {
+  budget = next;
+  write(STORE.budget, budget);
+  render();
+}
+
 function applySettings(next: Settings, draw = true) {
   settings = next;
   cache.clear();
@@ -842,12 +896,15 @@ function applySettings(next: Settings, draw = true) {
   if (draw) render();
 }
 
-$('[data-settings]').addEventListener('submit', (event) => event.preventDefault());
+for (const name of ['settings', 'profile']) $(`[data-${name}]`).addEventListener('submit', (event) => event.preventDefault());
 $('[data-reset]').addEventListener('click', () => {
   clearTimeout(holdTimer);
   cancelTyped();
+  budget = { ...BUDGET };
+  write(STORE.budget, {});
   applySettings({ ...DEFAULTS });
   renderSettings();
+  renderBudget();
   toast(t(lang, 'resetDone'));
 });
 $('[data-custom]').addEventListener('click', () => go('ajustes'));
@@ -877,6 +934,7 @@ function applyLang() {
   root.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   renderGlossary();
   renderSettings();
+  renderBudget();
 }
 
 root.querySelectorAll<HTMLElement>('[data-nav]').forEach((b) => b.addEventListener('click', () => go(b.dataset.nav as Screen)));
@@ -887,6 +945,7 @@ root.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('click', (event) => { if (event.target === d) d.close(); });
 });
 root.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+  countTyped();
   lang = b.dataset.lang as Lang;
   write(STORE.lang, lang);
   applyLang();

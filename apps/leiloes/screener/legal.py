@@ -21,6 +21,9 @@ _PART_SEIZED = (r"\bpenhora (?:em \d\D{0,3}?grau )?d[ae] (?:parte|fracao) ideal 
                 r"(?:1/[2-8]|2/3|3/4|\d{1,2} ?%) d[oe] (?:imovel|bem|apartamento|sala|casa|loja)\b")
 
 
+# "fica penhorado tão somente a proporção de 25% do imóvel"
+_ONLY_HELD = (r"\bpenhorad[oa] (?:tao )?(?:somente|apenas) (?:a )?(?:proporcao|fracao|parte)(?: ideal)? (?:de )?"
+              r"(?:1/[2-8]|\d{1,2}(?:,\d+)? ?%) d[oe] (?:imovel|bem|apartamento|casa)\b")
 _PERCENT_HELD = (r"\b(?:penhora|indisponibilidade)\b[^.;]{0,30}?\b(?:de|sobre) \d{1,2},\d{1,2} ?% (?:\([^)]{0,60}\) )?"
                  r"d[oe] (?:imovel|bem|apartamento|casa)\b")
 _WHOLE_SEIZED = r"\bpenhora (?:em \d\D{0,3}?grau )?d[oe] (?:imovel|apartamento)\b"
@@ -40,12 +43,13 @@ def warnings(t: str, registry: bool = False) -> list[str]:
         found.append("inalienabilidade")
     if not registry and _stated_clause(t, _POSSESSION):
         found.append("posse_disputada")
-    if re.search(r"\bavali\w+\b[^;]{0,220}?\b(?:sera|devera ser) atualizad[oa] (?:na|ate a|no) (?:data|dia) d[oa] "
-                 r"(?:leilao|praca|hasta|pregao)\b", t):
+    # Nothing that denies it, or that turns to a debt, may stand between the appraisal and its update.
+    if re.search(r"\bavali\w+\b(?:(?!\b(?:nao|debito|divida|credito|saldo|condominio|cotas|iptu|execucao)\b)[^;]){0,220}?"
+                 r"\b(?:sera|devera ser) atualizad[oa] (?:na|ate a|no) (?:data|dia) d[oa] (?:leilao|praca|hasta|pregao)\b", t):
         found.append("avaliacao_atualizada")
     # A seizure of a part says nothing about what is sold: it is not "fracao", only a reason to check. In a notice
     # such an entry is history as often as this sale; the matrícula is read for what still binds it.
-    if registry and (re.search(_PART_SEIZED, t) or re.search(_PERCENT_HELD, t) and not re.search(_WHOLE_SEIZED, t)):
+    if registry and (re.search(_PART_SEIZED, t) or re.search(_ONLY_HELD, t) or re.search(_PERCENT_HELD, t) and not re.search(_WHOLE_SEIZED, t)):
         found.append("penhora_parcial")
     return found
 

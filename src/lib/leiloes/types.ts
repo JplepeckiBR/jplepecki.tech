@@ -2,7 +2,7 @@
 export type Kind = 'apartamento' | 'casa' | 'terreno' | 'comercial' | 'rural' | 'garagem' | 'outro';
 export type Sale = 'leilao' | 'licitacao_aberta' | 'venda_online' | 'venda_direta';
 export type DebtPayer = 'comprador' | 'vendedor' | 'parcial';
-export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'recurso_pendente' | 'inalienabilidade' | 'posse_disputada' | 'avaliacao_atualizada' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
+export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'recurso_pendente' | 'inalienabilidade' | 'posse_disputada' | 'outro_leilao' | 'penhora_parcial' | 'avaliacao_atualizada' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
 export type Confidence = 'alta' | 'media' | 'baixa';
 
 export interface Market {
@@ -64,6 +64,10 @@ export interface Listing {
   case_number?: string;
   photos?: string[];
   photos_illustrative?: string[];
+  /** Photo URL to stage ('edital', 'outro_site', 'predio', 'rua') for those not from the ad. Newer data may name others. */
+  photo_sources?: Record<string, string>;
+  /** 'numero': that door. 'proximo': a nearby one. 'rua': the middle of a short street. 'bairro': too rough to show. */
+  geo?: { lat: number; lon: number; precision: 'numero' | 'proximo' | 'rua' | 'bairro'; source: string };
   edital_url?: string;
   registry_url?: string;
   furnished?: boolean;
