@@ -78,7 +78,9 @@ def parse(offer: dict) -> Listing:
     # for the seller to accept or refuse. A minimum of a cent states none.
     lowest = (offer.get("offerDetail") or {}).get("currentMinBid") or 0
     if x.direct_sale and x.price_1 and 1 < lowest < x.price_1:
-        x.price_1 = float(lowest)
+        x.price_1, x.price_suggested = float(lowest), x.price_1
+    if re.search(r"(?:venda|lances) condiciona(?:l|is)\b|(?:sob|sujeit[oa]s? a) aprovacao d[oa] (?:vendedor|comitente)", text.norm(body)):
+        x.flags.append("sujeito_aprovacao")
     if m := re.search(r"Valor Avaliado\s*:\s*(R\$\s*[\d.,]+)", body):
         x.appraisal = text.money(m.group(1))
     if (product.get("judicial") or {}).get("processNumber"):

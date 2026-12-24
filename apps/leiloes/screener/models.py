@@ -37,6 +37,7 @@ class Listing:
     suites: int | None = None
     parking: int | None = None
     share: float | None = None  # percent on sale, when below 100
+    price_suggested: float | None = None  # the suggested or buy-now value above the minimum offer the site accepts
     seller: str = ""
     auctioneer: str = ""
     debt_iptu: str = ""  # comprador | vendedor | parcial

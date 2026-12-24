@@ -93,7 +93,13 @@ def parse_detail(html: str, url: str) -> Listing:
         x.sale, x.direct_sale = "venda_direta", 1
         # The suggested value is not the floor where the site says it takes proposals from a share of it. The seller
         # is not bound to accept any.
-        x.price_1 = _amount(direct.get("minimo") or direct.get("valor_sugerido") or lot.get("valor_primeira_praca"))
+        suggested = _amount(direct.get("valor_sugerido") or lot.get("valor_primeira_praca"))
+        lowest = _amount(direct.get("minimo"))
+        x.price_1 = min((v for v in (lowest, suggested) if v), default=None)
+        if suggested and x.price_1 < suggested:
+            x.price_suggested = suggested
+        if re.search(r"vendedor nao e obrigado a aceitar|aprovacao do vendedor|eventual aprovacao", text.norm(body)):
+            x.flags.append("sujeito_aprovacao")
         x.date_1 = _when(lot.get("data_hora_final_primeira_praca") or direct.get("ate"))
     else:
         if "judicial" in mode:
