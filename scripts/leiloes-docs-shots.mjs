@@ -85,6 +85,8 @@ async function open(url, height) {
   await page.goto(url);
   await page.locator('.lx-card').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // The site's skip link floats into pictures taller than the screen.
+  await page.addStyleTag({ content: '.skip-link { display: none }' });
   return page;
 }
 

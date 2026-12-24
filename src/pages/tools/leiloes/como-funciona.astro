@@ -379,9 +379,8 @@ const toc = [
           <tbody>{maxBidLines.map(([label, value]) => <tr><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
         </table>
         <div class="lx-max">
-          <span>Lance máximo neste exemplo</span>
-          <strong>{r.maxBid > 0 ? `≈ ${brl(r.maxBid)}` : pt.maxBidNone}</strong>
-          <span>{r.maxBid >= example.price! ? 'O lance mínimo cabe na meta.' : `O lance mínimo é ${brl(example.price!)}: não compensa, apesar de o preço parecer baixo perto do mercado.`}</span>
+          <p class="lx-max__result"><span>Lance máximo neste exemplo</span> <strong>{r.maxBid > 0 ? `≈ ${brl(r.maxBid)}` : pt.maxBidNone}</strong></p>
+          <p>{r.maxBid >= example.price! ? 'O lance mínimo cabe na meta.' : `O lance mínimo é ${brl(example.price!)}: não compensa, apesar de o preço parecer baixo perto do mercado.`}</p>
         </div>
 
         <h3>Os alertas</h3>
