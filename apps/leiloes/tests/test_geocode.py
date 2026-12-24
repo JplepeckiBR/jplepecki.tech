@@ -100,11 +100,24 @@ def test_the_very_door_over_the_border_beats_a_guess_on_this_side(register):
     guess = {"lat": -22.902, "lon": -43.650, "precision": "rua", "source": "cnefe"}
     found = register.better_door(at("Rua Comprida, 610", "Paciência"), guess)
     assert found["precision"] == "numero" and round(found["lat"], 4) == -22.9061
-    assert register.better_door(at("Rua Comprida, 611", "Paciência"), guess) == guess  # nobody has that number
+    assert register.better_door(at("Rua Comprida, 660", "Paciência"), guess) == guess  # nobody has that number
     close = {"lat": -22.9058, "lon": -43.650, "precision": "proximo", "source": "rio"}
     assert register.better_door(at("Rua Comprida, 610", "Paciência"), close) == close
     twin = {"lat": -22.9005, "lon": -43.640, "precision": "proximo", "source": "cnefe"}  # a namesake 2 km away has it
     assert register.better_door(at("Rua Gêmea, 40", "Paciência"), twin)["precision"] == "bairro"
+
+
+def test_the_ads_own_cep_is_not_overruled(register):
+    guess = {"lat": -22.9008, "lon": -43.650, "precision": "proximo", "source": "cnefe"}
+    assert register.better_door(at("Rua Comprida, 610", "Paciência"), guess)["precision"] == "numero"
+    assert register.better_door(at("Rua Comprida, 610", "Paciência", cep="23500005"), guess)["precision"] == "bairro"
+
+
+def test_the_middle_of_a_street_gives_way_when_close_numbers_stand_elsewhere(register):
+    guess = {"lat": -22.902, "lon": -43.650, "precision": "rua", "source": "nominatim"}
+    assert register.better_door(at("Rua Comprida, 615", "Paciência"), guess)["precision"] == "bairro"  # 610 is 400 m on
+    assert register.better_door(at("Rua Comprida, 200", "Paciência"), guess) == guess  # 202 is right here
+    assert register.better_door(at("Rua Comprida, 660", "Paciência"), guess) == guess  # nothing within 30 numbers
 
 
 def test_two_guesses_far_apart_are_no_position(register):

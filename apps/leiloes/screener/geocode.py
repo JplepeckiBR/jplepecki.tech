@@ -305,10 +305,16 @@ class Register:
         number = int(streets.number_of(record.get("address", "")) or 0)
         if place["precision"] not in ("proximo", "rua") or not number or generic(streets.of_address(record["address"])):
             return place
-        _, _, around, spots, centre = self._groups(record)
+        by_cep, _, around, spots, centre = self._groups(record)
         spot = place["lat"], place["lon"]
         exact = [s for s in spots if s[0] == number]
-        if not exact or any(metres(s[-2:], spot) <= COMPACT for s in exact):
+        if any(metres(s[-2:], spot) <= COMPACT for s in exact):
+            return place
+        if not exact:
+            if place["precision"] == "rua" and _beside(spots, place):  # do close numbers stand somewhere else on it?
+                close = [s for s in _piece(spots, spot) if s[0] and abs(s[0] - number) <= NEAR]
+                if close and not any(metres(s[-2:], spot) <= COMPACT for s in close):
+                    return self.rough(record)
             return place
         same = {id(s) for s in _piece(spots, spot)}
         near = {id(s) for s in around} if centre else same
@@ -316,7 +322,8 @@ class Register:
         if not rivals:
             return place  # a namesake far away
         if all(id(s) in same and id(s) in near for s in rivals) and _together(rivals, COMPACT):
-            return _position(_middle(rivals), "numero", "cnefe")
+            if not any(metres(s[-2:], spot) <= COMPACT for s in by_cep):  # else the ad's own CEP speaks for the guess
+                return _position(_middle(rivals), "numero", "cnefe")
         return self.rough(record)
 
     def fits(self, record: dict, place: dict) -> bool:
