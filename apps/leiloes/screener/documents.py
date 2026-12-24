@@ -27,7 +27,7 @@ from .models import Listing
 
 log = logging.getLogger(__name__)
 
-VERSION = 3  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 4  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -128,6 +128,7 @@ def _mentions(folded: str, listing: Listing) -> bool:
 
 
 _BLOCK_START = re.compile(
+    r"(?<![\w.,/])0?\d\)\s*(?=(?:apartamento|apto|sala|casa|loja|terreno|lote|imovel|cobertura)\b)|"
     r"\bauto de (?:re)?(?:avaliacao|penhora)\b|\b(?:lote|bem|item)\s*(?:no?\.?\s*)?0?\d{1,2}\s*[:)\-–—]\s"
     r"|\bcertifico e dou fe\b|\bcertidao \(fls"
     r"|(?<!do )(?<!bem )\bimovel\s*(?:\d{1,2}\s*)?:(?!\s*r\$)|\bdo (?:primeiro|segundo|terceiro) imovel\b")
@@ -183,6 +184,9 @@ def select(text: str, listing: Listing) -> tuple[str | None, bool]:
             continue
         if (listing.matricula and listing.matricula in own) or _mentions(block, listing):
             chosen.append((text[start:end], own))
+    if len(chosen) > 1:  # a long last block names other units: trust the one that opens with this unit
+        heads = [c for c in chosen if _mentions(fold(c[0][:150]), listing)]
+        chosen = heads or chosen
     if not chosen or len(set().union(*(own for _, own in chosen))) > 1:
         return None, True
     return " ".join(block for block, _ in chosen), True
@@ -421,23 +425,25 @@ def accepts(folded: str, what: str) -> bool | None:
 
 
 def appraisal(folded: str) -> float | None:
-    values, updated = [], []
+    values, updated, totals = [], [], []
     for m in re.finditer(_MONEY, folded):
         before = folded[max(0, m.start() - 200):m.start()]
-        words = list(re.finditer(r"\b(?:avaliac\w+|avaliad[oa]s?|avalio)\b", before))
+        words = list(re.finditer(r"\b(?:avaliac\w+|avaliad[oa]s?|avalio|atribuo|atribuid[oa] ao (?:bem|imovel))\b", before))
         if not words:
             continue
         gap = before[words[-1].end():]
-        if re.search(r"r\$|venal|debito|iptu|condomin|incendio|execuc|comissao|m2|\bm²|metro|maxim|minim|limitad|ressarc|despesa|%", gap):
+        if re.search(r"r\$|venal|debito|iptu|condomin|incendio|execuc|comissao|m2|\bm²|metro|maxim|minim|limitad|ressarc|despesa|parcelamento|causa\b|%", gap):
             # "R$ 100, atualizado R$ 110" restates the same valuation
             if not re.search(r"atualizad[oa][^$]{0,60}$", gap) or re.search(r"debito|iptu|condomin|execuc", gap):
                 continue
         value = number(m.group(1))
-        if value >= 10_000:
+        if value >= 10_000 and re.search(r"^[^$]{0,20}\btotal\b", gap):
+            totals.append(value)  # "avaliação total" adds up several items
+        elif value >= 10_000:
             values.append(value)
             if re.search(r"atualizad[oa]", gap):
                 updated.append(value)
-    return _only(updated) or _only(values)
+    return _only(updated) or (_only(values) if values else _only(totals))
 
 
 _MONTHS = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro",

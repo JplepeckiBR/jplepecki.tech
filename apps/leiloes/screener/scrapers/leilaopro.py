@@ -179,7 +179,7 @@ def parse_detail(html: str, url: str, source: str, dates: dict[int, str],
         if len(rounds) > 1:
             x.date_2, x.price_2 = rounds[1]
 
-    if m := re.search(r"avalia[çc][ãa]o[^\nR]{0,30}R\$\s*([\d.]+(?:,\d\d)?)", description, re.I):
+    if m := re.search(r"avalia[çc][ãa]o(?:[^\nR]{0,30}|\s*:?\s*)R\$\s*([\d.]+(?:,\d\d)?)", description, re.I):
         x.appraisal = _money(f"R$ {m.group(1)}")
     fee = soup.select_one(".lance-comissao-valor")
     fee_text = plain(fee) if fee else next((plain(c) for c in soup.select(".card-informacoes")
