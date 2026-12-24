@@ -1,0 +1,47 @@
+import json
+
+from screener import documents, export
+
+from test_documents import SINGLE, Fake, listing
+
+URL = "https://example.com/m.pdf"
+PAGE = "https://example.com/1"
+OLD = {"id": "a" * 12, "first_seen": "2027-01-01", "kind": "apartamento", "address": "Rua das Amostras, 1",
+       "city": "Rio de Janeiro", "sale": "leilao", "registry_url": URL, "cartorio": "9º Ofício", "matricula": "100",
+       "debts": {"iptu": "vendedor"}, "sources": [{"name": "Franco Leilões", "url": PAGE}],
+       "origin": {"cartorio": "matricula", "matricula": "matricula", "debts": "matricula"}}
+
+
+def today(tmp_path, unread, **new):
+    (tmp_path / export.OPEN).write_text(json.dumps({"listings": [OLD]}), encoding="utf-8")
+    record = {"kind": "apartamento", "address": "Rua das Amostras, 1", "city": "Rio de Janeiro", "sale": "leilao",
+              "registry_url": URL, "sources": [{"name": "Franco Leilões", "url": PAGE}]} | new
+    [out], _ = export.assemble([record], [], tmp_path, {"Franco Leilões": {"ok": True}}, "2027-01-02 10:00", unread)
+    return out
+
+
+def test_an_unread_document_keeps_what_it_said_before(tmp_path):
+    out = today(tmp_path, {(URL, PAGE)})
+    assert (out["cartorio"], out["matricula"], out["debts"]) == ("9º Ofício", "100", {"iptu": "vendedor"})
+    assert out["origin"] == OLD["origin"]
+
+
+def test_a_read_document_or_a_new_one_replaces_it(tmp_path):
+    assert "cartorio" not in today(tmp_path, set())
+    assert "cartorio" not in today(tmp_path, {(URL, PAGE)}, registry_url="https://example.com/other.pdf")
+    assert today(tmp_path, {(URL, PAGE)}, cartorio="2º Ofício")["cartorio"] == "2º Ofício"
+
+
+def test_enrich_names_the_documents_it_could_not_read(tmp_path):
+    class Broken(Fake):
+        def get_bytes(self, url):
+            if url.endswith("bad"):
+                raise ValueError("boom")
+            return super().get_bytes(url)
+
+    bad = listing(edital_url="https://example.com/bad")
+    good = listing(url="https://example.com/2", edital_url="https://example.com/good")
+    client = Broken(f"<body>{SINGLE}</body>")
+    assert documents.enrich([bad, good], client, tmp_path) == {("https://example.com/bad", bad.url)}
+    # still unread on the next run, when the failure is remembered and not retried
+    assert documents.enrich([bad, good], client, tmp_path) == {("https://example.com/bad", bad.url)}

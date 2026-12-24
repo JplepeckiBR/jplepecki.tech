@@ -903,8 +903,12 @@ def _priority(listing: Listing) -> int:
 
 
 def enrich(listings: list[Listing], client, cache_dir: Path, *,
-           seconds: float | None = None, ocr_pages: int | None = None) -> None:
-    """Fill empty fields of open listings from their edital and matrícula, within the run's budget."""
+           seconds: float | None = None, ocr_pages: int | None = None) -> set[tuple[str, str]]:
+    """Fill empty fields of open listings from their edital and matrícula, within the run's budget.
+
+    Returns (document, listing page) for the documents that could not be read this time: what an earlier run
+    learned from them still stands.
+    """
     cache = Path(cache_dir)
     budget = Budget(seconds if seconds is not None else float(os.getenv("LEILOES_DOC_SECONDS") or DEFAULT_SECONDS),
                     ocr_pages if ocr_pages is not None else int(os.getenv("LEILOES_DOC_OCR_PAGES") or DEFAULT_OCR_PAGES))
@@ -984,5 +988,7 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
             if (found := results.get((id(listing), origin))) is not None:
                 for name in apply(listing, found, origin):
                     filled[name] = filled.get(name, 0) + 1
-    log.info("documents: %d linked, %d read (%d with OCR), %d failed, %d left for later; filled %s",
-             len(jobs), read, used_ocr, failed, deferred, dict(sorted(filled.items())))
+    # A warning, so that the run's log shows it: a document left for later is why a value can be missing.
+    log.warning("documents: %d linked, %d read (%d with OCR), %d failed, %d left for later; filled %s",
+                len(jobs), read, used_ocr, failed, deferred, dict(sorted(filled.items())))
+    return {(url, x.url) for url, wanted in jobs.items() for x, origin in wanted if (id(x), origin) not in results}

@@ -154,13 +154,38 @@ def _reprice(record: dict, now: str) -> None:
             record["price"], record["price_round"] = price, n
 
 
+_DOCUMENT = {"edital": "edital_url", "matricula": "registry_url"}
+
+
+def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]]) -> None:
+    """A document that could not be read today says nothing new: keep what it said before, if it is still the
+    same file and this run got nothing for the field."""
+    for name, origin in old.get("origin", {}).items():
+        link = _DOCUMENT.get(origin)
+        url = link and old.get(link)
+        if not url or record.get(link) != url or not any((url, s["url"]) in unread for s in record["sources"]):
+            continue
+        if name == "debts" or name.startswith("debt_"):
+            key = name.removeprefix("debt_")
+            gone = {k: v for k, v in old.get("debts", {}).items()
+                    if (name == "debts" or k == key) and k not in record.get("debts", {})}
+            if not gone:
+                continue
+            record["debts"] = record.get("debts", {}) | gone
+        elif name in old and name not in record:
+            record[name] = old[name]
+        else:
+            continue
+        record["origin"] = record.get("origin", {}) | {name: origin}
+
+
 def _ended(record: dict, today: str) -> str:
     dates = [r["date"][:10] for r in record.get("rounds", []) if r.get("date")]
     return max(dates) if dates and max(dates) < today else today
 
 
 def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dict[str, dict],
-             now: str) -> tuple[list[dict], list[dict]]:
+             now: str, unread: set[tuple[str, str]] | None = None) -> tuple[list[dict], list[dict]]:
     """Join today's records with the previous run's. status is {source: {ok, count, note}}, already judged."""
     today = now[:10]
     was_open, was_past = read(folder, OPEN).get("listings", []), read(folder, PAST).get("listings", [])
@@ -178,6 +203,9 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
     fresh = opened + finished
     found = identify(fresh, was_open + [r for r in was_past if r["id"] not in {o["id"] for o in was_open}], today)
     open_ids = {r["id"] for r in was_open}
+    for record in opened:
+        if old := found.get(record["id"]):
+            _keep_unread(record, old, unread or set())
     for record in opened:
         old = found.get(record["id"])
         if not old or record["id"] not in open_ids:
