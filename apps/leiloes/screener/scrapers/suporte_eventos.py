@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
-from .common import company, finish, keep, photos, plain, street_address
+from .common import company, finish, illustrative, keep, photos, plain, street_address
 from .suporte import _embedded, _number, next_page
 
 # name: (home page, search filter)
@@ -132,7 +132,7 @@ def parse_detail(html: str, url: str, source: str) -> Listing | None:
                 x.registry_url = urljoin(url, href)
     pictures = [u for u in pictures if re.search(r"suporteleiloes.*/(?:bens/\d+|lotes/imagens)/", u)]
     x.photos = photos(pictures)
-    x.photos_illustrative = "meramente ilustrativa" in body
+    x.photos_illustrative = illustrative(body)
     # A later revaluation is written below the first one, each with its month.
     valuations = re.findall(r"Avalia[çc][ãa]o\s*:?\s*R\$\s*([\d.]+,\d{2})\s*\((\w+)/(\d{4})\)", f"{description} {notes} {body}")
     if valuations:

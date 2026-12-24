@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from .. import geo, text
 from ..http import Missing
 from ..models import Listing
-from .common import company, finish, is_closed, keep, photos, plain
+from .common import company, finish, illustrative, is_closed, keep, photos, plain
 
 NAME = "LeilãoVip"
 BASE = "https://www.leilaovip.com.br"
@@ -80,7 +80,8 @@ def parse_detail(html: str, card: dict) -> Listing:
             x.date_2 = later
         else:
             x.date_1 = later
-    x.appraisal = row("avaliacao")[1]
+    x.price_1 = x.price_1 or row("lance inicial")[1]
+    x.appraisal = row("avaliacao", "valor de avaliacao")[1]
     kind_of_event = text.norm(infos.get("tipo de leilao") or infos.get("tipo de evento") or "")
     if "venda direta" in kind_of_event:
         x.sale, x.direct_sale = "venda_direta", 1
@@ -118,6 +119,7 @@ def parse_detail(html: str, card: dict) -> Listing:
     # Signed links ("?sv=...&sig=...") expire within days and the file host refuses them to us, so they are left out.
     pictures = (i.get("src") or "" for i in soup.select("#carousel img"))
     x.photos = photos((u for u in pictures if not re.search(r"(?:\?|%3F)sv(?:=|%3D)", u, re.I)), BASE)
+    x.photos_illustrative = illustrative(plain(soup))
     # The description goes first: it says which area is which, where the title only gives a figure.
     # "a área lançada no IPTU ... por conta do comprador" is about a measure, not about who pays arrears.
     finish(x, re.sub(r"(?i)\s+no IPTU\b", "", description), x.title)

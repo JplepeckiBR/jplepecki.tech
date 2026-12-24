@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
-from .common import company, finish, is_closed, keep, photos, plain
+from .common import company, finish, illustrative, is_closed, keep, photos, plain
 
 NAME = "D1Lance"
 BASE = "https://d1lance.com.br"
@@ -132,6 +132,7 @@ def parse_detail(html: str, url: str) -> Listing:
             x.registry_url = MEDIA + quote((media.get("midias") or {}).get("url", ""))
             break
     x.photos = photos(a["href"] for a in soup.select("#lightgallery a[href]"))
+    x.photos_illustrative = illustrative(body)
 
     # "com + de 4.000 m²" is not the area, and a matrícula's "no seu todo" figures are the whole plot's.
     measured = re.sub(r"(?i)\bno seu todo\b.{0,400}?[\d.]+(?:,\d+)?\s*m²", "", description)

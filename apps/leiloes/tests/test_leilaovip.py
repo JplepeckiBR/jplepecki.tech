@@ -52,3 +52,13 @@ def test_scrape_needs_the_results_block():
     assert leilaovip.scrape(Site("Foram encontrados <span>0 lotes</span>")) == ([], 0, "")
     with pytest.raises(RuntimeError):
         leilaovip.scrape(Site("<html></html>"))
+
+
+def test_lot_with_the_price_on_its_own_row():
+    html = page("leilaovip_lot.html").replace(
+        '<span class="an-descitm-fll">R$ 303.311,30</span>',
+        '<span class="an-descitm">Lance Inicial</span><span class="an-descitm-fll">R$ 303.311,30</span>', 1).replace(
+        "Avalia&#xE7;&#xE3;o</span>", "Valor de Avalia&#xE7;&#xE3;o</span>", 1).replace(
+        '<div class="an-desc">', '<p>Fotos meramente ilustrativas.</p><div class="an-desc">', 1)
+    x = leilaovip.parse_detail(html, {"url": "https://www.leilaovip.com.br/evento/anuncio/x-1", "category": "Apartamento"})
+    assert (x.price_1, x.appraisal, x.photos_illustrative) == (303311.3, 400000, True)

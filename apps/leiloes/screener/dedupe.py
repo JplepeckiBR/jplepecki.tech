@@ -245,15 +245,17 @@ def _offer(x: Listing, case: str) -> dict:
 
 
 def _twins(a: Item, b: Item) -> bool:
-    """Two sites selling one property at one price to the cent, on one street, with a single detail mistyped:
+    """Two sites selling one property at one price to the cent, on one street, with a detail mistyped:
     the house number or the area (same matrícula), or the matrícula (same number, unit and area)."""
     if a.source == b.source or a.catalogue or b.catalogue or _unit_clash(a, b) or not _same_street(a, b):
         return False
     if not a.city or a.city != b.city or not a.x.price_1 or a.x.price_1 != b.x.price_1:
         return False
+    if "garagem" in (a.x.kind, b.x.kind) and a.x.kind != b.x.kind:
+        return False
     if a.matricula and a.matricula == b.matricula:
         return not (a.office and b.office and a.office != b.office)
-    return _same_address_unit(a, b) and _same_area(a, b, 0.001)
+    return _same_address_unit(a, b) and a.units == b.units and _same_area(a, b, 0.001)
 
 
 def hard_conflict(a: Item, b: Item) -> bool:

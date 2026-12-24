@@ -26,6 +26,11 @@ def company(name: str) -> str:
     return fields.seller(f"comitente: {name}") or (name if len(name) < 80 and _COMPANY.search(name) else "")
 
 
+def illustrative(page: str) -> bool:
+    """The page warns that its pictures may not be of this property."""
+    return bool(re.search(r"\b(?:meramente|apenas|somente) ilustrativ[ao]s?\b", text.norm(page)))
+
+
 def photos(urls, base: str = "") -> list[str]:
     out = [urljoin(base, u) if base else u for u in urls if u]
     return [u for u in dict.fromkeys(out)

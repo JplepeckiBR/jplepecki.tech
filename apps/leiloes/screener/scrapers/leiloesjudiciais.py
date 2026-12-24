@@ -81,6 +81,8 @@ def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
         raise RuntimeError(f"{source}: zero lots found. The site probably changed.")
     # The "tipo" filter is not applied by the server, so vehicles come along.
     lots = [i for i in items.values() if text.norm(i.get("nm_categoria") or "") == "imoveis" and i.get("nm_estado") == "RJ"]
+    if not any("nm_categoria" in i for i in items.values()):
+        raise RuntimeError(f"{source}: lots without a category. The site probably changed.")
     if not lots:
         return [], 0, "nenhum imóvel no RJ hoje"
     return [x for i in lots if (x := parse_item(i, source, base))], len(lots), ""

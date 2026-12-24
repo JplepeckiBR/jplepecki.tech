@@ -41,7 +41,7 @@ Tried and left out:
   names itself, waits 3 s between requests and obeys every rule for all robots.
 - **Added under this rule:** LeilãoVip (44 lots in RJ), D1Lance (16), Alexandro (16, one open), Ricart (2), Fábio (2),
   Gilson (none in RJ today).
-- **Also added; their rules never barred us:** Leiloeiro Público (121), Sold (31), Sublime (9).
+- **Also added; their rules never barred us:** Leiloeiro Público (121), Sold (31).
 - **Nothing in RJ:** Saraiva, GP. **Needs an API key, so left out:** Brame.
 - **LeilãoVip's file host** refused one request (HTTP 403). Nothing more was fetched from it by hand, and its signed,
   expiring photo links are not published.
@@ -50,6 +50,10 @@ Tried and left out:
 
 ## Decisions
 
+- Sublime was read and dropped: its nine lots are all on Sold, with better dates and areas.
+- Test merge of the published auctioneer listings with the new ones: 1,413 ads became 923 properties, with 12 pairs still
+  suspect. Those stay apart: a wrong merge is worse than a repeat.
+- LeilãoVip answered "too many requests" once, after repeated test runs. Testing went on from the saved copy.
 - Two sites asking the same price to the cent on one street count as one property when a single detail differs
   (house number, area or matrícula). It merged 4 pairs that LeilãoVip and D1Lance share.
 - An appraisal exactly ten times the minimum bid is dropped as a typing error (Ricart: R$ 8.5 million against a R$ 850,000 minimum).

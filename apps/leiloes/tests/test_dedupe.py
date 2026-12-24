@@ -314,6 +314,10 @@ def test_an_auctioneers_photos_come_before_the_banks_view_of_the_building():
     (dict(address="Estrada da Cambota, 275 - Apto 103", matricula="14234", area_private=105.04),
      dict(address="Estrada da Cambota, 275 - Apto 104", matricula="9439", area_private=105.04), 2),
     (dict(address="Rua Jupati, 1", matricula="188235"), dict(address="Rua Jupati, 81", matricula="188236"), 2),
+    (dict(address="Rua Jupati, 1", matricula="188235", kind="apartamento"),
+     dict(address="Rua Jupati, 81", matricula="188235", kind="garagem"), 2),
+    (dict(address="Estrada da Cambota, 275 - Bloco 2 Apto 103", matricula="14234", area_private=105.04),
+     dict(address="Estrada da Cambota, 275 - Apto 103", matricula="9439", area_private=105.04), 2),
 ])
 def test_one_mistyped_detail_does_not_split_a_property(one, other, merged):
     same = dict(city="Rio de Janeiro", price_1=298400.0, direct_sale=1)

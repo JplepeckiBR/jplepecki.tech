@@ -20,14 +20,13 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, sfi, text
 from ..http import Blocked, Missing
 from ..models import Listing
-from .common import PAST_DAYS, finish, is_closed, keep, photos, plain
+from .common import PAST_DAYS, finish, illustrative, is_closed, keep, photos, plain
 
 # name: home page. wsleiloes.com.br redirects to pwleiloes.com.br.
 SITES = {
     "Franco Leilões": "https://www.francoleiloes.com.br",
     "Portal Bayit": "https://www.portalbayit.com.br",
     "PW Leilões": "https://www.pwleiloes.com.br",
-    "Sublime Leilões": "https://www.sublimeleiloes.com.br",
     "Silva Leilões": "https://www.silvaleiloes.com.br",
     "Destak Leilões": "https://www.destakleiloes.com.br",
     "Teles Leilões": "https://www.telesleiloes.com.br",
@@ -154,6 +153,11 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
     x.complement = fields.complement(re.sub(r"\bBL\b(?!\.)", "Bloco", unit, flags=re.I))
     x.description = head.split("DESCRIÇÃO DO IMÓVEL")[-1].strip()
     x.kind = text.kind(title, x.description)
+    # "Terreno de 359m² | Constr. de 2.490m²" is a building on its plot.
+    if built := re.search(r"\bconstr\w*\.? de ([\d.,]+)\s*m²", title, re.I):
+        x.area_total = fields.number(built.group(1)) or None
+        if x.kind == "terreno":
+            x.kind = "comercial"
     x.occupancy = text.occupancy(title, head, conditions)
 
     x.appraisal = _money(state["ValorAvaliacao"])
@@ -167,6 +171,8 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
     if len(rounds) > 1:
         x.date_2, x.price_2 = rounds[1]
     x.direct_sale = int(bool(state["IsVendaDireta"]))
+    if x.direct_sale and x.date_1.endswith("-12-31 23:59"):
+        x.date_1 = ""  # the platform's "no deadline"
     if state["IsJudicial"]:
         x.modality = "judicial"
     elif state["IsExtraJudicial"] or re.search(r"9\.?514|\bextrajudicial\b", full, re.I):
@@ -191,6 +197,7 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
         x.registry_url = next((a["href"] for a in body.select('a[href^="http"]') if "/matricula/" in a["href"]), "")
     x.photos = photos(a.get("href") for a in soup.select("a.jsLoteImgItem")
                       if "semfoto" not in a.get("href", "").lower())
+    x.photos_illustrative = illustrative(plain(soup))
     return without_neighbours(finish(x, head, conditions, title))
 
 

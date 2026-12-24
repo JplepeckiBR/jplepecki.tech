@@ -12,7 +12,7 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | `suporte` (Suporte Leilões) | Portella, De Paula, Rymer, Fabiano Ayupp, Rodrigo Costa, Leilões JÁ, Sevidanes, Edgar Carvalho | Lot pages embed the record as JSON |
 | `suporte_eventos` (Suporte Leilões, `/buscador`) | Leilão Brasil, Façanha, Alexandro*, Ricart* | State search plus lot pages with embedded JSON |
 | `suporte_next` (Suporte Leilões, newer front end) | Gustavo Lourenço | The auction list embeds one record per card |
-| `degrau` (Degrau Publicidade) | Franco, PW, Sublime, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
+| `degrau` (Degrau Publicidade) | Franco, PW, Silva, Destak, Portal Bayit, Teles, Erika Maciel | Sitemap, lot pages and the public `POST /ApiEngine/GetRealTime` the pages call for dates and bids |
 | `leilaopro` (LeilãoPro) | Rafael Coutinho, NS Leilões | Search and lot pages |
 | `msis` | Silas and Anderson (one shared catalogue), Alexandre Costa | Public list paged by form POST |
 | `leiloesjudiciais` (Leilões Judiciais) | Rio Leilões, HD Leilões, Fábio*, Gilson* | Public JSON list from a form POST |
@@ -38,6 +38,7 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | Cravo, Machado, Daniel Garcia, JV | HTTP 403 |
 | Maurício Mariz | Readable, but nothing listed |
 | Saraiva, GP | Readable, but nothing in RJ on 23 Dec |
+| Sublime | Its nine RJ lots are all on Sold, with better dates and areas |
 | Brame | Its data needs an API key |
 | BSP | Empty JavaScript page; not looked into further |
 | Lopes, Mauro Marcello | Site did not answer |

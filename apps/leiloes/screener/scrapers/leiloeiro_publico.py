@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 from .. import fields, geo, text
 from ..http import Missing
 from ..models import Listing
-from .common import company, finish, is_closed, keep, photos
+from .common import company, finish, illustrative, is_closed, keep, photos
 
 NAME = "Leiloeiro Público"
 SITE = "https://www.leiloeiropublico.com.br"
@@ -129,6 +129,7 @@ def parse_detail(html: str, lot: dict) -> Listing:
             x.registry_url = x.registry_url or quote(a["href"], safe=":/?&=%")
     x.photos = photos(quote(urljoin(SITE, i.get("src") or i.get("data-src") or ""), safe=":/?&=%")
                       for i in soup.select('img[src*="/Foto/"], img[data-src*="/Foto/"]'))
+    x.photos_illustrative = illustrative(page)
     x.description = described or extract
     return finish(x, x.title, described, extract)
 
