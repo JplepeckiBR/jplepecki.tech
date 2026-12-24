@@ -189,10 +189,11 @@ def test_a_notice_with_no_street_is_the_auctioneers_own_lot():
     assert len(dedupe.groups([own, other])) == 2
 
 
-def test_an_updated_appraisal_moves_the_minimums():
+def test_an_updated_appraisal_leaves_the_published_minimums():
     said = ("VALOR atribuido ao imovel: r$ 178.000,00 (cento e setenta e oito mil reais), sendo atualizado na data "
             "de expedicao do presente edital para r$ 194.598,37")
     old, new = legal.restated(documents.fold(said))
     x = _ad(appraisal=178000.0, price_1=178000.0, price_2=143000.0)
     legal.restate(x, old, new)
-    assert (x.appraisal, x.price_1, x.price_2) == (194598.37, 194598.37, 155678.7)
+    assert (x.appraisal, x.price_1, x.price_2) == (194598.37, 178000.0, 143000.0)
+    assert x.flags == ["preco_divergente"]

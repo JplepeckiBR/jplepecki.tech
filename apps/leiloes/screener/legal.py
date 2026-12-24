@@ -84,16 +84,16 @@ def restated(t: str) -> tuple[float, float] | None:
 
 
 def restate(listing, old: float, new: float) -> None:
-    """Move a lot priced on the old appraisal to the updated one: the minimums are shares of the appraisal."""
+    """Show the updated appraisal the notice states. The minimums stay as published: a share of the new amount is a
+    figure no source states, so a higher one is only a reason to check."""
     if not listing.appraisal or abs(listing.appraisal - old) > 1:
         return
     listing.appraisal = new
-    for key in ("price_1", "price_2"):
-        price = getattr(listing, key)
+    for price in (listing.price_1, listing.price_2):
         share = price and round(price / old * 20) / 20  # courts set floors in steps of 5%
-        if share and 0.4 <= share <= 1 and abs(price / old - share) < 0.006:
-            setattr(listing, key, round(new * share, 2))
-            listing.origin[key] = "calculado"
+        if (share and 0.4 <= share <= 1 and abs(price / old - share) < 0.006 and new * share > price + 1
+                and "preco_divergente" not in listing.flags):
+            listing.flags.append("preco_divergente")
 
 
 def number(s: str) -> float:
