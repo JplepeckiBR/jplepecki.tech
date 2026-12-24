@@ -610,10 +610,10 @@ const SCENES = {
     await point(c, at[1] - 0.9, null);
     await c.tap(card.locator('a'));
     const screen = await need('the property screen', screenOf(c.page, f.example));
-    await c.until(at[1] + 1.3);
+    await c.until(at[1] + 0.5);
     const cell = screen.locator('.lx-hero__cell').first();
     await toElement(c, cell, 430, 0.7);
-    await point(c, at[1] + 2.2, f.staged ? screen.locator('.lx-hero__rounds') : cell);
+    await point(c, at[1] + 1.3, f.staged ? screen.locator('.lx-hero__rounds') : cell);
     await c.until(at.end);
   },
 
