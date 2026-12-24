@@ -109,6 +109,11 @@ async function setting(page, name, value) {
 }
 
 async function healthy(page, label) {
+  const stuck = await page.evaluate(() => [...document.querySelectorAll('.lx-row')].filter((row) => {
+    const deal = row.querySelector('.lx-row__deal');
+    return deal?.offsetParent && [...deal.children].some((e) => e.getBoundingClientRect().left < deal.getBoundingClientRect().left - 1);
+  }).map((row) => row.innerText));
+  assert.deepEqual(stuck, [], 'a verdict runs over the text beside it');
   const report = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const scroller = (el) => { for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(n).overflowX) && n !== document.body && n !== document.documentElement) return true; return false; };
@@ -665,7 +670,7 @@ step('one verdict a row, in words, and an uncertain one is never green', async (
   const listings = [one(), one({ price: Math.round(max * 1.05), rounds: undefined }), one({ price: 2900000, rounds: undefined }), one({ market: market(3) }), one({ market: undefined })]
     .map((l, i) => ({ ...l, id: ids[i] }));
   const page = await visit({ url: `${PAGE}?p=tudo`, listings });
-  const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^quase: R\$\s?[\d,.]+ (mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none']];
+  const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none']];
   for (const [i, [state, words, look]] of expected.entries()) {
     const v = row(page, ids[i]).locator('.lx-verdict');
     assert.equal(await v.count(), 1);
