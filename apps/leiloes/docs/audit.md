@@ -1,0 +1,287 @@
+# Auditoria / Audit
+
+[Português](#português) · [English](#english)
+
+<!-- RASCUNHO / DRAFT: contagens marcadas com † são dos dados de 24/12/2026, 01:08 UTC, e serão medidas de novo. -->
+
+## Português
+
+Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro de 2026.
+
+### Em resumo
+
+- **Serve para achar e descartar imóveis. Não serve, sozinha, para decidir um lance.**
+- **É mais fraca justo nos imóveis caros.** Dos 141 imóveis a partir de R$ 1 milhão, só 7 têm estimativa de confiança média ou alta.†
+- **Quase nada passa na conta.** Com as premissas padrão, 5 de 1.651 estimativas de confiança média ou alta têm lance mínimo dentro do lance máximo.†
+- **Os anúncios de leiloeiros têm erros.** 12% das datas e rodadas conferidas estavam erradas, e 4% dos lances mínimos. Confira os dois na página do leiloeiro.
+- **A ocupação é desconhecida em 95% dos imóveis**† e pesa muito no resultado.
+
+### 1. Falhas e erros
+
+| Falha | Como foi achada | Situação |
+|---|---|---|
+| Imóvel em dois sites misturava preço e datas de dois leilões, uma vez de processos diferentes | Conferência de 151 anúncios com a página de origem | em correção |
+| Fases de proposta (Rymer) viravam rodadas erradas; uma 2ª rodada que não existe (Grupo Lance) | Mesma conferência | em correção |
+| Área do terreno, de servidão ou de parte alugada publicada como área total | Mesma conferência | em correção |
+| Matrícula "47069-A" virava "47069", que é outro registro | Mesma conferência | em correção |
+| Avaliação de uma unidade usada para um lote de várias | Mesma conferência | em correção |
+| Logotipo ou capa no lugar da foto | Mesma conferência | em correção |
+| Avaliações escritas no edital e não lidas (18 só no Rio Leilões) | Busca nos anúncios sem avaliação | corrigido |
+| Dados de um edital com várias unidades se perdiam | Revisor independente | corrigido |
+| 29 imóveis do Itaú com o vendedor errado | Revisor independente | corrigido |
+| Um lançamento ditava o preço da rua inteira | Conferência manual da Prudente de Morais | corrigido |
+| O preço do próprio prédio era ignorado quando baixo; a regra previa 2,18 vezes o valor pago | Revisor independente e teste com vendas reais | corrigido |
+| Nove sites recusam os servidores do GitHub. Seus imóveis somem depois de 14 dias | Registro da atualização | aberto |
+| Dois imóveis repetidos: Av. Rio Branco 142 e Praia de Botafogo 384 (e talvez Rua Equador 43)† | Busca por endereço, área e preço iguais | aberto |
+
+**Não testado:** celular de verdade, toque longo nos ícones, pedido de matrícula depois do login e leitura de tela para cegos.
+
+### 2. Imprecisões medidas
+
+**Como:** 191 imóveis abertos, coletados em 24/12/2026, 02:09 UTC, antes das correções acima. São 151 de 31 leiloeiros e 40 da Caixa.
+Os juízes foram modelos de IA, com citação da página para cada valor certo de leiloeiro (menos fotos). Nenhuma pessoa revisou tudo.
+
+| Campo (leiloeiros) | Errado | Está na página e falta aqui |
+|---|---|---|
+| Lance mínimo | 5 de 119 (4%) | 0 de 119 |
+| Datas e rodadas | 13 de 105 (12%) | 11 de 116 (9%) |
+| Avaliação | 5 de 94 (5%) | 1 de 95 (1%) |
+| Tipo do imóvel | 6 de 148 (4%) | 0 de 148 |
+| Área privativa | 0 de 34 | 6 de 40 (15%) |
+| Área total | 9 de 94 (10%) | 1 de 95 (1%) |
+| Ocupação | 0 de 50 | 4 de 54 (7%) |
+| Quem paga as dívidas | 1 de 50 (2%) | 26 de 76 (34%) |
+| Judicial ou extrajudicial | 1 de 135 (1%) | 1 de 136 (1%) |
+| Matrícula | 2 de 126 (2%) | 7 de 133 (5%) |
+| Cartório | 0 de 105 | 17 de 122 (14%) |
+| Fotos | 12 de 122 (10%) | 0 de 122 |
+| **Todos os campos** | **57 de 1.782 (3,2%)** | **80 de 1.862 (4,3%)** |
+
+- **Piores fontes** (erros e faltas somados): Rymer, Portal Zuk e De Paula (14%), Rafael Coutinho (13%). São de 36 a 78 valores por fonte.
+- **Por fonte e campo** há no máximo 6 imóveis: serve para achar defeito, não para dar taxa. A tabela completa está em [accuracy.md](accuracy.md).
+- **Caixa:** nenhum erro ao copiar a lista. Isso não testa se a lista da Caixa está certa: as páginas dela pedem CAPTCHA e não são lidas.
+- **230 valores não puderam ser conferidos** e não contam como certos.
+
+**Preço de mercado**, testado em vendas de agosto a outubro de 2026 no Rio:
+
+| Caso | Erro mediano |
+|---|---|
+| Prédio com 5 vendas ou mais | 12,6% |
+| Prédio com menos de 5 vendas | 20,2% |
+| Prédio sem nenhuma venda anterior | 23,8% |
+| Casas | cerca de 30% |
+
+Nos dois casos mais parecidos com um leilão, metade das estimativas erra mais de 20%.
+
+**Onde a estimativa é mais fraca:** casas; imóveis de luxo com poucos vizinhos vendidos; terrenos e lojas; fora da capital, onde o preço vem de anúncios.
+A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, os Top picks vão de 5 para 24; com R$ 600, para 58.†
+
+### 3. O que falta, por valor para o comprador
+
+1. **Aviso de imóvel novo ou de preço que caiu.** Quase todos os concorrentes têm.
+2. **Ocupação confiável**, com o custo de desocupar. Hoje só contamos o tempo (12 meses).
+3. **Mais imóveis no alvo.** Entre R$ 4 e 15 milhões, há só 6 casas, apartamentos ou terrenos na Barra, Leblon e Ipanema.†
+4. **As vendas usadas como comparação**, uma por uma, para o comprador julgar.
+5. **Andamento do processo judicial**, com recursos que podem anular o leilão.
+6. **Resultado dos leilões passados:** por quanto vendeu, ou se ninguém comprou.
+7. **Mapa.**
+8. **Financiamento na conta.** Hoje a conta supõe pagamento à vista.
+9. **Anotações e favoritos em mais de um aparelho.** Hoje ficam só no navegador.
+
+### 4. O que confunde ou sobra
+
+- **Retorno verde ao lado de "acima do máximo".** Um cartão pode dizer "+46% em 36 meses" e, ao mesmo tempo, que o lance não compensa. Os dois estão certos, porque a meta é maior, mas parece contradição. Mostrar só a folga no cartão e deixar o retorno para dentro.
+- **"Flip rápido" traz 340 imóveis†**, quase todos acima do lance máximo. Exigir a folga ou mudar o nome.
+- **"Alto padrão" é por bairro, não por preço.** Aparecem apartamentos de R$ 350 mil. Pôr um preço mínimo.
+- **"Confiança alta" fala dos dados, não do negócio.** Trocar por "dados completos".
+- **Controles demais antes do primeiro imóvel** no celular. Juntar ícones e bairros dentro de "Filtros".
+- **"Top picks" e "Flip"** são inglês numa página em português.
+- **Duas fileiras de ícones** pedem uma legenda. A de quem vende poderia ser só texto.
+
+### 5. Ideias novas, por valor contra esforço
+
+| # | Ideia | Valor | Esforço |
+|---|---|---|---|
+| 1 | "Por que não": o preço em que cada imóvel passaria a valer a pena | alto | baixo |
+| 2 | Lista de conferência antes do lance, por tipo de leilão, para imprimir | alto | baixo |
+| 3 | Resumo semanal por e-mail: novos, preço menor, leilão em 7 dias | alto | médio |
+| 4 | Faixa em vez de número único: lance máximo pessimista, provável e otimista | alto | baixo |
+| 5 | Marcar imóveis que voltaram a leilão e quanto o mínimo caiu | alto | médio |
+| 6 | Mostrar as vendas do prédio e da rua que formam o preço | alto | médio |
+| 7 | Custo de desocupar, com advogado, acordo e meses sem renda | alto | médio |
+| 8 | Aviso "dado não conferido" com link para o trecho do edital | médio | médio |
+| 9 | Comparar até três imóveis lado a lado | médio | baixo |
+| 10 | Botão "achei um erro neste imóvel" | médio | baixo |
+| 11 | Agenda: pôr as duas datas no calendário do celular | médio | baixo |
+| 12 | Conferência automática de 30 anúncios por semana, com a taxa de erro na página | médio | médio |
+| 13 | Histórico de arremates para ajustar o preço de mercado | alto | alto |
+
+### 6. Como ganhar dinheiro
+
+Nenhuma destas opções foi testada. Receitas são estimativas nossas.
+**Tamanho do mercado:** foram anunciados 28.759 leilões de imóveis no RJ de janeiro a novembro de 2026 ([Leilão Imóvel](https://blog.leilaoimovel.com.br/mercado-de-leiloes-de-imoveis-dados-2026/)).
+Só cerca de 12% dos leilões encerrados da Caixa terminam em venda ([Martelo Batido](https://martelobatido.com.br/leilao-caixa)). Juntando os dois, seriam uns 3.500 compradores por ano no RJ. É uma conta grosseira.
+
+| Opção | Cliente | Preço | Tamanho | Maior risco | Teste de uma semana |
+|---|---|---|---|---|---|
+| **A. Dossiê de um imóvel** (a melhor para começar) | Quem vai dar o primeiro lance | R$ 99 a 249. Há relatório automático por [R$ 29,90](https://martelobatido.com.br/planos) e análise humana por [R$ 250 a 800](https://www.mybid.com.br/consultoria) | 100 a 300 por ano: R$ 15 a 45 mil | Responder por uma dívida não vista; dar parecer jurídico sem advogado | Oferecer em 20 imóveis e vender 3, feitos à mão |
+| **B. Avisos pagos** | Investidor que compra sempre | R$ 19,90 a 29,90 por mês, como [Lance Rápido](https://www.lancerapido.com.br/) e [Leiloário](https://leiloario.com.br/planos) | 50 a 200 assinantes: R$ 18 a 72 mil por ano | Muitos concorrentes nacionais, com mais recursos | Formulário com o preço à vista. Meta: 50 inscritos e 5 pagando adiantado |
+| **C. Parceria com imobiliária credenciada na Caixa** | A imobiliária, que recebe comissão da Caixa | Parte da comissão, perto de R$ 7 mil por venda | 12 vendas por ano: R$ 34 a 43 mil | Receber comissão sem CRECI | Falar com 3 imobiliárias e contar cliques em "quero ajuda com este imóvel" |
+| **D. Versão com a marca de outra empresa** | Imobiliária ou escritório pequeno | R$ 200 a 500 por mês | 5 clientes a R$ 300: R$ 18 mil por ano | Suporte e licença dos dados | Mostrar um modelo a 10 empresas |
+
+**Descartado:** receber parte de honorários de advogado (o [Estatuto da OAB, art. 34](https://www.planalto.gov.br/ccivil_03/leis/l8906.htm), proíbe) e vender a base de dados ou contatos de devedores.
+
+#### Riscos legais e das fontes
+
+Não é parecer jurídico. **Cobrar muda a situação:** a leitura destes sites foi pensada para uso pessoal.
+
+- **Caixa:** diz que as informações do site são dela ([termos](https://www.caixa.gov.br/termos-de-uso/Paginas/default.aspx)) e responde com CAPTCHA a robôs. A ferramenta não resolve o CAPTCHA, mas ainda pede a lista uma vez por dia. São 91% dos imóveis.† Pedir autorização antes de cobrar.
+- **Leiloeiros:** lemos os termos de poucos. Alguns sites barram robôs de IA; a ferramenta os lê porque não é um deles e não esconde quem é. Para uso comercial, perguntar a cada um.
+- **Fotos** pertencem aos sites. A ferramenta mostra a foto a partir do site de origem e não a copia. Não sabemos se isso basta.
+- **Preços de A Corrida dos Bairros:** licença CC BY 4.0, mas os [termos](https://acorridadosbairros.com.br/termos/) pedem consulta para uso comercial em volume.
+- **ITBI:** a página da Prefeitura não diz qual é a licença.
+- **LGPD:** nomes não são publicados, mas endereço com "ocupado" pode identificar uma família. Falta um canal para pedir a retirada.
+- **Corretagem e avaliação:** são atividades reguladas. A estimativa nunca deve ser chamada de laudo.
+
+**Perguntas para um advogado antes do primeiro real:** uso da lista da Caixa; termos dos principais leiloeiros e fotos; divisão de comissão; até onde um alerta é parecer jurídico.
+
+## English
+
+This audit looks at the tool the way a sceptical buyer would. December 2026.
+
+### In short
+
+- **It is good for finding and ruling out properties. On its own, it is not good enough to decide a bid.**
+- **It is weakest exactly where prices are high.** Of the 141 listings at R$1 million or more, only 7 have a medium- or high-confidence estimate.†
+- **Almost nothing passes the sum.** With the default assumptions, 5 of 1,651 medium- or high-confidence estimates have a minimum bid within the maximum bid.†
+- **Auctioneer listings contain errors.** 12% of the dates and rounds checked were wrong, and 4% of the minimum bids. Check both on the auctioneer's page.
+- **Occupancy is unknown for 95% of listings**†, and it changes the result a lot.
+
+### 1. Flaws and bugs
+
+| Flaw | How it was found | Status |
+|---|---|---|
+| A property on two sites mixed the price and dates of two auctions, once from different court cases | Comparing 151 listings with their source pages | being fixed |
+| Proposal phases (Rymer) became wrong rounds; a second round that does not exist (Grupo Lance) | Same check | being fixed |
+| Area of the land, an easement or a leased part published as the total area | Same check | being fixed |
+| Matrícula "47069-A" became "47069", which is a different record | Same check | being fixed |
+| One unit's appraisal used for a lot of several units | Same check | being fixed |
+| Logo or cover art in place of the photo | Same check | being fixed |
+| Appraisals written in the notice but not read (18 at Rio Leilões alone) | Searching listings without an appraisal | fixed |
+| Facts lost from notices covering several units | Independent reviewer | fixed |
+| 29 Itaú properties with the wrong seller type | Independent reviewer | fixed |
+| One new development set the price for its whole street | Manual check of Prudente de Morais | fixed |
+| A building's own low price was ignored; the rule predicted 2.18 times what was paid | Independent reviewer, then a test on real sales | fixed |
+| Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
+| Two repeated properties: Av. Rio Branco 142 and Praia de Botafogo 384 (and perhaps Rua Equador 43)† | Searching for equal address, area and price | open |
+
+**Not tested:** a real phone, long-press on the icons, a matrícula order after login, and screen readers.
+
+### 2. Measured inaccuracies
+
+**How:** 191 open listings, collected on 24 Dec 2026 at 02:09 UTC, before the fixes above. 151 came from 31 auctioneers and 40 from Caixa.
+The judges were AI models, with a quote from the page for every correct auctioneer value except photos. No person reviewed all of it.
+
+| Field (auctioneers) | Wrong | On the page but missing here |
+|---|---|---|
+| Minimum bid | 5 of 119 (4%) | 0 of 119 |
+| Dates and rounds | 13 of 105 (12%) | 11 of 116 (9%) |
+| Appraisal | 5 of 94 (5%) | 1 of 95 (1%) |
+| Property type | 6 of 148 (4%) | 0 of 148 |
+| Private area | 0 of 34 | 6 of 40 (15%) |
+| Total area | 9 of 94 (10%) | 1 of 95 (1%) |
+| Occupancy | 0 of 50 | 4 of 54 (7%) |
+| Who pays the debts | 1 of 50 (2%) | 26 of 76 (34%) |
+| Court or out-of-court | 1 of 135 (1%) | 1 of 136 (1%) |
+| Matrícula | 2 of 126 (2%) | 7 of 133 (5%) |
+| Registry office | 0 of 105 | 17 of 122 (14%) |
+| Photos | 12 of 122 (10%) | 0 of 122 |
+| **All fields** | **57 of 1,782 (3.2%)** | **80 of 1,862 (4.3%)** |
+
+- **Worst sources** (wrong and missing together): Rymer, Portal Zuk and De Paula (14%), Rafael Coutinho (13%). That is 36 to 78 values per source.
+- **Per source and field** there are at most 6 listings: enough to find defects, not to quote a rate. Full table in [accuracy.md](accuracy.md).
+- **Caixa:** no errors copying its list. That does not test whether the list itself is right: its pages ask for a CAPTCHA and are not read.
+- **230 values could not be checked** and are not counted as correct.
+
+**Market price**, tested on sales from August to October 2026 in Rio:
+
+| Case | Median error |
+|---|---|
+| Building with 5 or more sales | 12.6% |
+| Building with fewer than 5 sales | 20.2% |
+| Building with no earlier sale | 23.8% |
+| Houses | about 30% |
+
+In the two cases closest to an auction, half of the estimates are off by more than 20%.
+
+**Where the estimate is weakest:** houses; luxury properties with few sold neighbours; land and shops; outside the capital, where prices come from adverts.
+Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, Top picks goes from 5 to 24; at R$600, to 58.†
+
+### 3. What is missing, by value to a buyer
+
+1. **Alerts for new listings and price drops.** Nearly every competitor has them.
+2. **Reliable occupancy**, with the cost of eviction. Today only the time is counted (12 months).
+3. **More properties in the target range.** Between R$4 and 15 million there are only 6 homes or plots in Barra, Leblon and Ipanema.†
+4. **The comparable sales themselves**, one by one, so the buyer can judge.
+5. **Progress of the court case**, including appeals that could void the auction.
+6. **Results of past auctions:** the sale price, or that nobody bought.
+7. **A map.**
+8. **Financing in the sum.** Today it assumes cash.
+9. **Notes and favourites on more than one device.** Today they stay in the browser.
+
+### 4. What confuses or could go
+
+- **A positive return next to "above the maximum".** A card can say "+46% in 36 months" and also that the bid is not worth it. Both are right, because the goal is higher, but it looks like a contradiction. Show only the margin on the card and keep the return inside.
+- **"Flip rápido" returns 340 listings†**, nearly all above the maximum bid. Require the margin or rename it.
+- **"Alto padrão" goes by neighbourhood, not price.** Flats at R$350,000 appear. Add a price floor.
+- **"High confidence" is about the data, not the deal.** Call it "complete data".
+- **Too many controls before the first listing** on a phone. Move the icons and neighbourhoods into "Filters".
+- **"Top picks" and "Flip"** are English words on a Portuguese page.
+- **Two rows of icons** need a legend. The seller row could be plain text.
+
+### 5. New ideas, by value against effort
+
+| # | Idea | Value | Effort |
+|---|---|---|---|
+| 1 | "Why not": the price at which each property would become worth it | high | low |
+| 2 | A printable checklist before bidding, by type of auction | high | low |
+| 3 | Weekly e-mail: new, cheaper, auction within 7 days | high | medium |
+| 4 | A range instead of one number: pessimistic, likely and optimistic maximum bid | high | low |
+| 5 | Mark properties that came back to auction and how far the minimum fell | high | medium |
+| 6 | Show the building and street sales behind the price | high | medium |
+| 7 | Cost of eviction, with lawyer, settlement and months without income | high | medium |
+| 8 | An "unverified" mark linking to the passage in the notice | medium | medium |
+| 9 | Compare up to three properties side by side | medium | low |
+| 10 | A "this listing is wrong" button | medium | low |
+| 11 | Add both auction dates to the phone's calendar | medium | low |
+| 12 | An automatic check of 30 listings a week, with the error rate on the page | medium | medium |
+| 13 | A record of winning bids to correct the market price | high | high |
+
+### 6. Ways to make money
+
+None of these has been tested. Revenue figures are our own estimates.
+**Market size:** 28,759 property auctions were announced in Rio de Janeiro state from January to November 2026 ([Leilão Imóvel](https://blog.leilaoimovel.com.br/mercado-de-leiloes-de-imoveis-dados-2026/)).
+Only about 12% of Caixa's closed auctions end in a sale ([Martelo Batido](https://martelobatido.com.br/leilao-caixa)). Together that suggests some 3,500 buyers a year in the state. It is a rough sum.
+
+| Option | Customer | Price | Size | Main risk | One-week test |
+|---|---|---|---|---|---|
+| **A. A dossier on one property** (best to start with) | Someone about to make a first bid | R$99 to 249. Automatic reports sell for [R$29.90](https://martelobatido.com.br/planos), human analysis for [R$250 to 800](https://www.mybid.com.br/consultoria) | 100 to 300 a year: R$15,000 to 45,000 | Liability for a missed debt; giving legal advice without a lawyer | Offer it on 20 listings and sell 3, made by hand |
+| **B. Paid alerts** | An investor who buys regularly | R$19.90 to 29.90 a month, like [Lance Rápido](https://www.lancerapido.com.br/) and [Leiloário](https://leiloario.com.br/planos) | 50 to 200 subscribers: R$18,000 to 72,000 a year | Many national rivals with more features | A sign-up form that shows the price. Goal: 50 sign-ups, 5 paying in advance |
+| **C. Partnership with a Caixa-accredited estate agency** | The agency, which Caixa pays a commission | A share of the commission, about R$7,000 per sale | 12 sales a year: R$34,000 to 43,000 | Receiving commission without a broker's licence (CRECI) | Talk to 3 agencies and count clicks on "help me with this property" |
+| **D. A version under another firm's brand** | A small agency or law firm | R$200 to 500 a month | 5 clients at R$300: R$18,000 a year | Support work and data licences | Show a mock-up to 10 firms |
+
+**Ruled out:** taking a share of a lawyer's fees (banned by [the Bar statute, art. 34](https://www.planalto.gov.br/ccivil_03/leis/l8906.htm)) and selling the database or debtors' contacts.
+
+#### Legal and source risks
+
+This is not legal advice. **Charging changes the situation:** these sites are read on the basis of personal use.
+
+- **Caixa** says the information on its site belongs to it ([terms](https://www.caixa.gov.br/termos-de-uso/Paginas/default.aspx)) and answers robots with a CAPTCHA. The tool does not solve the CAPTCHA, but it still requests the list once a day. It is 91% of the listings.† Ask for permission before charging.
+- **Auctioneers:** we read the terms of only a few. Some sites bar AI crawlers; the tool reads them because it is not one and says who it is. For commercial use, ask each one.
+- **Photos** belong to the sites. The tool displays each photo from its source and does not copy it. We do not know whether that is enough.
+- **A Corrida dos Bairros prices:** CC BY 4.0, but the [terms](https://acorridadosbairros.com.br/termos/) ask for contact before commercial use in volume.
+- **ITBI sales data:** the city's page does not state a licence.
+- **Privacy law (LGPD):** names are not published, but an address marked "occupied" can identify a family. There is no channel to request removal.
+- **Brokerage and appraisal** are regulated activities. The estimate must never be called an appraisal report.
+
+**Questions for a lawyer before the first real:** use of Caixa's list; terms of the main auctioneers and photos; commission sharing; when a warning becomes legal advice.
