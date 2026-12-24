@@ -42,7 +42,7 @@ export function verdictText(v: Verdict, lang: Lang): string {
 }
 
 /** What weighs most on a purchase comes first. */
-const WORST_FIRST: Flag[] = ['outro_leilao', 'fracao', 'uso_e_posse', 'direitos', 'posse_disputada', 'recurso_pendente', 'inalienabilidade', 'acao_judicial', 'avaliacao_atualizada', 'preco_divergente', 'area_divergente', 'data_divergente'];
+const WORST_FIRST: Flag[] = ['outro_leilao', 'fracao', 'uso_e_posse', 'direitos', 'penhora_parcial', 'posse_disputada', 'recurso_pendente', 'inalienabilidade', 'acao_judicial', 'avaliacao_atualizada', 'preco_divergente', 'area_divergente', 'data_divergente'];
 
 /** The warnings of a listing in a few words, for a line of a list: the two worst, and how many more. '' when there is none. */
 export function doubts(l: Listing, est: Estimate | null, lang: Lang): { text: string; serious: boolean } {

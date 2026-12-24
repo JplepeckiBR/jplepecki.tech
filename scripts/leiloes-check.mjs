@@ -587,8 +587,8 @@ step('legal warnings: in words, lower the maximum when they should, and a new on
     await page.context().close();
     return { max, tags };
   };
-  const [plain, elsewhere, appeal, clause, claim, update, unknown] = await Promise.all([[], ['outro_leilao'], ['recurso_pendente'], ['inalienabilidade'], ['posse_disputada'], ['avaliacao_atualizada'], ['ainda_nao_existe']].map(read));
-  for (const [found, words] of [[elsewhere, /Outra vara já levou/], [appeal, /recurso pendente/], [clause, /inalienabilidade/], [claim, /diz ter a posse/]]) {
+  const [plain, elsewhere, partSeized, appeal, clause, claim, update, unknown] = await Promise.all([[], ['outro_leilao'], ['penhora_parcial'], ['recurso_pendente'], ['inalienabilidade'], ['posse_disputada'], ['avaliacao_atualizada'], ['ainda_nao_existe']].map(read));
+  for (const [found, words] of [[elsewhere, /Outra vara já levou/], [partSeized, /penhora atinge só uma parte/], [appeal, /recurso pendente/], [clause, /inalienabilidade/], [claim, /diz ter a posse/]]) {
     assert.match(found.tags, words);
     assert.ok(found.max < plain.max);
   }
@@ -596,7 +596,7 @@ step('legal warnings: in words, lower the maximum when they should, and a new on
   assert.equal(update.max, plain.max);
   assert.deepEqual(unknown, plain);
   const home = await visit({ ...HOME, listings: [one({ price: 2900000, rounds: undefined, flags: ['fracao', 'recurso_pendente'] })] });
-  assert.equal(await home.locator('[data-hoje] [data-doubt]').innerText(), 'atenção: só uma parte, recurso pendente +1', 'the third is the weak estimate');
+  assert.equal(await home.locator('[data-hoje] [data-doubt]').innerText(), 'atenção: fração à venda, recurso pendente +1', 'the third is the weak estimate');
   await healthy(home, 'a row with warnings');
   await home.context().close();
 });
