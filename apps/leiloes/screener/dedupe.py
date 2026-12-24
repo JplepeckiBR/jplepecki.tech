@@ -630,6 +630,11 @@ def _agreed_minimums(rounds: list[dict], lead: Listing, peers: list[Listing]) ->
     return differed
 
 
+def _rolls(date: str, days: set[str]) -> bool:
+    """Another site's copy of Comprei's moving "Até" day: that day, with no hour of its own."""
+    return date[:10] in days and date[10:].strip() in ("", "23:59")
+
+
 def _differ(values, tolerance: float) -> bool:
     values = [v for v in values if v]
     return bool(values) and not _close(min(values), max(values), tolerance)
@@ -787,14 +792,16 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         # The federal platform sells by proposal, in two phases. While both are still to come, the offer is left as
         # its sources publish it: the page cannot yet show a direct sale's later, lower price. With one phase left it
         # is a direct sale at one price, open until the earliest day any copy gives for proposals.
-        comprei = any(x.comprei for x in (lead, *peers)) and not any(
+        group = [x for x in same_sale if x.share == lead.share]
+        comprei = any(x.comprei for x in group) and not any(
             x.price_1 and x.price_2 and x.price_2 < x.price_1 and x.date_1 and x.date_2
-            and not over(x.date_1, now) and not over(x.date_2, now) for x in (lead, *peers))
+            and not over(x.date_1, now) and not over(x.date_2, now) for x in group)
         if comprei:
-            today = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
+            today = next((x for x in group if x.current_price and x.price_1), None)
             # each copy's last day still to come; copies that name different days are flagged
-            ends = [max(days) for x in (lead, *peers) if not x.current_price
-                    and (days := [d for d in (x.date_1, x.date_2) if d and not over(d, now)])]
+            rolling = {x.rolling for x in group if x.rolling}
+            ends = [max(days) for x in group if not x.current_price and (days := [
+                d for d in (x.date_1, x.date_2) if d and not over(d, now) and not _rolls(d, rolling)])]
             dates_differ |= len({d[:10] for d in ends}) > 1
             price, n = (today.price_1 if today else price), 1
             rounds = [{"n": 1} | ({"date": min(ends)} if ends else {}) | {"min": price}] if price else []

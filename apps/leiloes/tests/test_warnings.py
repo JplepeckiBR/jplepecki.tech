@@ -234,3 +234,12 @@ def test_an_older_auction_is_found_when_the_lead_states_no_case():
     old = _ad(url="https://x.example/3", case_number="0000002-22.1995.8.19.0001", price_1=900000.0,
               date_1="2026-11-30 14:00", **same)
     assert "outro_leilao" in _merged(lead, notice, old)["flags"]
+
+
+def test_a_copy_of_comprei_s_moving_day_is_no_deadline():
+    portal = _ad(source="Grupo Lance", price_1=450000.0, date_1="2027-03-16 10:00", comprei=True)
+    copy = _ad(source="Schulmann Leilões", url="https://x.example/3", price_1=450000.0, direct_sale=1,
+               date_1="2026-12-28 23:59", comprei=True)
+    today = _ad(source="Leiloeiro Público", url="https://x.example/2", price_1=450000.0, direct_sale=1,
+                current_price=True, comprei=True, rolling="2026-12-28")
+    assert _merged(portal, copy, today)["rounds"][0]["date"] == "2027-03-16 10:00"
