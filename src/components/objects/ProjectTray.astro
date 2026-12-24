@@ -1,0 +1,72 @@
+---
+/** A parts organizer under the mat: one bin per project, and empty bins waiting for the next ones. */
+import ProjectSpecimen, { type ProjectArt } from './ProjectSpecimen.astro';
+
+interface Item { name: string; href: string; art: ProjectArt; status?: string; paused?: boolean }
+interface Props { items: Item[]; minBins?: number }
+
+const { items, minBins = 8 } = Astro.props;
+const bins = Math.max(minBins, Math.ceil(items.length / 4) * 4);
+const empty = Array.from({ length: bins - items.length }, (_, index) => items.length + index + 1);
+const number = (value: number) => value.toString().padStart(2, '0');
+---
+
+<section class="tray" aria-label="All projects">
+  <header class="tray__lid">
+    <span class="dymo">Projects</span>
+    <span class="tray__count">{items.length} built · {empty.length} bins empty</span>
+    <a class="tray__all" href="/projects">open the board →</a>
+  </header>
+  <ol class="tray__bins">
+    {items.map((item, index) => (
+      <li class:list={['bin', { 'bin--paused': item.paused }]}>
+        <a href={item.href} aria-label={`${item.name}: open the project`}>
+          <span class="bin__no" aria-hidden="true">{number(index + 1)}</span>
+          <span class="bin__object"><ProjectSpecimen href={item.href} name={item.name} art={item.art} asHeader bare rotation={0} width={170} /></span>
+          <span class="dymo">{item.name}</span>
+          {item.status && <span class="bin__status">{item.status}</span>}
+        </a>
+      </li>
+    ))}
+    {empty.map((value) => (
+      <li class="bin bin--empty" aria-hidden="true">
+        <span class="bin__no">{number(value)}</span>
+        <span class="dymo dymo--blank"></span>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  .tray {
+    margin-top: 22px;
+    padding: 10px;
+    border: 2px solid #070908;
+    border-radius: 10px;
+    background-color: #1b201e;
+    background-image: var(--texture-dark);
+    box-shadow: var(--shadow-page), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+  .tray__lid { display: flex; padding: 4px 6px 12px; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .tray__count { color: var(--text-muted); font: 12px/1.4 var(--font-mono); }
+  .tray__all { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; font: 12px/1.4 var(--font-mono); text-decoration: none; }
+  .tray__all:hover, .tray__all:focus-visible { color: var(--accent); }
+  .tray__bins { display: grid; margin: 0; padding: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; }
+  .bin {
+    position: relative;
+    min-height: 208px;
+    border-radius: 6px;
+    background: #101412;
+    box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.7), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .bin a { display: flex; height: 100%; min-height: 208px; padding: 12px 10px 12px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; text-decoration: none; }
+  .bin__object { display: grid; width: 100%; flex: 1; place-items: center; transition: transform 160ms ease; }
+  .bin a:hover .bin__object, .bin a:focus-visible .bin__object { transform: translateY(-5px) rotate(-1.5deg); }
+  .bin__no { position: absolute; left: 9px; top: 7px; color: #39413d; font: 600 11px/1 var(--font-mono); letter-spacing: 0.1em; }
+  .bin__status { color: var(--text-muted); font: 11px/1.3 var(--font-mono); text-transform: lowercase; }
+  .bin--paused .bin__object { filter: saturate(0.3) brightness(0.85); }
+  .bin--empty { display: flex; padding: 12px 10px; align-items: flex-end; justify-content: center; }
+  .bin--empty .bin__no { left: 50%; top: 42%; color: #262c29; font-size: 44px; transform: translate(-50%, -50%); }
+  @media (max-width: 760px) { .tray__bins { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .bin a:hover .bin__object, .bin a:focus-visible .bin__object { transform: none; } }
+</style>

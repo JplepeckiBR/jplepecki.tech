@@ -15,6 +15,8 @@ import {
   textProperty,
   titleProperty,
 } from './properties';
+import { LOOPS_PAUSED } from '../../config/settings';
+import { loadLocalPosts, mergeLocalProjects } from '../local/content';
 import { normalizeReadme } from './readme';
 import { loadNotionSource, type PipelineLogger, type RawRecord } from './source';
 import type {
@@ -238,10 +240,18 @@ async function buildDataset(logger: PipelineLogger): Promise<NotionDataset> {
     });
   }
 
-  // Only projects explicitly ticked "On site" in Notion are public.
-  const publicProjects = projects.filter((project) => project.onSite);
-  if (publicProjects.length < projects.length) {
-    logger.info(`Omitted ${projects.length - publicProjects.length} project(s) without "On site" ticked`);
+  // Projects and posts kept in this repo (written from /admin) join the Notion ones.
+  const allProjects = await mergeLocalProjects(projects, logger);
+  for (const local of await loadLocalPosts(allProjects, includeDrafts(), logger)) {
+    const existing = posts.findIndex((post) => post.slug === local.slug);
+    if (existing >= 0) posts.splice(existing, 1, local);
+    else posts.push(local);
+  }
+
+  // Only projects explicitly marked "On site" are public.
+  const publicProjects = allProjects.filter((project) => project.onSite);
+  if (publicProjects.length < allProjects.length) {
+    logger.info(`Omitted ${allProjects.length - publicProjects.length} project(s) without "On site" ticked`);
   }
 
   const dataset: NotionDataset = {
@@ -254,7 +264,21 @@ async function buildDataset(logger: PipelineLogger): Promise<NotionDataset> {
   };
   assertNoRetainedNotionUrls(dataset);
   if (source.mode === 'fixture') validateFixtureCoverage(dataset);
-  return dataset;
+  if (!LOOPS_PAUSED) return dataset;
+
+  // Lab loops are paused: drop every loop, daily target and loop link, so no page can mention them.
+  return {
+    ...dataset,
+    loops: [],
+    dailyTargets: [],
+    posts: dataset.posts.map((post) => ({ ...post, loopIds: [], buildLog: [], buildLogSource: undefined })),
+    projects: dataset.projects.map((project) => ({
+      ...project,
+      loopIds: [],
+      status: /^active loop$/i.test(project.status ?? '') ? 'In progress' : project.status,
+    })),
+    content: dataset.content.map((entry) => ({ ...entry, loopIds: [] })),
+  };
 }
 
 function getDataset(logger: PipelineLogger): Promise<NotionDataset> {

@@ -8,7 +8,7 @@ import ProjectSpecimen from '../../components/objects/ProjectSpecimen.astro';
 import DailyChecklist from '../../components/paper/DailyChecklist.astro';
 import StatusTape from '../../components/paper/StatusTape.astro';
 import VideoEmbed from '../../components/VideoEmbed.astro';
-import { projectArt } from '../../config/project-art';
+import { projectArt, projectLinks, projectShot } from '../../config/project-art';
 import {
   formatDate,
   getProjectPageData,
@@ -37,7 +37,10 @@ const status = optionalVisitorText(project.data.status);
 const loopLabel = page.loopNumber ? page.loopNumber.toString().padStart(2, '0') : undefined;
 const currentLoop = page.currentLoop?.data.isCurrent ? page.currentLoop : undefined;
 const stage = optionalVisitorText(currentLoop?.data.stage)?.toLowerCase();
-const cover = project.data.cover?.asset as ImageMetadata | undefined;
+const shot = project.data.cover ? undefined : projectShot(project.data.slug);
+const cover = (project.data.cover?.asset ?? shot?.asset) as ImageMetadata | undefined;
+const coverAlt = project.data.cover?.alt ?? shot?.alt;
+const toolLinks = projectLinks(project.data.slug);
 
 function videoProvider(url: string): 'youtube' | 'vimeo' | undefined {
   const host = new URL(url).hostname.replace(/^www\./, '');
@@ -108,6 +111,12 @@ const metaParts = [status, page.loops.length > 0 ? `${page.loops.length} loop${p
           </p>
         )}
 
+        {toolLinks.length > 0 && (
+          <p class="tool-links">
+            {toolLinks.map((link) => <a href={link.href}>{link.label} <span aria-hidden="true">→</span></a>)}
+          </p>
+        )}
+
         {page.checklist.length > 0 && (
           <section class="project-section project-section--checklist" aria-labelledby="project-targets">
             <h2 id="project-targets">Daily targets</h2>
@@ -119,9 +128,9 @@ const metaParts = [status, page.loops.length > 0 ? `${page.loops.length} loop${p
           </section>
         )}
 
-        {cover && project.data.cover && (
+        {cover && coverAlt && (
           <figure class="project-cover">
-            <Polaroid href={cover.src} image={cover} alt={project.data.cover.alt} linkLabel={`Open full-size image: ${project.data.cover.alt}`} rotation={-1} width={480} />
+            <Polaroid href={toolLinks[0]?.href ?? cover.src} image={cover} alt={coverAlt} linkLabel={toolLinks[0] ? `${coverAlt}: ${toolLinks[0].label}` : `Open full-size image: ${coverAlt}`} rotation={-1} width={480} />
           </figure>
         )}
 
@@ -322,6 +331,24 @@ const metaParts = [status, page.loops.length > 0 ? `${page.loops.length} loop${p
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
+
+  .tool-links { display: flex; margin: 26px 0 0; flex-wrap: wrap; gap: 12px 14px; }
+
+  .tool-links a {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 10px 16px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font: 13px/1.2 var(--font-mono);
+    text-decoration: none;
+  }
+
+  .tool-links a + a { border-color: var(--line); color: var(--text); }
+  .tool-links a:hover,
+  .tool-links a:focus-visible { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 
   .project-cover {
     display: flex;
