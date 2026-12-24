@@ -53,6 +53,9 @@ def _label(before: str, after: str) -> str:
     if re.match(r"\s*\(\s*privativa\s*\+\s*comum", after, re.I):
         return "total"
     head = before[-60:]
+    # "área de utilização exclusiva de 681 m², medindo ... de frente" is the lot itself in a condominium of plots.
+    if re.search(r"(?:uso|utiliza[çc][ãa]o)\s+exclusiv[oa]\b[^.;]{0,25}$", head, re.I) and re.match(r"\s*,?\s*medindo", after, re.I):
+        return "land"
     # "... de uso exclusivo, com área edificada de propriedade exclusiva de": the last words name the property's own.
     if _NOT_THE_PROPERTY.search(before[-70:]) and not re.search(r"de\s+propriedade\s+exclusiva(?:\s+de)?\s*$", head, re.I):
         return ""
@@ -130,7 +133,7 @@ def _fill_areas(x: Listing, texts: list[str]) -> None:
             if x.area_private is None and x.area_total is None and getattr(x, attr) is None:
                 setattr(x, attr, plain[0])
     # One figure for both is the ground, unless the ad says that much is built.
-    if x.area_total and x.area_total == x.area_land and not any(_says_built(t, x.area_total) for t in texts):
+    if x.kind not in ("terreno", "rural") and x.area_total and x.area_total == x.area_land and not any(_says_built(t, x.area_total) for t in texts):
         # A bare figure in the title may have been taken before the line that says how much is built.
         x.area_total = next((v for t in texts for v in areas(t).get("total", []) if v != x.area_land), None)
 

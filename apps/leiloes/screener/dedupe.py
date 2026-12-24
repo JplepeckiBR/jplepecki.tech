@@ -608,7 +608,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key, lambda x, k=key: getattr(x, k) or None))
     # One source's "total" that is another's ground is the ground.
     total, land = record.get("area_total"), record.get("area_land")
-    if total and land and _close(total, land, 0.005) and not any(x.area_total == x.area_land == total for x in best):
+    if record["kind"] not in ("terreno", "rural") and total and land and _close(total, land, 0.005) and not any(x.area_total == x.area_land == total for x in best):
         del record["area_total"]
     for key in ("bedrooms", "suites", "parking"):
         put(key, first(key))

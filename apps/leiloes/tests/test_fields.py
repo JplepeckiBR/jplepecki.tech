@@ -307,3 +307,9 @@ def test_a_title_giving_the_plot_does_not_hide_the_built_area():
 def test_the_owned_area_survives_an_exclusive_yard_mentioned_just_before():
     t = "vaga na respectiva área de uso exclusivo, com área edificada de propriedade exclusiva de 41,38 m²"
     assert fields.areas(t) == {"private": [41.38]}
+
+
+def test_a_bare_plot_keeps_its_area_and_a_measured_exclusive_area_is_the_lot():
+    x = Listing(source="s", url="https://x.example/1", title="Terreno", kind="terreno")
+    fields.fill(x, "Terreno com área de utilização exclusiva quadrada de 681,62m², medindo 28,38m pela frente. Área total 681,62 m².")
+    assert (x.area_land, x.area_total) == (681.62, 681.62)
