@@ -150,13 +150,13 @@ class Client:
                     if r.status_code in (404, 410):
                         raise Missing(url)
                     r.raise_for_status()
-                    for block in r.iter_bytes(1 << 16):
+                    for block in r.iter_bytes():  # no block size: a full block could outlast the limit
                         data += block
                         if len(data) > max_bytes or time.monotonic() - started > seconds:
                             raise ValueError(f"too large or too slow at {url}")
             finally:
                 host[1] = time.monotonic()
-        head = data[:2000].decode("utf-8", "ignore")
+        head = data[:2000].decode("utf-8", "ignore").lstrip("\ufeff")
         _not_a_challenge(head, url)
         if head.lstrip()[:1] == "<" and re.search(r"<(!doctype html|html|head|body|script)", head, re.I):
             raise ValueError(f"a web page at {url}")

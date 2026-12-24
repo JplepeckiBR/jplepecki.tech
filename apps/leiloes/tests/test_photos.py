@@ -200,7 +200,7 @@ def served(monkeypatch, tmp_path, handler):
 
 
 def test_a_bot_check_or_a_web_page_is_not_a_bad_photo(monkeypatch, tmp_path):
-    pages = {"/1.jpg": b"<html><head><title>Radware Bot Manager</title>", "/2.jpg": b"<!DOCTYPE html><html>login</html>"}
+    pages = {"/1.jpg": b"<html><head><title>Radware Bot Manager</title>", "/2.jpg": b"\xef\xbb\xbf<!DOCTYPE html><html>login</html>"}
     asked = []
 
     def handler(request):
@@ -214,10 +214,12 @@ def test_a_bot_check_or_a_web_page_is_not_a_bad_photo(monkeypatch, tmp_path):
 
 
 def test_a_trickling_photo_is_cut_off(monkeypatch, tmp_path):
+    size = [100]
+
     def drip():
-        for _ in range(100):
-            time.sleep(0.05)
-            yield b"x" * 70_000
+        for _ in range(200):
+            time.sleep(0.02)
+            yield b"x" * size[0]
 
     def handler(request):
         return httpx.Response(404) if "robots" in request.url.path else httpx.Response(200, content=drip())
@@ -225,6 +227,7 @@ def test_a_trickling_photo_is_cut_off(monkeypatch, tmp_path):
     started = time.monotonic()
     with pytest.raises(ValueError):
         client.picture("https://drip.example/1.jpg", seconds=0.3)
+    size[0] = 70_000
     with pytest.raises(ValueError):
         client.picture("https://drip.example/2.jpg", max_bytes=100_000)
     assert time.monotonic() - started < 3

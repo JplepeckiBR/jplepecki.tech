@@ -294,6 +294,31 @@ class Register:
             return self._on(spots, number) if spots and _together(spots, 1000) else None
         return self._on(spots, number) if spots and _one_piece(spots) else None
 
+    def rough(self, record: dict) -> dict | None:
+        """The middle of the neighbourhood."""
+        centre = self._places(record.get("city", "")).get(text.norm(record.get("neighbourhood", "")))
+        return _position(centre[1:], "bairro", "cnefe") if centre else None
+
+    def better_door(self, record: dict, place: dict) -> dict | None:
+        """Neighbourhood borders cut streets. When the very number stands elsewhere on the street, a neighbour's
+        door or the middle of a piece of it is wrong: take that door if it is near, or else no position."""
+        number = int(streets.number_of(record.get("address", "")) or 0)
+        if place["precision"] not in ("proximo", "rua") or not number or generic(streets.of_address(record["address"])):
+            return place
+        _, _, around, spots, centre = self._groups(record)
+        spot = place["lat"], place["lon"]
+        exact = [s for s in spots if s[0] == number]
+        if not exact or any(metres(s[-2:], spot) <= COMPACT for s in exact):
+            return place
+        same = {id(s) for s in _piece(spots, spot)}
+        near = {id(s) for s in around} if centre else same
+        rivals = [s for s in exact if id(s) in same or id(s) in near]
+        if not rivals:
+            return place  # a namesake far away
+        if all(id(s) in same and id(s) in near for s in rivals) and _together(rivals, COMPACT):
+            return _position(_middle(rivals), "numero", "cnefe")
+        return self.rough(record)
+
     def fits(self, record: dict, place: dict) -> bool:
         """An answer from elsewhere agrees with the stated CEP and neighbourhood."""
         if generic(streets.of_address(record.get("address", ""))):
@@ -358,17 +383,24 @@ def _beside(spots, place: dict) -> bool:
     return any(metres(s[-2:], (place["lat"], place["lon"])) <= BESIDE for s in spots)
 
 
-def _one_piece(spots) -> bool:
-    """The doors form one unbroken line, however long: every one has another within some 400 to 900 m."""
-    cells = {(math.floor(s[-2] / 0.004), math.floor(s[-1] / 0.004)) for s in spots}
-    waiting = [cells.pop()]
+def _piece(spots, start) -> list:
+    """The doors joined to the one nearest to start by a line unbroken for more than some 400 to 900 m."""
+    def cell(s) -> tuple[int, int]:
+        return math.floor(s[-2] / 0.004), math.floor(s[-1] / 0.004)
+    cells = {cell(s) for s in spots}
+    waiting = [cell(min(spots, key=lambda s: metres(s[-2:], start)))]
+    joined = set(waiting)
     while waiting:
         y, x = waiting.pop()
         for near in [(y + i, x + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
-            if near in cells:
-                cells.remove(near)
+            if near in cells and near not in joined:
+                joined.add(near)
                 waiting.append(near)
-    return not cells
+    return [s for s in spots if cell(s) in joined]
+
+
+def _one_piece(spots) -> bool:
+    return len(_piece(spots, spots[0][-2:])) == len(spots)
 
 
 def _within(words: list[str], longer: list[str]) -> bool:
@@ -563,7 +595,7 @@ def limit(folder: Path) -> float:
     return float(os.getenv("LEILOES_GEO_SECONDS") or SECONDS)
 
 
-def _settle(records: list[dict]) -> None:
+def _settle(records: list[dict], register: Register) -> None:
     """One address, two positions a walk apart: one is wrong and nothing says which, so neither is used."""
     same: dict[tuple, list[dict]] = {}
     for r in records:
@@ -574,7 +606,7 @@ def _settle(records: list[dict]) -> None:
     for group in same.values():
         doubtful = [r for r in group if any(COMPACT < _apart(r["geo"], o["geo"]) <= 4000 for o in group)]
         for r in doubtful:
-            r["geo"] = r["geo"] | {"precision": "bairro"}
+            _put(r, register.rough(r))
 
 
 def attach(records: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
@@ -641,7 +673,10 @@ def attach(records: list[dict], client, folder: Path, seconds: float | None = No
             failures += 1
             print(f"geocode: Nominatim: {type(e).__name__}", flush=True)
     _save(folder / "respostas.json", kept)
-    _settle(records)
+    for record in records:
+        if "geo" in record:
+            _put(record, register.better_door(record, record["geo"]))
+    _settle(records, register)
     count: dict[str, int] = {}
     for record in records:
         level = record.get("geo", {}).get("precision", "sem")
@@ -650,9 +685,19 @@ def attach(records: list[dict], client, folder: Path, seconds: float | None = No
     return count
 
 
+def _put(record: dict, place: dict | None) -> None:
+    if place:
+        record["geo"] = place
+    else:
+        record.pop("geo", None)
+
+
 def _improve(record: dict, place: dict | None, register: Register) -> None:
     """Take an answer from outside the register when it is more precise and agrees with what the ad says."""
+    if not place or not register.fits(record, place):
+        return
     old = record.get("geo", {}).get("precision")
-    if place and register.fits(record, place) and (
-            old not in PRECISE or PRECISE.index(place["precision"]) < PRECISE.index(old)):
+    if old not in PRECISE or PRECISE.index(place["precision"]) < PRECISE.index(old):
         record["geo"] = place
+    elif old == place["precision"] != "numero" and _apart(record["geo"], place) > BESIDE:
+        _put(record, register.rough(record))  # two guesses far apart

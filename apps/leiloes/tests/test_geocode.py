@@ -33,6 +33,9 @@ ROWS = [
     # A name in two neighbourhoods 2 km apart; only the far one has number 40.
     *[door(RIO, "23500001", "PACIENCIA", "GEMEA", n, -22.900 - n / 1e5, -43.640) for n in (2, 4, 6, 290, 292)],
     *[door(RIO, "23500002", "COSMOS NOVO", "GEMEA", n, -22.918 - n / 1e5, -43.640) for n in (38, 40, 42)],
+    # One long street, cut by the border between two neighbourhoods.
+    *[door(RIO, "23500005", "PACIENCIA", "COMPRIDA", n, -22.900 - n / 1e5, -43.650) for n in range(2, 300, 40)],
+    *[door(RIO, "23500006", "COSMOS NOVO", "COMPRIDA", n, -22.900 - n / 1e5, -43.650) for n in range(310, 2400, 100)],
     # Two "Rua Projetada B" in one neighbourhood.
     door(RIO, "23500003", "PACIENCIA", "PROJETADA B", 85, -22.901, -43.641), door(RIO, "23500004", "PACIENCIA", "PROJETADA B", 20, -22.915, -43.641),
     door(NITEROI, "24020000", "CENTRO", "LONGE", 9, -20.0, -43.0, level="6"),  # the middle of a district
@@ -93,6 +96,25 @@ def test_the_stated_neighbourhood_beats_a_better_number_elsewhere(register):
     assert register.find(at("Rua Gêmea, 40", "Bairro Desconhecido")) is None
 
 
+def test_the_very_door_over_the_border_beats_a_guess_on_this_side(register):
+    guess = {"lat": -22.902, "lon": -43.650, "precision": "rua", "source": "cnefe"}
+    found = register.better_door(at("Rua Comprida, 610", "Paciência"), guess)
+    assert found["precision"] == "numero" and round(found["lat"], 4) == -22.9061
+    assert register.better_door(at("Rua Comprida, 611", "Paciência"), guess) == guess  # nobody has that number
+    close = {"lat": -22.9058, "lon": -43.650, "precision": "proximo", "source": "rio"}
+    assert register.better_door(at("Rua Comprida, 610", "Paciência"), close) == close
+    twin = {"lat": -22.9005, "lon": -43.640, "precision": "proximo", "source": "cnefe"}  # a namesake 2 km away has it
+    assert register.better_door(at("Rua Gêmea, 40", "Paciência"), twin)["precision"] == "bairro"
+
+
+def test_two_guesses_far_apart_are_no_position(register):
+    r = at("Rua Comprida, 611", "Paciência", geo={"lat": -22.902, "lon": -43.650, "precision": "proximo", "source": "cnefe"})
+    geocode._improve(r, r["geo"] | {"lat": -22.9025}, register)
+    assert r["geo"]["precision"] == "proximo"
+    geocode._improve(r, r["geo"] | {"lat": -22.9055, "source": "rio"}, register)
+    assert r["geo"]["precision"] == "bairro"
+
+
 def test_a_name_that_is_no_name_needs_its_cep(register):
     assert register.find(at("Rua Projetada B, 85", "Paciência"))["precision"] == "bairro"
     assert register.find(at("Rua Projetada B, 85", "Paciência", cep="23500003"))["precision"] == "numero"
@@ -110,11 +132,11 @@ def test_an_answer_from_outside_must_agree_with_the_ad(register):
     assert not register.fits(at("Rua Projetada B, 85", "Paciência"), here)
 
 
-def test_two_positions_for_one_address_are_both_dropped():
+def test_two_positions_for_one_address_are_both_dropped(register):
     def r(lat, address="Rua Gêmea, 40"):
-        return at(address, geo={"lat": lat, "lon": -43.64, "precision": "numero", "source": "cnefe"})
+        return at(address, "Paciência", geo={"lat": lat, "lon": -43.64, "precision": "numero", "source": "cnefe"})
     records = [r(-22.900), r(-22.906), r(-22.900, "Rua Gêmea, 42"), r(-23.2)]
-    geocode._settle(records)
+    geocode._settle(records, register)
     assert [x["geo"]["precision"] for x in records] == ["bairro", "bairro", "numero", "numero"]
 
 
