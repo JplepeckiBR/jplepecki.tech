@@ -130,7 +130,8 @@ O redesenho de 24/12/2026 já resolveu várias queixas: um veredito por imóvel,
 
 - **"Cabem no seu lance máximo" promete demais**, pelo que mostra a seção 2. Dizer "passam na primeira conta". (Pedido feito.)
 - **Folga pequena não é folga.** Abaixo do erro da estimativa, devia aparecer como "perto". (Pedido feito.)
-- **"Alto padrão" é por bairro, não por preço.** Há apartamentos de R$ 325 mil. Pôr um preço mínimo.
+- **Hoje e Resumo já seguem o perfil do comprador** (faixa de preço, bairros e tipos). Mas o filtro "Alto padrão" do Explorar ainda é só por bairro e traz apartamentos de R$ 325 mil.
+- **"Mais perto de caber" pode destacar imóveis ruins.** Em 24/12, os três primeiros eram um que talvez já tenha sido vendido, um com o anúncio fora do ar e um com penhora sobre 63,7%.
 - **"Revenda rápida" traz centenas de imóveis**, quase todos acima do lance máximo.†
 - **Hoje e Resumo repetem** os mesmos melhores imóveis. Dá para juntar.
 - **Muitas premissas em Ajustes.** Reforma, prazo e meta mudam o resultado; as outras podiam ficar num "avançado".
@@ -308,7 +309,8 @@ The redesign of 24 Dec 2026 already solved several complaints: one verdict per l
 
 - **"Fit your maximum bid" promises too much**, given section 2. Say "pass a first calculation". (Requested.)
 - **A small margin is not a margin.** Below the estimate's own error it should read "close". (Requested.)
-- **"Alto padrão" goes by neighbourhood, not price.** It includes flats at R$325,000. Add a price floor.
+- **Hoje and Resumo now follow the buyer's profile** (price range, neighbourhoods and types). But the "Alto padrão" filter in Explorar still goes by neighbourhood only and includes flats at R$325,000.
+- **"Mais perto de caber" (closest to fitting) can highlight poor properties.** On 24 Dec the first three were one that may already be sold, one whose ad is offline and one with seizures over 63.7% of it.
 - **"Revenda rápida" returns hundreds of listings**, nearly all above the maximum bid.†
 - **Hoje and Resumo repeat** the same best listings. They could be merged.
 - **Too many assumptions in Ajustes.** Renovation, months and goal change the result; the rest could sit under "advanced".
