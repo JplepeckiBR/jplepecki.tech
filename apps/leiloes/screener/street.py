@@ -65,6 +65,11 @@ def _camera(image: dict) -> tuple[float, float] | None:
     return (spot[1], spot[0]) if spot else None
 
 
+def daylight(taken: float | None) -> bool:
+    """Taken between 6 and 18 h in Rio, three hours behind UTC; a picture without a time gets its turn."""
+    return not taken or 6 <= (taken / 3_600_000 - 3) % 24 < 18
+
+
 def _angle(image: dict) -> tuple[float | None, bool]:
     """Where the camera looks, and whether the phone's compass and Mapillary's own reckoning agree on it."""
     reckoned, compass = image.get("computed_compass_angle"), image.get("compass_angle")
@@ -82,11 +87,11 @@ def rank(images: list[dict], door: tuple[float, float], exact: bool, same_street
         if not camera or angle is None or i.get("is_pano") or not i.get("thumb_1024_url"):
             continue
         away, off = metres(camera, door), turn(camera, angle, door)
-        if away > NEARBY:
+        if away > NEARBY or not daylight(i.get("captured_at")):
             continue
-        # Mostly how near it is; then how straight it looks at the door, and a little how old it is.
-        score = away + off / 3 + 1.5 * max(0.0, (time.time() - i.get("captured_at", 0) / 1000) / YEAR)
-        if exact and sure and 4 <= away <= STREET_REACH and off <= (45 if i.get("camera_type") == "fisheye" else 32):
+        # How near it is and how straight it looks at the door, as most cameras look down the road; then its age.
+        score = away + 0.8 * off + 1.5 * max(0.0, (time.time() - i.get("captured_at", 0) / 1000) / YEAR)
+        if exact and sure and 4 <= away <= STREET_REACH and off <= (45 if i.get("camera_type") == "fisheye" else 28):
             front.append((score, i))
         elif off <= 100 or away < 4:  # a picture that looks away from the address says nothing of it
             near.append((score, i))

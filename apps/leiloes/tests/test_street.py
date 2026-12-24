@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from screener import geocode, photos, street
 
 DOOR = (-22.9, -43.2)
+NOON = 1_700_060_400_000  # 15 Nov 2023, 12:00 in Rio
 
 
 def scene(width=800, height=600, seed=1):
@@ -51,7 +52,7 @@ class Web:
 
 def image(n, lat, lon, angle, **more):
     return {"id": str(n), "computed_geometry": {"coordinates": [lon, lat]}, "computed_compass_angle": angle,
-            "captured_at": n, "thumb_1024_url": f"https://m.example/{n}"} | more
+            "captured_at": NOON + n, "thumb_1024_url": f"https://m.example/{n}"} | more
 
 
 def where(metres_south):
@@ -76,8 +77,7 @@ def test_the_camera_must_face_the_door():
 
 
 def test_the_nearest_picture_wins_and_only_a_few_are_tried():
-    now = time.time() * 1000
-    found = street.rank([image(n, where(5 + 4 * n), DOOR[1], 0, captured_at=now) for n in range(6)], DOOR, True)
+    found = street.rank([image(n, where(5 + 4 * n), DOOR[1], 0) for n in range(6)], DOOR, True)
     assert [i["id"] for i, _ in found] == ["0", "1", "2"]
 
 
@@ -103,7 +103,7 @@ def anywhere(monkeypatch):
 
 
 def test_street_photos_come_after_the_ads_and_are_copied_once(tmp_path, anywhere):
-    web = Web(lambda url: jpeg(scene()) if "m.example" in url else {"data": [image(7, where(15), DOOR[1], 0, captured_at=1_700_000_000_000)]})
+    web = Web(lambda url: jpeg(scene()) if "m.example" in url else {"data": [image(7, where(15), DOOR[1], 0)]})
     geo = {"lat": DOOR[0], "lon": DOOR[1], "source": "cnefe", "precision": "numero"}
     ad = "https://a.example/ad.jpg"
     for _ in range(2):
@@ -116,6 +116,12 @@ def test_street_photos_come_after_the_ads_and_are_copied_once(tmp_path, anywhere
     assert records[2]["photo_sources"] == {url: "rua_proxima"}
     assert not any("photos" in r for r in records[3:]) and len(web.asked) == 4  # two places, each a question and a picture
     assert photos.pictures_of(records) == {"0": 2, "1": 0, "2+": 3}
+
+
+def test_night_pictures_are_left_out():
+    hours = [h for h in range(24) if street.daylight(NOON + h * 3_600_000)]
+    assert hours == [*range(6), *range(18, 24)] and street.daylight(None)
+    assert street.rank([image(1, where(15), DOOR[1], 0, captured_at=NOON + 9 * 3_600_000)], DOOR, True) == []
 
 
 def test_a_dark_picture_gives_way_to_the_next(tmp_path, anywhere):
