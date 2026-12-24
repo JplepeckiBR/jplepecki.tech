@@ -117,8 +117,9 @@ def _comprei(**portal):
     return offered, today
 
 
-def test_a_comprei_offer_with_one_phase_left_is_a_direct_sale():
-    portal, today = _comprei(date_1="2026-12-01 08:00", date_2="2027-02-06 08:00")
+def test_a_comprei_offer_with_one_price_takes_the_earliest_day_a_copy_gives():
+    portal, today = _comprei(date_1="2027-02-06 08:00")
+    portal.price_1, portal.price_2 = 450000.0, None
     other = _ad(source="Schulmann Leilões", url="https://x.example/3", price_1=450000.0, direct_sale=1,
                 date_1="2027-01-23 08:00", comprei=True)
     record = _merged(portal, today, other)
@@ -126,10 +127,26 @@ def test_a_comprei_offer_with_one_phase_left_is_a_direct_sale():
     assert record["sale"] == "venda_direta" and "data_divergente" in record["flags"]
 
 
-def test_a_comprei_offer_with_two_phases_to_come_keeps_both():
-    portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00")
+def test_a_comprei_offer_with_two_phases_shows_todays_price_and_both():
+    portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00", start_1="2027-01-06 12:00")
     record = _merged(portal, today)
-    assert [r["min"] for r in record["rounds"]] == [900000.0, 450000.0]
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-07 08:00", "start": "2027-01-06 12:00", "min": 900000.0},
+                                {"n": 2, "date": "2027-02-06 08:00", "min": 450000.0}]
+    assert (record["sale"], record["price"], record["price_round"]) == ("venda_direta", 900000.0, 1)
+    assert "preco_divergente" not in (record.get("flags") or [])
+
+
+def test_after_the_first_phase_the_second_is_current():
+    portal, today = _comprei(date_1="2026-12-01 08:00", date_2="2027-02-06 08:00")
+    record = _merged(portal, today)
+    assert (record["price"], record["price_round"], len(record["rounds"])) == (450000.0, 2, 2)
+
+
+def test_two_ads_of_one_phase_are_one_round():
+    ad, today = _comprei(date_1="2027-01-21 08:00")
+    ad.price_1, ad.price_2 = 450000.0, None
+    record = _merged(ad, today)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-21 08:00", "min": 450000.0}]
 
 
 def test_an_older_auction_in_another_case_gives_a_warning_and_no_figures():
