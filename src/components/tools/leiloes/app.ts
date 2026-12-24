@@ -15,7 +15,7 @@ import { changeText, recap, recapLead, recapText, headline, type ChangesFile, ty
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { detail, placeName } from './detail';
 import { h, initTooltip, read, translate, write } from './dom';
-import { row, type RowContext } from './rows';
+import { nextNote, row, type RowContext } from './rows';
 
 const PAGE = 40;
 const DATA = '/data/leiloes/';
@@ -322,7 +322,7 @@ function renderRecap() {
     part('best', r.best, t(lang, 'recap_noneBest')),
     part('new', r.fresh ?? [], t(lang, r.fresh ? 'recap_noneNew' : 'recap_noHistory')),
     part('changes', r.changes.map((c) => c.item), t(lang, history_ ? 'recap_noneChanges' : 'recap_noHistory'), (item) => change.get(item)),
-    part('next', r.next, t(lang, 'recap_noneNext')),
+    part('next', r.next, t(lang, 'recap_noneNext'), (item) => nextNote(item, lang)),
     h('button', { type: 'button', class: 'lx-btn lx-btn--solid', 'data-copy-recap': true, click: () => void copy(recapText(r, ctx, lang, `${location.origin}${location.pathname}`)) }, t(lang, 'recap_copy')),
   );
 }

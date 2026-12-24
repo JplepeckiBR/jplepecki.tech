@@ -28,5 +28,6 @@ export function verdict(l: Listing, est: Estimate | null): Verdict {
 export function verdictText(v: Verdict, lang: Lang): string {
   if (v.mark === 'none') return t(lang, 'v_none');
   const text = t(lang, `v_${v.mark}`, { v: short(v.amount, lang) });
-  return v.weak ? `${text} ${t(lang, 'v_weak')}` : text;
+  // Over the maximum on a rough value is still over; only good news needs the warning.
+  return v.weak && v.mark === 'room' ? t(lang, 'v_weak', { v: text }) : text;
 }

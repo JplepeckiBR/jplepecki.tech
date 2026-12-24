@@ -19,12 +19,12 @@ export const number = (value: number, lang: Lang, digits = 0) =>
 export const money = (value: number, lang: Lang) =>
   nf(lang, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);
 
-/** "R$ 2,0 mi", "R$ 640 mil": what a glance needs. Under ten thousand, the full amount. */
+/** "R$ 2,0 mi", "R$ 640 mil": what a glance needs. Under a thousand, the full amount. */
 export function short(value: number, lang: Lang, digits = 1): string {
   const size = Math.abs(value);
   const fixed = (v: number, d: number) => nf(lang, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
   if (size >= 999_500) return `R$ ${fixed(value / 1e6, digits)} ${lang === 'pt' ? 'mi' : 'm'}`;
-  if (size >= 10_000) return `R$ ${fixed(value / 1e3, 0)} ${lang === 'pt' ? 'mil' : 'k'}`;
+  if (size >= 1000) return `R$ ${fixed(value / 1e3, size >= 9950 || size % 1000 === 0 ? 0 : 1)} ${lang === 'pt' ? 'mil' : 'k'}`;
   return money(value, lang);
 }
 

@@ -25,12 +25,12 @@ test('one verdict: fits, close, above, or nothing to say', () => {
   assert.equal(at(100, { market: undefined }).mark, 'none');
   const weak = at(max / 2, { flags: ['area_divergente'] });
   assert.equal(weak.weak, true);
-  assert.match(verdictText(weak, 'pt'), /^folga R\$ \d+ mil \(incerto\)$/);
+  assert.match(verdictText(weak, 'pt'), /^incerto: folga R\$ \d+ mil$/);
 });
 
 test('short money never says 1.000 mil', () => {
   assert.deepEqual([2_000_000, 640_400, 999_600, 9_800, 1_250_000].map((v) => short(v, 'pt').replace(/\s/g, ' ')),
-    ['R$ 2,0 mi', 'R$ 640 mil', 'R$ 1,0 mi', 'R$ 9.800', 'R$ 1,3 mi']);
+    ['R$ 2,0 mi', 'R$ 640 mil', 'R$ 1,0 mi', 'R$ 9,8 mil', 'R$ 1,3 mi']);
   assert.equal(short(2_340_000, 'pt', 2), 'R$ 2,34 mi');
 });
 
