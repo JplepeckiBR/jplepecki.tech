@@ -69,3 +69,17 @@ per source) and the last 60 runs.
 `leiloes-refresh.yml` runs daily, commits the files to the branch `leiloes-data` and starts `deploy.yml`.
 It publishes nothing if the listing count falls below 40% of the previous one. `build.yml` and `deploy.yml`
 copy the branch into `public/data/leiloes/` before building.
+
+## O que mudou desde ontem
+
+`screener/history.py` roda no fim do `leiloes-refresh.yml`, compara o `leiloes.json` anterior com o novo e grava
+`mudancas.json` na branch `leiloes-data`:
+
+```
+{"since": "2026-12-25", "changes": [{"id": "…", "date": "2026-12-26", "kind": "preco", "from": 900000, "to": 600000}]}
+```
+
+`kind`: `preco` (o mínimo caiu 1% ou mais), `segunda` (a 1ª data passou e a 2ª, já conhecida, é a próxima) ou `rodada`
+(ganhou uma data nova). Uma mudança por imóvel e por dia, só de imóveis abertos, guardadas por 8 dias. A primeira
+execução só marca o ponto de partida (`since`). O passo é um extra: se falhar, os dados saem assim mesmo, e a tela
+"Resumo" diz que ainda não há comparação. Uma correção nossa no preço também aparece como queda.

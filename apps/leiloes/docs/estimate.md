@@ -2,7 +2,7 @@
 
 É uma **conta de triagem**: ajuda a escolher quais imóveis vale a pena estudar. Não é avaliação, não é laudo e
 não substitui a leitura do edital e da matrícula. Código: `src/lib/leiloes/estimate.ts`. A conta roda no
-navegador, e todos os números em "Premissas" podem ser mudados.
+navegador, e todos os números em "Ajustes" podem ser mudados.
 
 ## A conta, em cinco passos
 

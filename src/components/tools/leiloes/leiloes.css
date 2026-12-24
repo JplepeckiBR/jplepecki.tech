@@ -116,8 +116,8 @@
 .lx .lx-search input:not([type='checkbox']):not([type='range']) { padding-left: 38px; border-radius: 22px; }
 .lx-suggest { position: absolute; z-index: 15; top: 100%; right: 0; left: 0; margin: 4px 0 0; padding: 0; overflow: hidden; border: 1px solid var(--text-on-paper); border-radius: 12px; background: #fffdf8; box-shadow: var(--shadow-page); list-style: none; }
 .lx-suggest button { display: flex; width: 100%; min-height: 44px; padding: 6px 14px; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: inherit; font-size: 16px; text-align: left; cursor: pointer; }
-.lx-bar { display: grid; grid-template-columns: minmax(0, 1fr) 154px 86px; gap: 6px; }
-.lx-bar .lx-pillbtn { width: 100%; padding: 0 8px; gap: 4px; font: 15px var(--font-serif); white-space: nowrap; }
+.lx-bar { display: grid; grid-template-columns: minmax(0, 1fr) 146px 84px; gap: 6px; }
+.lx-bar .lx-pillbtn { width: 100%; padding: 0 5px; gap: 4px; font: 15px var(--font-serif); white-space: nowrap; }
 .lx-bar [data-preset-name] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lx-sort { min-width: 0; }
 /* 16 px keeps iOS from zooming in. */
@@ -140,7 +140,7 @@
 .lx-toggle__icon { display: flex; height: 26px; align-items: center; }
 .lx-toggle__icon svg { width: 26px; height: 26px; }
 .lx-toggle[aria-pressed='true'] { border-color: var(--night); background: #fffdf8; box-shadow: inset 0 0 0 2px var(--night); font-weight: 600; }
-.lx-presets { gap: 8px !important; }
+.lx-presets { display: flex; flex-direction: column; gap: 8px; }
 .lx-option { display: flex; width: 100%; min-height: 52px; padding: 10px 14px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; border: 1px solid #b9b09d; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .lx-option strong { font-size: 17px; }
 .lx-option span { color: var(--ink-soft); font-size: 14px; line-height: 1.4; }
@@ -300,7 +300,9 @@
   .lx { padding-inline: 12px; }
   .lx-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lx-bar > :first-child { grid-column: 1 / -1; }
-  .lx-row { grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: 8px; }
+  .lx-row { grid-template-columns: 52px minmax(0, 1fr); column-gap: 10px; }
+  .lx-row .lx-thumb { grid-row: 1 / span 2; }
+  .lx-row__deal { max-width: none; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
   .lx-thumb { width: 52px; height: 52px; }
   .lx-detail__photo, .lx-detail__foot { margin-inline: -12px; }
 }

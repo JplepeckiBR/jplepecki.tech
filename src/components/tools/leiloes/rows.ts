@@ -45,17 +45,20 @@ export function dateOf(item: Item): { date?: string; round?: number } {
   return { date: own?.date ?? item.next, round: rounds.filter((r) => r.date).length > 1 ? (own ?? next)?.n : undefined };
 }
 
+/** "23 fev" never splits between lines. */
+const solid = (text: string) => text.replace(/ /g, '\u00a0');
+
 function when(item: Item, lang: Lang): string {
   if (item.past) return item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past');
   // The day of the price shown, which may be the second date's; the property screen has both.
-  return fmt.dayShort(dateOf(item).date, lang);
+  return solid(fmt.dayShort(dateOf(item).date, lang));
 }
 
 /** The very next date of a listing, for lists about what comes soon. */
 export function nextNote(item: Item, lang: Lang): string {
   const rounds = (item.listing.rounds ?? []).filter((r) => r.date);
   const round = rounds.find((r) => r.date === item.next);
-  return [rounds.length > 1 && round && t(lang, 'roundShort', { n: round.n }), fmt.dayShort(item.next, lang, true),
+  return [rounds.length > 1 && round && t(lang, 'roundShort', { n: round.n }), solid(fmt.dayShort(item.next, lang, true)),
     item.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ');
 }
 
