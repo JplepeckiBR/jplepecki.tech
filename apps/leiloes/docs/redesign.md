@@ -1,12 +1,13 @@
 # Valor de mercado, configurações e redesenho: andamento
 
-**Próximo passo:** revisar e juntar o redesenho; conferir no ar; avisar a sessão do vídeo.
+**Próximo passo:** quando o PR #28 entrar, descrever os campos novos de `market` e o `mudancas.json` em data-contract.md;
+depois da próxima atualização dos dados, conferir no ar os valores de mercado novos.
 
 | Etapa | Situação |
 |---|---|
 | Valor de mercado: diagnóstico, modelo, teste, confiança pelo erro | no ar no código (PR #30); os números novos chegam com a próxima atualização ([market-value.md](market-value.md)) |
-| Redesenho: Hoje, Explorar, Resumo, Ajustes, tela do imóvel | pronto, em revisão |
-| Configurações dentro de Ajustes | pronto, junto com o redesenho |
+| Redesenho: Hoje, Explorar, Resumo, Ajustes, tela do imóvel | no ar (PR #32) |
+| Configurações dentro de Ajustes | no ar (PR #32) |
 | Campos novos de `market` em data-contract.md | depois do PR #28, que muda o mesmo arquivo |
 
 ## As telas
