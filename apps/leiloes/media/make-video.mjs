@@ -567,7 +567,7 @@ const SCENES = {
     c.watch = async () => ({
       months: Number(await page.locator('[data-hold]').inputValue()),
       maximum: `R$ ${br(await maximumOf(card))}`,
-      minimum: `R$ ${br(f.price)}`,
+      minimum: `R$ ${br(Math.round(f.price))}`,
       label: f.minimumLabel,
     });
     await point(c, at[0] + 0.5, card.locator('[data-row="hurdle"]'));
