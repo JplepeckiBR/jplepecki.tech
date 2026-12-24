@@ -350,8 +350,8 @@
   .lx-stat { padding: 16px; }
   .lx-stat strong { font-size: 32px; }
   .lx-stat span { font-size: 12px; }
-  .lx-thumb { grid-column: 1; width: 242px; height: 92px; margin: 0; }
-  .lx-row { grid-template-columns: 242px minmax(0, 1fr) auto; column-gap: 16px; }
+  .lx-thumb { grid-column: 1; width: 272px; height: 96px; margin: 0; }
+  .lx-row { grid-template-columns: 272px minmax(0, 1fr) auto; column-gap: 16px; }
   .lx-row:has(.lx-row__doubt) .lx-thumb { grid-row: 1 / span 2; }
   .lx-row__doubt { grid-column: 2 / -1; }
   .lx-row:hover { background: rgba(255, 253, 248, 0.7); }

@@ -1081,7 +1081,7 @@ step('a picture that never answers: no pin and no label while waiting, and the n
   await page.context().close();
 });
 
-step('a photo on its way is not a missing one; the aerial view stands in for a slow one, which takes over when it arrives', async () => {
+step('a photo on its way is not a missing one; another stands in for a slow one, which takes over when it arrives', async () => {
   const held = [];
   const photos = Array.from({ length: 6 }, (_, i) => `https://fotos.invalid/${i}.jpg`);
   const page = await visit({
@@ -1094,35 +1094,19 @@ step('a photo on its way is not a missing one; the aerial view stands in for a s
       await p.route('https://fotos.invalid/**', (route) => { held.push(route); });
     },
   });
-  const arrive = () => Promise.all(held.splice(0).map((route) => route.fulfill(STUB)));
   const thumb = page.locator('[data-hoje] .lx-thumb').first();
-  await thumb.locator('.lx-wait').waitFor();
+  await thumb.locator(`img[src*="${CITY}"].is-in`).waitFor();
+  assert.equal(await thumb.locator('.lx-wait').count(), 1, 'the photo is still waited for');
   assert.equal(await thumb.locator('.lx-pin').count(), 0);
-  await thumb.locator(`img[src*="${CITY}"].is-in`).waitFor({ timeout: 5000 }); // one wait, not one for each of the 6 photos
-  assert.equal(await thumb.locator('.lx-photo__source').innerText(), 'aérea');
-  assert.equal(await thumb.locator('.lx-wait, .lx-pin').count(), 0);
-  await arrive();
-  await thumb.locator('img[src*="fotos.invalid/0"].is-in').waitFor();
-  assert.deepEqual(await thumb.locator('.lx-photo__source').allInnerTexts(), ['anúncio']);
-  assert.equal(await thumb.locator('img').count(), 1);
-
-  // The property: the same, and no slide is lost for being slow.
-  await page.route('https://fotos.invalid/**', (route) => { held.push(route); });
-  await page.evaluate(() => { location.hash = 'aaaaaaaaaaaa'; });
-  const hero = page.locator('.lx-hero-photo');
-  const seen = hero.locator('.lx-swipe > a').first();
-  await detail(page).waitFor();
-  if (await seen.locator('> img.is-in').count() === 0) {
-    await seen.locator('.lx-under img.is-in').waitFor();
-    assert.match(await page.locator('.lx-credit').innerText(), /Prefeitura do Rio/);
+  for (let tries = 0; held.length < 2; tries += 1) {
+    assert.ok(tries < 160, 'the next photo was never asked for');
+    await page.waitForTimeout(50);
   }
-  await page.waitForTimeout(2500);
-  assert.equal(await hero.locator('.lx-swipe > a').count(), 6);
-  assert.equal(await hero.locator('.lx-swipe > a').nth(1).locator('.lx-under img').count(), 0, 'a slide out of view starts no clock');
-  await arrive();
-  await seen.locator('> img.is-in').waitFor();
-  assert.equal(await seen.locator('.lx-under').count(), 0);
-  assert.equal(await page.locator('.lx-credit').isVisible(), false);
+  await Promise.all(held.splice(0).map((route) => route.fulfill(STUB)));
+  await thumb.locator('img[src*="fotos.invalid/0"].is-in').waitFor();
+  assert.deepEqual(await thumb.locator('.lx-photo__source').allInnerTexts(), ['anúncio', 'aérea']);
+  assert.equal(await thumb.locator('img').count(), 2);
+  assert.equal(await thumb.locator('.lx-wait').count(), 0);
   await page.context().close();
 });
 
@@ -1143,35 +1127,51 @@ const until = async (held, name) => {
   return held.get(name);
 };
 
-step('a later slide that never answers also gets the aerial view, once it is in view', async () => {
+step('a slide that never answers keeps its place, says its count, and is never stood in for by another picture', async () => {
   const held = new Map();
   const page = await property(one({ ...at(), photos: ['https://fotos.invalid/a.jpg', 'https://fotos.invalid/b.jpg', 'https://fotos.invalid/c.jpg'] }), { waitUntil: 'domcontentloaded', prepare: slowPhotos(held) });
   const slides = page.locator('.lx-swipe > a');
   await (await until(held, 'a')).fulfill(STUB);
   await slides.nth(0).locator('> img.is-in').waitFor();
-  await page.waitForTimeout(1500);
-  assert.equal(await slides.nth(1).locator('.lx-under img').count(), 0, 'out of view, no clock');
+  assert.equal(await slides.count(), 4);
   await page.locator('.lx-swipe').evaluate((strip) => { strip.scrollLeft = strip.clientWidth; });
-  await slides.nth(1).locator('.lx-under img.is-in').waitFor();
-  await (await until(held, 'b')).abort(); // it fails after all: the reader moves on to the third
-  await slides.nth(1).locator('.lx-under img.is-in').waitFor();
-  assert.equal(await slides.count(), 2);
+  await slides.nth(1).locator('.lx-photo__source').waitFor();
+  assert.equal(await slides.nth(1).locator('.lx-photo__source').innerText(), '2 de 4 · anúncio');
+  assert.equal(await slides.nth(1).locator('img').count(), 1);
+  await (await until(held, 'b')).abort(); // it fails after all
+  await page.waitForFunction(() => document.querySelectorAll('.lx-swipe > a').length === 3);
+  await (await until(held, 'c')).fulfill(STUB);
+  await slides.nth(1).locator('> img.is-in').waitFor();
+  assert.equal(await slides.nth(1).locator('.lx-photo__source').innerText(), '2 de 3 · anúncio');
+  assert.equal(await page.locator(`.lx-swipe img[src*="${CITY}"]`).count(), 1, 'the aerial view once');
   await page.context().close();
 });
 
-step('an aerial view that comes after the photo it stood in for leaves no credit', async () => {
+step('a stand-in that arrives after the photo it stood in for is dropped', async () => {
   const held = new Map();
-  const aerials = [];
-  const page = await property(one({ ...at(), photos: ['https://fotos.invalid/a.jpg'] }), { waitUntil: 'domcontentloaded', prepare: slowPhotos(held, aerials) });
-  for (let tries = 0; !aerials.length; tries += 1) {
-    assert.ok(tries < 160, 'the aerial view was never asked for');
-    await page.waitForTimeout(50);
-  }
+  const page = await visit({ url: `${PAGE}?p=tudo`, waitUntil: 'domcontentloaded', listings: [one({ photos: ['a', 'b', 'c'].map((n) => `https://fotos.invalid/${n}.jpg`) })], prepare: slowPhotos(held) });
+  const thumb = cards(page).first().locator('.lx-thumb');
+  await (await until(held, 'b')).fulfill(STUB);
+  const [a, c] = [await until(held, 'a'), await until(held, 'c')];
+  await a.fulfill(STUB);
+  await thumb.locator('img[src$="a.jpg"].is-in').waitFor();
+  await c.fulfill(STUB);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await thumb.locator('img').evaluateAll((all) => all.map((img) => img.src.slice(-5))), ['a.jpg', 'b.jpg']);
+  assert.equal(await thumb.locator('.lx-photo__source').count(), 2);
+  await page.context().close();
+});
+
+step('when the first photo hangs and the aerial views fail, the next photo is shown', async () => {
+  const held = new Map();
+  const page = await visit({ url: `${PAGE}?p=tudo`, down: [CITY, ESRI], waitUntil: 'domcontentloaded', listings: [one({ ...at(), photos: ['https://fotos.invalid/a.jpg', 'https://fotos.invalid/b.jpg'] })], prepare: slowPhotos(held) });
+  const thumb = cards(page).first().locator('.lx-thumb');
+  await (await until(held, 'b')).fulfill(STUB);
+  await thumb.locator('img[src$="b.jpg"].is-in').waitFor();
+  assert.equal(await thumb.locator('.lx-pin').count(), 0);
   await (await until(held, 'a')).fulfill(STUB);
-  await page.locator('.lx-swipe > a > img.is-in').waitFor();
-  await aerials[0].fulfill(STUB);
-  await page.waitForTimeout(500);
-  assert.equal(await page.locator('.lx-credit').isVisible(), false);
+  await thumb.locator('img[src$="a.jpg"].is-in').waitFor();
+  assert.equal(await thumb.locator('img.is-in').count(), 2);
   await page.context().close();
 });
 
@@ -1196,6 +1196,98 @@ step('with no aerial view, a slow photo is waited for beside the next one, and t
       assert.deepEqual(await thumb.locator('.lx-photo__source').allInnerTexts(), ['anúncio']);
       assert.equal(await thumb.locator('.lx-pin').count(), 0);
     }
+    await page.context().close();
+  }
+});
+
+const AD = 'https://fotos.invalid/ad.jpg';
+const STREET = 'https://fotos.invalid/mapillary-5.jpg';
+const fromStreet = (stage = 'rua', date = '2023-05') => ({ photo_sources: { [STREET]: stage }, photo_dates: { [STREET]: date } });
+/** Every label of the card, and how its pictures sit. */
+const twoUp = (thumb) => thumb.evaluate((box) => ({
+  labels: [...box.querySelectorAll('.lx-photo__source')].map((el) => el.textContent),
+  whole: [...box.querySelectorAll('.lx-photo__source')].every((el) => el.scrollWidth <= el.clientWidth),
+  widths: [...box.children].map((el) => Math.round(el.getBoundingClientRect().width)),
+  tops: new Set([...box.children].map((el) => el.getBoundingClientRect().top)).size,
+  box: Math.round(box.getBoundingClientRect().width),
+}));
+
+step('the card shows the ad and the street side by side, whole at 390 and 320 px, and nothing moves as they arrive', async () => {
+  for (const width of [320, 390, 1440]) {
+    const held = [];
+    const page = await visit({
+      width, url: `${PAGE}?p=tudo`, waitUntil: 'domcontentloaded', listings: [one({ photos: [AD, STREET], ...at(), ...fromStreet('rua_proxima') })],
+      prepare: (p) => p.route('https://fotos.invalid/**', (route) => { held.push(route); }),
+    });
+    const thumb = row(page).locator('.lx-thumb');
+    await thumb.locator('.lx-wait').first().waitFor();
+    const before = await row(page).boundingBox();
+    while (held.length < 2) await page.waitForTimeout(50);
+    await Promise.all(held.map((route) => route.fulfill(STUB)));
+    await thumb.locator('img.is-in').nth(1).waitFor();
+    assert.deepEqual(await row(page).boundingBox(), before, 'no layout shift');
+    const seen = await twoUp(thumb);
+    assert.deepEqual(seen.labels, ['anúncio', 'rua próx. · mai 2023'], `${width}`);
+    assert.ok(seen.whole, `labels whole at ${width}`);
+    assert.equal(seen.tops, 1);
+    assert.ok(seen.widths.length === 2 && seen.widths.every((w) => w >= 110), `${width}: ${seen.widths}`);
+    assert.equal(await thumb.locator('.lx-ring').count(), 0, 'the aerial view is not on this card');
+    await healthy(page, `two-up ${width}`);
+    await page.context().close();
+  }
+});
+
+step('with no ad photo, street and aerial view; on the property the aerial view comes last, each with its source', async () => {
+  for (const [stage, short, long] of [['rua', 'rua', 'rua'], ['rua_proxima', 'rua próx.', 'Rua (próximo)']]) {
+    const listings = [one({ photos: [STREET], ...at(), ...fromStreet(stage) })];
+    const page = await visit({ width: 320, url: `${PAGE}?p=tudo`, listings });
+    const thumb = row(page).locator('.lx-thumb');
+    await thumb.locator('img.is-in').nth(1).waitFor();
+    const seen = await twoUp(thumb);
+    assert.deepEqual(seen.labels, [`${short} · mai 2023`, 'aérea']);
+    assert.ok(seen.whole);
+    assert.equal(await thumb.locator('.lx-ring').count(), 1);
+    await row(page).locator('a').click();
+    await page.locator('.lx-swipe > a').first().locator('> img.is-in').waitFor();
+    assert.deepEqual(await page.locator('.lx-swipe .lx-photo__source').allTextContents().then((all) => all[0]), `1 de 2 · ${long} · mai 2023`);
+    await page.locator('.lx-swipe').evaluate((strip) => { strip.scrollLeft = strip.clientWidth; });
+    await page.locator('.lx-swipe > a').nth(1).locator('> img.is-in').waitFor();
+    assert.equal(await page.locator('.lx-swipe .lx-photo__source').nth(1).innerText(), '2 de 2 · vista aérea');
+    const written = await page.locator('.lx-credit').innerText();
+    assert.match(written, /Vista aérea do endereço[\s\S]*Imagem: Prefeitura do Rio[\s\S]*Foto da rua, mai 2023: Mapillary, CC BY-SA 4\.0/);
+    assert.equal(/pode não mostrar este imóvel/.test(written), stage === 'rua_proxima');
+    assert.equal(await page.getByRole('link', { name: 'Ver no Street View' }).count(), 1);
+    await healthy(page, `street and aerial ${stage}`);
+    await page.context().close();
+  }
+});
+
+step('every picture is on the property screen; an example one gives way on the card, and a date that is not a month is left out', async () => {
+  const listings = [one({ photos: [AD, STREET], photos_illustrative: [AD], ...at(), ...fromStreet('rua', '2023-05-01') })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const thumb = row(page).locator('.lx-thumb');
+  await thumb.locator('img.is-in').nth(1).waitFor();
+  assert.deepEqual((await twoUp(thumb)).labels, ['rua', 'aérea']);
+  await row(page).locator('a').click();
+  await page.locator('.lx-swipe > a > img.is-in').first().waitFor();
+  assert.equal(await page.locator('.lx-swipe > a').count(), 3);
+  assert.deepEqual(await page.locator('.lx-swipe > a').evaluateAll((all) => all.map((a) => new URL(a.href).hostname)), ['fotos.invalid', 'fotos.invalid', CITY]);
+  await page.context().close();
+});
+
+step('one possible picture fills the whole card', async () => {
+  for (const [extra, label] of [[{ photos: [AD] }, 'anúncio'], [{ ...at() }, 'aérea'], [{ photos: broken.slice(0, 1), ...at('bairro') }, null], [{ photos: [AD, 'https://example.invalid/b.jpg'] }, 'anúncio']]) {
+    const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one(extra)] });
+    const thumb = row(page).locator('.lx-thumb');
+    if (!label) await row(page).locator('.lx-thumb--pin').waitFor();
+    else {
+      await thumb.locator('img.is-in').waitFor();
+      await page.waitForFunction(() => document.querySelectorAll('.lx-thumb__cell').length === 1);
+      const seen = await twoUp(thumb);
+      assert.deepEqual(seen.labels, [label]);
+      assert.deepEqual(seen.widths, [seen.box]);
+    }
+    await healthy(page, 'one picture');
     await page.context().close();
   }
 });
