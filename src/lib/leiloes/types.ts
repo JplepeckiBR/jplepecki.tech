@@ -2,7 +2,7 @@
 export type Kind = 'apartamento' | 'casa' | 'terreno' | 'comercial' | 'rural' | 'garagem' | 'outro';
 export type Sale = 'leilao' | 'licitacao_aberta' | 'venda_online' | 'venda_direta';
 export type DebtPayer = 'comprador' | 'vendedor' | 'parcial';
-export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
+export type Flag = 'fracao' | 'uso_e_posse' | 'direitos' | 'acao_judicial' | 'recurso_pendente' | 'inalienabilidade' | 'posse_disputada' | 'avaliacao_atualizada' | 'area_divergente' | 'preco_divergente' | 'data_divergente';
 export type Confidence = 'alta' | 'media' | 'baixa';
 
 export interface Market {

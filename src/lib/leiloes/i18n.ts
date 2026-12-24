@@ -240,6 +240,10 @@ const pt = {
   flag_uso_e_posse: 'Vende-se uso e posse, não a propriedade',
   flag_direitos: 'Vendem-se direitos, não a propriedade',
   flag_acao_judicial: 'Há ação judicial sobre o imóvel',
+  flag_recurso_pendente: 'Há recurso pendente no processo',
+  flag_inalienabilidade: 'A matrícula tem cláusula de inalienabilidade, sem baixa encontrada',
+  flag_posse_disputada: 'Outra pessoa diz ter a posse do imóvel',
+  flag_avaliacao_atualizada: 'A avaliação será atualizada até o leilão: o lance mínimo pode mudar',
   flag_area_divergente: 'As fontes divergem sobre a área',
   flag_preco_divergente: 'As fontes divergem sobre o preço',
   flag_data_divergente: 'As fontes divergem sobre a data: vale a mais próxima até você conferir',
@@ -737,6 +741,10 @@ const en: Record<Key, string> = {
   flag_uso_e_posse: 'Use and possession are on sale, not ownership',
   flag_direitos: 'Rights are on sale, not ownership',
   flag_acao_judicial: 'There is a lawsuit over the property',
+  flag_recurso_pendente: 'An appeal is pending in the case',
+  flag_inalienabilidade: 'The registry record has a ban on selling, with no cancellation found',
+  flag_posse_disputada: 'Someone else claims possession of the property',
+  flag_avaliacao_atualizada: 'The appraisal will be updated by the auction: the minimum bid may change',
   flag_area_divergente: 'Sources disagree about the area',
   flag_preco_divergente: 'Sources disagree about the price',
   flag_data_divergente: 'Sources disagree about the date: assume the earliest until you check',
@@ -995,12 +1003,18 @@ const en: Record<Key, string> = {
 
 export const STRINGS: Record<Lang, Record<Key, string>> = { pt, en };
 
+/** A warning in words. '' for one this page does not know yet: the data can be newer than an open page. */
+export const flagText = (flag: string, lang: Lang): string => (STRINGS[lang] as Record<string, string>)[`flag_${flag}`] ?? '';
+
 export function t(lang: Lang, key: Key, params: Record<string, string | number> = {}): string {
   return STRINGS[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''));
 }
 
 // The estimate module writes its warnings and reasons in Portuguese. These give the English.
 const REASONS: [RegExp, string][] = [
+  [/^Há recurso pendente no processo$/, 'An appeal is pending in the case'],
+  [/^A matrícula tem cláusula de inalienabilidade, sem baixa encontrada$/, 'The registry record has a ban on selling, with no cancellation found'],
+  [/^Outra pessoa diz ter a posse do imóvel$/, 'Someone else claims possession of the property'],
   [/^Ocupação não informada$/, 'Occupancy not stated'],
   [/^Imóvel ocupado$/, 'Property is occupied'],
   [/^Dívidas por conta do comprador ou não informadas$/, 'Debts left to the buyer, or not stated'],

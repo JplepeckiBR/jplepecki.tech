@@ -3,7 +3,7 @@ import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
 import { HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
-import { reason, t, type Key } from '../../../lib/leiloes/i18n';
+import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import { PHOTO_LABEL, PHOTO_NOTE, SEE_MAP, mapUrl, photoSource } from '../../../lib/leiloes/photos';
 import {
@@ -311,8 +311,9 @@ function debts(item: Item, c: DetailContext): Value[] {
   const iptu = debt(d.iptu, d.iptu_amount);
   const condo = debt(d.condo, d.condo_amount);
   // The estimate words every listing flag already; adding the flag labels would say each twice.
-  const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => t(lang, `flag_${f}` as Key));
-  if (est && l.flags?.includes('data_divergente')) warnings.push(t(lang, 'flag_data_divergente'));
+  const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => flagText(f, lang)).filter(Boolean);
+  // These two do not lower the maximum bid, so the estimate does not list them.
+  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada'] as const) if (l.flags?.includes(f)) warnings.push(flagText(f, lang));
   return [
     h('h3', {}, term('onus', lang, t(lang, 'debtsTitle'))),
     iptu || condo
@@ -417,7 +418,7 @@ function checkFirst(item: Item, c: DetailContext): HTMLElement[] {
   const direct = !!l.sale && l.sale !== 'leilao';
   const points = [
     ...(l.occupancy ? [] : ['check_occupancy'] as const), 'check_appeals', 'check_share', 'check_clause', 'check_debts',
-    ...(!direct && item.how === 'judicial' ? ['check_appraisal'] as const : []),
+    ...(!direct && item.how === 'judicial' && !l.flags?.includes('avaliacao_atualizada') ? ['check_appraisal'] as const : []),
   ] as const;
   return [h('h2', {}, t(lang, 'check_title')), h('p', {}, t(lang, 'check_text')), h('ul', {}, ...points.map((key) => h('li', {}, t(lang, key))))];
 }
@@ -440,7 +441,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
-  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...(l.flags ?? []).map((f) => t(lang, `flag_${f}`))].filter((x): x is string => !!x);
+  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => flagText(f, lang))].filter((x): x is string => !!x);
 
   const save = round('save', t(lang, 'save'), () => paintSave(c.onSave()));
   const paintSave = (on: boolean) => {

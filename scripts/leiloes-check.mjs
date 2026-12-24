@@ -525,6 +525,24 @@ step('unknown occupancy: a listing that fits only if vacant is not green, and sa
   await Promise.all([cheap, unknown, vacant].map((page) => page.context().close()));
 });
 
+step('legal warnings: in words, lower the maximum when they should, and a new one does not break the page', async () => {
+  const read = async (flags) => {
+    const page = await property(one({ flags }));
+    const max = Number(await page.locator('[data-max]').getAttribute('data-max'));
+    const tags = (await page.locator('.lx-tags').allInnerTexts()).join(' ');
+    await page.context().close();
+    return { max, tags };
+  };
+  const [plain, appeal, clause, claim, update, unknown] = await Promise.all([[], ['recurso_pendente'], ['inalienabilidade'], ['posse_disputada'], ['avaliacao_atualizada'], ['ainda_nao_existe']].map(read));
+  for (const [found, words] of [[appeal, /recurso pendente/], [clause, /inalienabilidade/], [claim, /diz ter a posse/]]) {
+    assert.match(found.tags, words);
+    assert.ok(found.max < plain.max);
+  }
+  assert.match(update.tags, /lance mínimo pode mudar/);
+  assert.equal(update.max, plain.max);
+  assert.deepEqual(unknown, plain);
+});
+
 step('one verdict a row, in words, and an uncertain one is never green', async () => {
   const ids = ['room00000000', 'near00000000', 'over00000000', 'weak00000000', 'none00000000'];
   const fits = await property(one({ rounds: undefined }));
