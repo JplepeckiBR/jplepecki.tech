@@ -38,6 +38,7 @@ def parse_list(html: str) -> list[dict]:
     return cards
 
 
+_CASE = re.compile(r"\bProc(?:esso|\.)[^0-9]{0,40}(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})", re.I)
 _BUILT = re.compile(r"constru[ií]d[oa]s?\s+(?:um|uma)\s+(?:pr[ée]dio|casa)\s+(?:de\s+uso\s+)?residencial|"
                     r"pr[ée]dio\s+de\s+uso\s+residencial", re.I)
 
@@ -71,6 +72,8 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     description = description or lot_text(notice)
     x = Listing(source="Paulo Botelho", url=card["url"], title=card["address"], address=card["address"],
                 auctioneer="Paulo Botelho", case_number=card["case"])
+    # The list card rarely has the case; the notice names it beside the parties, as "Proc. ATOrd <number>".
+    x.case_number = x.case_number or (m.group(1) if (m := _CASE.search(notice[:6000])) else "")
     value = lambda label: money_br(m.group(1)) if (m := re.search(label + r":\s*R\$\s*([\d.,]+)", body)) else None
     x.appraisal = value("Avaliado Em")
     x.price_1 = value("Lance Inicial")

@@ -642,7 +642,10 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     # The price, the rounds, the appraisal and the modality are one offer's terms, so one listing states them all.
     place = {id(i.x): (not i.x.share, i.rank) for i in ranked}
     offers = [x for x in best if _rounds(x)]
-    lead = min(offers, key=lambda x: (place[id(x)], not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
+    # A platform's undated price of today gives way to a broker who states the day of the same sale.
+    dated = any(d and not over(d, now) for x in offers for d in (x.date_1, x.date_2))
+    lead = min(offers, key=lambda x: (place[id(x)][0], dated and x.current_price, place[id(x)][1],
+                                      not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
     if lead:
         every = [lead] + [x for x in every if x is not lead]
     record, origin = {}, {}
@@ -662,8 +665,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
 
     # The sale is described by the offer whose terms are shown, then by others of that same sale: another court
     # case's auctioneer, notice or debts say nothing about this one.
-    same_sale = ([lead] + [x for x in best if x is not lead and not (
-        lead.case_number and x.case_number and _case_number(lead) != _case_number(x))]) if lead else best
+    if lead:
+        cases = {_case_number(x) for x in ([lead] if lead.case_number else best) if x.case_number}
+        same_sale = [lead] + [x for x in best if x is not lead and (not x.case_number or cases == {_case_number(x)})]
+    else:
+        same_sale = best
 
     def of_sale(name: str, value=None):
         for x in same_sale:
@@ -748,7 +754,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     if number := record.get("matricula"):  # one source may drop the letter another keeps: "47069-A"
         record["matricula"] = next((x.matricula for x in best if re.fullmatch(rf"{re.escape(number)}-[A-Z]", x.matricula)),
                                    number)
-    put("case_number", (_case_number(lead) if lead else "") or first("case_number", _case_number))
+    put("case_number", (_case_number(lead) if lead else "") or of_sale("case_number", _case_number))
     # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
     pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
     put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])

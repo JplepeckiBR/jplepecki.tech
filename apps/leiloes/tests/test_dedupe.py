@@ -494,3 +494,20 @@ def test_the_platform_s_price_of_today_outranks_a_lower_later_round():
     [record], _ = dedupe([today, auction], NOW)
     assert record["price"] == 90_000 and "preco_divergente" in record["flags"]
     assert [r["date"] for r in record["rounds"]] == ["2027-01-04 08:00", "2027-02-04 08:00"]
+
+
+def test_a_broker_s_date_is_shown_over_the_platform_s_undated_price():
+    today = _broker("Leiloeiro Público", direct_sale=1, current_price=True, price_1=50_000, matricula="8")
+    broker = _broker("Rafael Coutinho", direct_sale=1, price_1=50_000, date_1="2027-01-04 08:00", matricula="8")
+    [record], _ = dedupe([today, broker], NOW)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-04 08:00", "min": 50_000}]
+
+
+def test_ads_of_different_court_cases_never_lend_an_undated_ad_their_case():
+    a = _broker("MV Leilões", price_1=50_000, date_1="2027-02-15 11:00", matricula="8")
+    b, c = (_broker("Paulo Botelho", price_1=50_000, date_1="2027-02-22 11:00", matricula="8", url=f"u{n}",
+                    case_number=f"000000{n}-44.2014.5.01.0030", debt_iptu="comprador") for n in (1, 2))
+    records, _ = dedupe([a, b, c], NOW)
+    [shown] = [r for r in records if any(s["name"] == "MV Leilões" for s in r["sources"])]
+    if len(shown["sources"]) == 3:
+        assert "case_number" not in shown and "debts" not in shown
