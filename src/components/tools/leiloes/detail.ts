@@ -235,7 +235,7 @@ function breakdown(item: Item, c: DetailContext, est: Estimate): HTMLElement {
     h('p', { class: 'lx-max__result', 'data-row': 'result' },
       h('span', {}, t(lang, 'bd_result')),
       h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone'))),
-    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price <= est.maxBid ? 'maxBidAbove' : 'maxBidBelow')),
+    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price > est.maxBid ? 'maxBidBelow' : verdict(item.listing, est).mark === 'vacant' ? 'maxBidVacant' : 'maxBidAbove')),
   );
 }
 

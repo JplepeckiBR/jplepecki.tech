@@ -26,7 +26,7 @@ depois da próxima atualização dos dados, conferir no ar os valores de mercado
   cinza sem estimativa. Com confiança baixa a folga aparece como "incerto", nunca verde.
 - **"Cabe se vazio"** (decisão de produto, JP pode mudar): quase nenhum anúncio diz se há alguém morando, e um imóvel ocupado
   vale bem menos para quem compra. Se a ocupação não é informada e o mínimo só cabe com o imóvel vazio, o sinal é meia
-  bolinha âmbar, não verde; a tela do imóvel mostra "Se estiver ocupado: até R$ X", e Hoje e Resumo dizem quantos dependem
+  bolinha âmbar, não verde; a tela do imóvel mostra o máximo se estiver ocupado, e Hoje e Resumo dizem quantos dependem
   disso. Verde fica para o que cabe dos dois jeitos ou é declarado vazio. A conta é a mesma, refeita com `ocupado`.
 - **"Hoje há N imóveis"** conta o estado todo, com confiança média ou alta: é a busca "Melhores negócios". Se nenhum
   cabe, a tela diz isso e mostra os mais perto de caber.

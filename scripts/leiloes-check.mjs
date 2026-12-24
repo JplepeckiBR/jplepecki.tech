@@ -504,7 +504,9 @@ step('unknown occupancy: a listing that fits only if vacant is not green, and sa
   const between = Math.round((max + occupied) / 2);
   const unknown = await at(between, { occupancy: undefined });
   assert.equal(await mark(unknown), 'vacant');
-  assert.match(await unknown.locator('.lx-hero').innerText(), /cabe se vazio[\s\S]*Se estiver ocupado: até R\$/);
+  assert.match(await unknown.locator('.lx-hero').innerText(), /cabe se vazio[\s\S]*não diz se está ocupado\. Se estiver: até R\$/);
+  await unfold(unknown, 'return');
+  assert.match(await section(unknown, 'return').textContent(), /só se o imóvel estiver vazio/);
   const vacant = await at(between);
   assert.equal(await mark(vacant), 'room');
   assert.equal(await vacant.locator('[data-occupied]').count(), 0, 'stated vacant');
