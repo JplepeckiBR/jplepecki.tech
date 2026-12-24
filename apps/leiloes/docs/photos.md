@@ -64,8 +64,9 @@ with only a map pin. The data was right: the refresh of 11:59 UTC had a picture 
 - A photo of an ad had no time limit. If its site never answered, the pin stayed for good and the aerial view had no turn.
 - We cannot tell which of the two happened at 09:35. Both are fixed.
 
-Now a moving beige band says "loading", and the pin only says "no picture". A photo gets 30 s on the screen, then the next
-one or the aerial view takes its place. The aerial view was already drawn on cards.
+Now a moving beige band says "loading", and the pin only says "no picture". When a photo has not arrived after 12 s on the
+screen, the aerial view stands in for it; the photo goes on loading and takes its place when it arrives. The aerial view was
+already drawn on cards.
 
 | Listing | Address | Picture | Why |
 |---|---|---|---|
@@ -81,14 +82,20 @@ one or the aerial view takes its place. The aerial view was already drawn on car
 
 ## A photo does not vanish without a reason
 
-- When an ad is read without photos, `restore` puts back the ones it had, if one of the ads they came with is still a source.
-  They go through the same checks as any other photo.
-- Every open listing whose picture went away, or fell back to the aerial view, is logged with its reason: in the run's log,
-  and in `cobertura.json` under `photos.lost` as `{id: reason}`.
+`guard.py`, before and after the photo stage. It asks nothing of any site, so it works even when that stage fails.
+
+- An ad read without photos gets back the ones it had, and they go through the same checks as any other photo. Only when every
+  ad the listing had is still one of its sources, and no other listing shows the photo: photos do not say which ad they came
+  from, and a wrong photo is worse than none.
+- `cobertura.json`, under `photos`: `restored` lists the listings that got photos back. An id that stays there run after run may
+  be a photo the auctioneer took down on purpose. `lost` is `{id: reason}` for every open listing whose picture went away or
+  fell back to the aerial view.
 - Reasons: `link morto`, `imagem recusada` (too small, a banner, a flat colour or a placeholder), `filtro` (refused by its file
-  name), `anúncio trocado` (its ad is no longer a source), `emprestada` (another ad no longer lends it), `posição` (the
-  aerial view went with the position), `leitura nova`.
-- **When a scraper stops taking photos that were wrong, raise `READING` in `photos.py`.** Otherwise `restore` brings them back.
+  name), `anúncio trocado` (one of its ads is no longer a source), `de outro imóvel` (another listing shows it), `emprestada`
+  (another ad no longer lends it), `rua` (the street photo went away), `posição` (the aerial view went with the position),
+  `leitura nova`.
+- **When a scraper stops taking photos that were wrong, raise `READING` in `guard.py`.** Otherwise they come back. The number is
+  kept for each source (`photos.reading`), so a source that was down that day is covered too.
 - In the refreshes of 24 Dec (03:31, 06:59 and 11:59 UTC) no listing that stayed open lost its photos.
 
 ## Coordinates

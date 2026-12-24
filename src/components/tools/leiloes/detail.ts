@@ -17,7 +17,7 @@ import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
+import { firstOf, picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -72,8 +72,10 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
   let found = safePhotos(l);
   let aerial = aerialUrls(l);
   const current = () => (found.length ? found : aerial.slice(0, 1));
+  /** Slow photos that the aerial view stands in for, until they arrive: what is shown there. */
+  const standIns = new Map<string, string>();
   const caption = () => {
-    credit.replaceChildren(...credits(current(), l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
+    credit.replaceChildren(...credits([...new Set([...current(), ...standIns.values()])], l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
       : h('a', { href: part.href, target: '_blank', rel: 'noopener nofollow' }, part.text))))));
     credit.hidden = !credit.childElementCount;
   };
@@ -86,27 +88,39 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
     [...strip.children].forEach((slide, i) => {
       const url = slide.getAttribute('href')!;
       const source = photoSource(url, l);
-      slide.querySelector('img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
-      slide.querySelector('.lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
+      slide.querySelector<HTMLImageElement>(':scope > img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
+      slide.querySelector(':scope > .lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
     });
   };
   const slide = (url: string, i: number) => {
-    const under = waiting();
+    const under = h('span', { class: 'lx-under' }, waiting());
+    const aerialPhoto = photoSource(url, l) === 'aerea';
     const label = h('span', { class: 'lx-photo__source', title: photoNote(url, l, lang), hidden: true });
     const link: HTMLAnchorElement = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, under,
-      picture({ src: url, loading: i ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer' }, photoSource(url, l), () => {
+      picture({ src: url, loading: i ? 'lazy' : 'eager' }, () => {
         under.remove();
+        if (standIns.delete(url)) caption();
         label.hidden = false;
         const mark = ring(url, l);
         if (mark) link.insertBefore(mark, label);
-      }, () => drop(url, link)),
+      }, () => drop(url, link), aerialPhoto ? undefined : () => standIn(url, under)),
       label);
     return link;
+  };
+  const standIn = (url: string, under: HTMLElement) => {
+    const [first] = aerialUrls(l);
+    firstOf(under, aerialUrls(l), first ? photoNote(first, l, lang) : '', (src) => {
+      under.querySelector('.lx-wait')?.remove();
+      under.append(...[ring(src, l), h('span', { class: 'lx-photo__source' }, PHOTO_LABEL.aerea[lang])].filter((node) => !!node));
+      standIns.set(url, src);
+      caption();
+    }, () => under.replaceChildren(h('span', { class: 'lx-under__none', 'aria-hidden': 'true' }, pin())));
   };
   /** Takes out a picture that failed, leaving the reader on the one in view. */
   const drop = (url: string, failed: HTMLElement) => {
     const strip = box.firstElementChild as HTMLElement;
     if (failed.parentElement !== strip) return;
+    standIns.delete(url);
     found = found.filter((u) => u !== url);
     aerial = aerial.filter((u) => u !== url);
     const focused = strip.contains(document.activeElement);

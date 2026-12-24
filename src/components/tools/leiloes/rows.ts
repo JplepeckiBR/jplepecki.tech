@@ -4,7 +4,7 @@ import type { Lang } from '../../../lib/leiloes/format';
 import type { Item } from '../../../lib/leiloes/filter';
 import { COUNT_ICONS, counts } from '../../../lib/leiloes/facts';
 import { t } from '../../../lib/leiloes/i18n';
-import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel, type PhotoSource } from '../../../lib/leiloes/photos';
+import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
 import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
@@ -34,54 +34,80 @@ export function pin(): SVGElement {
 /** The ring that marks the door on an aerial view centred on it. */
 export const ring = (url: string, l: Listing) => photoSource(url, l) === 'aerea' && spot(l)!.precision === 'numero' && h('span', { class: 'lx-ring', 'aria-hidden': 'true' });
 
-/** How long a picture gets on the screen before the next one is tried: an aerial view has other servers, a photo may only be on a slow line. */
-const LIMIT = { aerial: 12_000, photo: 30_000 };
+/** How long a picture gets on the screen before something else is shown. */
+const LIMIT = 12_000;
 
 /** Stands behind a picture on its way. Not the pin: that one says there is no picture. */
 export const waiting = () => h('span', { class: 'lx-wait', 'aria-hidden': 'true' });
 
 /**
- * An image that answers once: loaded or failed. It also fails after its LIMIT on or near the screen;
- * leaving the screen, or the page, stops the clock.
+ * An image that answers once: loaded or failed. After LIMIT in view it fails too or, with `slow`, says so once and goes on
+ * loading. Leaving the screen, or the page, stops the clock.
  */
-export function picture(attrs: Record<string, string | number>, source: PhotoSource, loaded: () => void, failed: () => void): HTMLImageElement {
+export function picture(attrs: Record<string, string | number>, loaded: () => void, failed: () => void, slow?: () => void): HTMLImageElement {
   let over = false;
   let clock = 0;
-  let watch: IntersectionObserver | undefined;
   const settle = (then: () => void) => {
     if (over) return;
     over = true;
     clearTimeout(clock);
-    watch?.disconnect();
+    watch.disconnect();
     then();
   };
-  const img: HTMLImageElement = h('img', { ...attrs, load: () => settle(() => { img.classList.add('is-in'); loaded(); }), error: () => settle(failed) });
-  const limit = source === 'aerea' ? LIMIT.aerial : LIMIT.photo;
-  watch = new IntersectionObserver((entries) => {
+  const img: HTMLImageElement = h('img', { ...attrs, decoding: 'async', referrerpolicy: 'no-referrer', load: () => settle(() => { img.classList.add('is-in'); loaded(); }), error: () => settle(failed) });
+  const late = () => {
+    if (!slow) return settle(() => { img.removeAttribute('src'); failed(); });
+    watch.disconnect();
+    slow();
+  };
+  const watch = new IntersectionObserver((entries) => {
     clearTimeout(clock);
-    if (entries[entries.length - 1].isIntersecting) clock = window.setTimeout(() => settle(() => { img.removeAttribute('src'); failed(); }), limit);
+    const { isIntersecting, intersectionRatio } = entries[entries.length - 1];
+    // A slide that only touches the edge of the strip counts as intersecting, with nothing of it in view.
+    if (isIntersecting && intersectionRatio > 0) clock = window.setTimeout(late, LIMIT);
   }, { rootMargin: '200px' });
   watch.observe(img);
   return img;
 }
 
-/** The first picture that loads, with its source written on it; the aerial views after every photo, and a pin only when all of them failed. */
+/** Puts the first of `urls` that loads in `box`, where `alt` describes it. */
+export function firstOf(box: HTMLElement, [src, ...others]: string[], alt: string, loaded: (src: string) => void, none: () => void): void {
+  if (!src) return none();
+  const img = picture({ src, alt, loading: 'lazy' }, () => loaded(src), () => { img.remove(); firstOf(box, others, alt, loaded, none); });
+  box.append(img);
+}
+
+/**
+ * The first photo that loads, with its source written on it. The aerial view comes after every photo, or stands in for one
+ * that is slow until it arrives. A pin only when nothing is left to show.
+ */
 export function thumb(l: Listing, lang: Lang): HTMLElement {
-  const box = h('span', { class: 'lx-thumb' });
   const name = l.neighbourhood || l.city;
-  const show = ([src, ...others]: string[]) => {
-    if (!src) {
+  const back = h('span', { class: 'lx-thumb__back' }, waiting());
+  const box = h('span', { class: 'lx-thumb' }, back);
+  const label = (src: string) => h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, thumbLabel(photoSource(src, l), lang));
+  let asked = false;
+  const aerial = () => {
+    if (asked) return;
+    asked = true;
+    firstOf(back, aerialUrls(l), '', (src) => {
+      back.querySelector('.lx-wait')?.remove();
+      back.append(...[ring(src, l), label(src)].filter((node) => !!node));
+    }, () => {
       box.classList.add('lx-thumb--pin');
-      return void box.replaceChildren(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
-    }
-    const source = photoSource(src, l);
-    const under = waiting();
-    box.replaceChildren(under, picture({ src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }, source, () => {
-      under.remove();
-      box.append(...[ring(src, l), h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, thumbLabel(source, lang))].filter((node) => !!node));
-    }, () => show(others)));
+      back.replaceChildren(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
+    });
   };
-  show([...safePhotos(l), ...aerialUrls(l)]);
+  const show = ([src, ...others]: string[]) => {
+    if (!src) return aerial();
+    const img = picture({ src, alt: '', loading: 'lazy' }, () => {
+      back.remove();
+      box.classList.remove('lx-thumb--pin');
+      box.append(label(src));
+    }, () => { img.remove(); show(others); }, aerial);
+    box.append(img);
+  };
+  show(safePhotos(l));
   return box;
 }
 

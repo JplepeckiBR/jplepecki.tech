@@ -1034,23 +1034,48 @@ step('a picture that never answers: no pin and no label while waiting, and the n
   await page.context().close();
 });
 
-step('on Hoje, a photo of the ad on its way is not a missing one, and one that never comes gives way to the aerial view', async () => {
+step('a photo on its way is not a missing one; the aerial view stands in for a slow one, which takes over when it arrives', async () => {
+  const held = [];
+  const photos = Array.from({ length: 6 }, (_, i) => `https://fotos.invalid/${i}.jpg`);
   const page = await visit({
-    ...HOME, listings: [flat('aaaaaaaaaaaa', { ...at(), area_private: 140, market: market(60), photos: ['https://fotos.invalid/a.jpg'] })],
+    ...HOME, listings: [flat('aaaaaaaaaaaa', { ...at(), area_private: 140, market: market(60), photos })],
     prepare: async (p) => {
       await p.addInitScript(() => {
         const set = window.setTimeout.bind(window);
-        window.setTimeout = (run, ms, ...rest) => set(run, ms === 30000 ? 1500 : ms, ...rest);
+        window.setTimeout = (run, ms, ...rest) => set(run, ms === 12000 ? 800 : ms, ...rest);
       });
-      await p.route('https://fotos.invalid/**', () => {});
+      await p.route('https://fotos.invalid/**', (route) => { held.push(route); });
     },
   });
+  const arrive = () => Promise.all(held.splice(0).map((route) => route.fulfill(STUB)));
   const thumb = page.locator('[data-hoje] .lx-thumb').first();
   await thumb.locator('.lx-wait').waitFor();
   assert.equal(await thumb.locator('.lx-pin').count(), 0);
-  await thumb.locator(`img[src*="${CITY}"].is-in`).waitFor();
+  await thumb.locator(`img[src*="${CITY}"].is-in`).waitFor({ timeout: 5000 }); // one wait, not one for each of the 6 photos
   assert.equal(await thumb.locator('.lx-photo__source').innerText(), 'aérea');
   assert.equal(await thumb.locator('.lx-wait, .lx-pin').count(), 0);
+  await arrive();
+  await thumb.locator('img[src*="fotos.invalid/0"].is-in').waitFor();
+  assert.deepEqual(await thumb.locator('.lx-photo__source').allInnerTexts(), ['anúncio']);
+  assert.equal(await thumb.locator('img').count(), 1);
+
+  // The property: the same, and no slide is lost for being slow.
+  await page.route('https://fotos.invalid/**', (route) => { held.push(route); });
+  await page.evaluate(() => { location.hash = 'aaaaaaaaaaaa'; });
+  const hero = page.locator('.lx-hero-photo');
+  const seen = hero.locator('.lx-swipe > a').first();
+  await detail(page).waitFor();
+  if (await seen.locator('> img.is-in').count() === 0) {
+    await seen.locator('.lx-under img.is-in').waitFor();
+    assert.match(await page.locator('.lx-credit').innerText(), /Prefeitura do Rio/);
+  }
+  await page.waitForTimeout(2500);
+  assert.equal(await hero.locator('.lx-swipe > a').count(), 6);
+  assert.equal(await hero.locator('.lx-swipe > a').nth(1).locator('.lx-under img').count(), 0, 'a slide out of view starts no clock');
+  await arrive();
+  await seen.locator('> img.is-in').waitFor();
+  assert.equal(await seen.locator('.lx-under').count(), 0);
+  assert.equal(await page.locator('.lx-credit').isVisible(), false);
   await page.context().close();
 });
 
