@@ -396,6 +396,8 @@ const pt = {
   reg_lookEdital: 'Procurar no edital',
   reg_lookListing: 'Procurar no anúncio',
   reg_findOffice: 'Descobrir o cartório',
+  level_rua: 'da rua',
+  level_faixa: 'do bairro, para este tamanho',
 };
 
 export type Key = keyof typeof pt;
@@ -795,6 +797,8 @@ const en: Record<Key, string> = {
   reg_lookEdital: 'Look in the auction notice',
   reg_lookListing: 'Look on the listing',
   reg_findOffice: 'Find the registry office',
+  level_rua: 'for the street',
+  level_faixa: 'for the neighbourhood, at this size',
 };
 
 export const STRINGS: Record<Lang, Record<Key, string>> = { pt, en };
@@ -820,7 +824,9 @@ const REASONS: [RegExp, string][] = [
   [/^Pela mediana valeria (.+?), (.+?) vezes a avaliação\. A conta usa no máximo 1,2 vez a avaliação: (.+)\.$/, 'At the median it would be worth $1, $2 times the appraisal. The estimate uses at most 1.2 times the appraisal: $3.'],
   [/^A mediana dá menos de um terço da avaliação.*$/, 'The median gives under a third of the appraisal: check the data.'],
   [/^A mediana fica bem abaixo da avaliação \((.+) vez\)\.$/, 'The median is well below the appraisal ($1 times).'],
+  [/^(\d+) imóveis à venda no mesmo endereço: a mediana da rua.*$/, '$1 lots on sale at the same address: the street median may not represent this building.'],
   [/^(\d+) imóveis à venda no mesmo endereço.*$/, '$1 lots on sale at the same address: the neighbourhood median may not represent this building.'],
+  [/^Preços muito diferentes entre si: metade das vendas vai de (.+?) a (.+?) por m²\.$/, 'Prices differ a lot: half of the sales fall between $1 and $2 per m².'],
   [/^Área de (\d+) m², muito diferente da típica da amostra \((\d+) m²\)\.$/, 'Area of $1 m², very different from the typical size in the sample ($2 m²).'],
   [/^Terreno avaliado pela mediana da cidade inteira\.$/, 'Land valued from a city-wide median.'],
   [/^Preço de terreno varia muito de um lote para outro\.$/, 'Land prices vary a lot from one plot to the next.'],
@@ -832,6 +838,8 @@ const REASONS: [RegExp, string][] = [
   [/^A fonte não informa quantos imóveis entraram na média\.$/, 'The source does not say how many properties are in the average.'],
   [/^Só (\d+) imóveis comparáveis\.$/, 'Only $1 comparable listings.'],
   [/^Poucos imóveis comparáveis \((\d+)\)\.$/, 'Few comparable listings ($1).'],
+  [/^(\d+) imóveis comparáveis do mesmo tipo na rua, área conhecida.*$/, '$1 comparable properties of the same type on the street, a known area, and a value in line with the appraisal.'],
+  [/^(\d+) imóveis comparáveis do mesmo tipo no bairro e de tamanho parecido, área conhecida.*$/, '$1 comparable properties of the same type and a similar size in the neighbourhood, a known area, and a value in line with the appraisal.'],
   [/^(\d+) imóveis comparáveis do mesmo tipo no bairro, área conhecida.*$/, '$1 comparable properties of the same type in the neighbourhood, a known area, and a value in line with the appraisal.'],
 ];
 
