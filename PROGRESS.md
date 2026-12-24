@@ -21,11 +21,11 @@
 
 5,646 open listings from 48 sources, 38 of them answering GitHub. Known: private area 5,038, appraisal 5,381, matrícula 818, registry office 506, who pays old debts 458, occupancy 385. Coordinates by house number for 2,329 and near it for 695. Facts: bedrooms 4,473, parking 2,230, year built 473, storeys 291, bathrooms 81, IPTU 25, floor 21, suites 13, condo fee 6. Caixa's list, 89% of the listings, states few of these.
 
-Pictures: the ad's own 5,369, marked illustrative 250, aerial view 12, map pin 15.
+Pictures: the ad's own 5,369, marked illustrative 250, aerial view 12, none 15 (the page shows a pin).
 
 Within the maximum bid: 6 in the state, all only if vacant; none in the buyer's profile.
 
-What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to the lowest offer the site accepts; 32 listings now say the seller may refuse the offer; 9 more show a lawsuit and 11 an appraisal to be updated; one dead ad left and one listing came in. No listing lost a photo of its own.
+What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to the lowest offer the site accepts; one LeilãoVip price went up from R$ 3,557,000 to R$ 4,000,000 on the site itself; 32 listings now say the seller may refuse the offer; 9 more show a lawsuit and 11 an appraisal to be updated; one dead ad left and one listing came in. No listing lost a photo of its own.
 
 ## Read this first
 
@@ -51,13 +51,13 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 
 ## Known problems
 
-- Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings are carried over without today's fixes and expire after 14 days. Example: MV's Rua Pio Dutra 350 (`63e5af0dc9f1`) still lacks its warning of disputed possession.
-- Accuracy, last measured on 80 auctioneer listings nobody had checked (data of 11:59 UTC): 28 of 1,013 values wrong (2.8%), against 3.2% in the first check of 151. That difference is too small to prove an improvement in the overall rate. Minimum bid wrong in 2 of 73, dates and rounds in 3 of 66. Errors with a clear cause are fixed; the 15:08 data was not measured again. AI did the checking.
+- Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings are carried over without today's fixes and expire after 14 days. Example: MV's `63e5af0dc9f1` still lacks its warning of disputed possession.
+- Accuracy, last measured on 80 auctioneer listings nobody had checked (data of 11:59 UTC): 28 of 1,013 values wrong (2.8%, against 3.2% in the first check of 151) and 49 of 1,062 missing (4.6%, against 4.3%). These differences are too small to prove a change in the overall rate. Minimum bid wrong in 2 of 73, dates and rounds in 3 of 66. PR 65 fixed the causes it lists; areas and photos remain partly open. The 15:08 data was not measured again. AI did the checking.
 - Three pairs of listings share a matrícula and may be the same property; the page keeps them apart. Av. Rio Branco 142 also looks repeated.
 - "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
-- No scheduled refresh has ever started: on 24 Dec the times 08:40, 11:10 and 13:50 UTC all passed without a run. GitHub drops most scheduled runs of this repo; the hourly deploy starts only about 3 to 8 times a day. The fix lets each of those deploys start a refresh when the data is 12 hours old.
-- Most of the properties in the buyer's profile have no estimate, because the area or a reference price is missing. The others are far above their maximum bid.
-- Six listings have only a map or a banner as their ad picture.
+- No scheduled refresh has ever started: on 24 Dec the times 08:40, 11:10 and 13:50 UTC all passed without a run. GitHub drops most scheduled runs of this repo; the hourly deploy starts only 1 to 5 times a day. The fix (PR 66) lets each of those deploys start a refresh when the data is 20 hours old. Replayed on the real deploy times since 10 Nov, that gives a refresh every 26 hours (median), 36 at worst. The first one can only come after 11:08 UTC on 25 Dec.
+- Five of the 8 properties in the buyer's profile have no estimate: in 3 the expected error is too large, in 1 the area is missing, in 1 the reference price. The other 3 are far above their maximum bid.
+- Some ad pictures are only a map or a banner; the known ones are counted in the audit.
 - Not tested: a real phone, long-press on the icons, a screen reader, and anything after the RI Digital login.
 
 ## Corrections to what we assumed
