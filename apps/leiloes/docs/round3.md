@@ -2,15 +2,16 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
-**Next step if this stops:** once PR 24 is merged, the data refresh has deployed and `leiloes/add-video` is merged, check on
-the live page that photos and maximum bids show. Then run the recording command in `apps/leiloes/media/`, watch the result
-frame by frame, commit both videos there, embed the vertical one on como-funciona and link it from the tool page.
+**Next step if this stops:** wait for the accuracy fix (`leiloes/add-accuracy`, other session) to be live. Then run
+`source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs`, watch the result frame by frame, and copy
+`leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into `apps/leiloes/media/`.
+The embed and the link are already on this branch; it does not build until those four files are there. Then open the PR.
 
 | # | Item | State |
 |---|---|---|
 | 11 | Photos with their source written on them | merged (PR 25); live after the next data refresh |
 | 10 | Sites whose rules name only AI crawlers | merged (PR 25); live after the next data refresh |
-| 12 | Final video | waits for the photos to be live, and for the recording script from the other session (`leiloes/add-video`) |
+| 12 | Final video | page and link ready on `leiloes/round3-video`; waits for the accuracy fix to be live before filming |
 
 ## Photos
 

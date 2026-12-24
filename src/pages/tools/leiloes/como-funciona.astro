@@ -20,6 +20,10 @@ import explorar from '../../../assets/leiloes-docs/explorar.webp';
 import detalhe from '../../../assets/leiloes-docs/detalhe.webp';
 import ajustes from '../../../assets/leiloes-docs/ajustes.webp';
 import shots from '../../../assets/leiloes-docs/shots.json';
+import video from '../../../../apps/leiloes/media/leiloes-demo-9x16.mp4?url';
+import videoWide from '../../../../apps/leiloes/media/leiloes-demo-16x9.mp4?url';
+import videoCaptions from '../../../../apps/leiloes/media/leiloes-demo-9x16.vtt?url';
+import videoPoster from '../../../../apps/leiloes/media/leiloes-demo-9x16-poster.jpg?url';
 import '../../../components/tools/leiloes/leiloes.css';
 
 const pt = STRINGS.pt;
@@ -188,7 +192,7 @@ const links = [
 ];
 
 const toc = [
-  ['usar', 'Como usar'], ['buscas', 'Buscas prontas'], ['caminho', 'O caminho dos dados'], ['tela', 'A tela'], ['campos', 'O que é cada campo'],
+  ['video', 'Vídeo'], ['usar', 'Como usar'], ['buscas', 'Buscas prontas'], ['caminho', 'O caminho dos dados'], ['tela', 'A tela'], ['campos', 'O que é cada campo'],
   ['tipos', 'Tipos de venda'], ['matricula', 'Pedir a matrícula'], ['dividas', 'Ocupação e dívidas'], ['repetidos', 'Repetidos'], ['estimativa', 'A estimativa'],
   ['limites', 'Limites'], ['links', 'Links oficiais'],
 ];
@@ -211,6 +215,16 @@ const toc = [
           <ul class="cf-toc">{toc.map(([id, label]) => <li><a class="lx-link" href={`#${id}`}>{label}</a></li>)}</ul>
         </nav>
       </header>
+
+      <section class="lx-sheet" id="video">
+        <h2>Veja em um minuto e meio</h2>
+        <video class="cf-video" controls playsinline preload="none" poster={videoPoster} width="1080" height="1920" aria-label="Vídeo que mostra como usar a ferramenta, com narração e legendas">
+          <source src={video} type="video/mp4" />
+          <track kind="captions" src={videoCaptions} srclang="pt-BR" label="Português" />
+        </video>
+        <p class="lx-meta">Os números são do dia da gravação e mudam. Estimativa não é garantia.</p>
+        <p><a class="lx-link" href={videoWide}>Ver na horizontal, para computador ou TV</a></p>
+      </section>
 
       <section class="lx-sheet" id="usar">
         <h2>Como usar, em 3 passos</h2>
@@ -483,6 +497,8 @@ const toc = [
   .cf-bar--total { fill: var(--text-on-paper); }
   .cf-bar--cost { fill: #a5653a; }
   .cf-bar--profit { fill: #1d5a3c; }
+
+  .cf-video { display: block; width: 100%; max-width: 360px; height: auto; border: 1px solid var(--dnp); background: var(--ink); }
 
   .cf-figure > * + * { margin-top: 12px; }
   .cf-shot { position: relative; width: 100%; max-width: 390px; padding: 0; border: 1px solid var(--dnp); }
