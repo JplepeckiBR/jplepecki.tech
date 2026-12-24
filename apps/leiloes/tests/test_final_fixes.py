@@ -15,7 +15,7 @@ def _fold(s):
     ("AÇÃO JUDICIAL - INDENIZATÓRIA - PROC. 0000002-22.2023.8.19.0037 EM TRÂMITE", "acao_judicial"),
     ("não sendo aceito lances inferiores a 50% do valor da avaliação atualizada pelos índices do TJRJ para a data da "
      "abertura do leilão", "avaliacao_atualizada"),
-    ("IMÓVEL COM GRAVAME/PENHORA/ INDISPONIBILIDADE AVERBADA NA MATRÍCULA. REGULARIZAÇÃO POR CONTA DO ADQUIRENTE.",
+    ("CONSTA INDISPONIBILIDADE AVERBADA NA MATRÍCULA. REGULARIZAÇÃO POR CONTA DO ADQUIRENTE.",
      "indisponibilidade"),
     ("Direitos que os executados possuem sobre o apartamento nº 1", "direitos"),
     ("IMÓVEIS DEPREDADOS E APARENTEMENTE INVADIDOS", "posse_disputada"),

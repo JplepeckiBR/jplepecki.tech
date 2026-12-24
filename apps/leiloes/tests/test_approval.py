@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from screener import dedupe
+from screener import dedupe, legal, text
 from screener.models import Listing
 from screener.scrapers import d1lance, sold
 
@@ -17,16 +17,13 @@ def offer(price, lowest, text="Venda Condicional: Valor de venda sob aprovação
             "product": {"shortDesc": "Casa em Niterói/RJ", "detailedDescription": f"<p>{text}</p>"}}
 
 
-@pytest.mark.parametrize("price,lowest,published,suggested", [
-    (329000, 280000, 280000, 329000), (329000, 0.01, 329000, None), (329000, 400000, 329000, None),
-    (329000, 329000, 329000, None)])
-def test_the_minimum_is_never_above_the_suggested_value(price, lowest, published, suggested):
-    x = sold.parse(offer(price, lowest))
-    assert (x.price_1, x.price_suggested) == (published, suggested)
-    assert "sujeito_aprovacao" in x.flags
+@pytest.mark.parametrize("lowest", [280000, 0.01, 400000])
+def test_sold_publishes_the_price_of_its_page_whatever_the_api_reserves(lowest):
+    x = sold.parse(offer(329000, lowest))
+    assert (x.price_1, x.price_suggested) == (329000, None)
     record, _ = dedupe.merge([x], NOW)
-    assert record["price"] == published and record.get("price_suggested") == suggested
-    assert record["price"] <= record.get("price_suggested", record["price"])
+    assert record["price"] == 329000 and "price_suggested" not in record
+    assert "sujeito_aprovacao" in record["flags"]
 
 
 def test_conditional_bids_say_it_too():
@@ -35,15 +32,48 @@ def test_conditional_bids_say_it_too():
 
 
 def test_no_flag_where_the_site_does_not_say_so():
-    assert "sujeito_aprovacao" not in sold.parse(offer(329000, 280000, "Casa com quintal")).flags
+    assert "sujeito_aprovacao" not in sold.parse(offer(329000, 0, "Casa com quintal")).flags
 
 
-def test_another_offers_price_is_not_the_one_that_may_be_refused():
-    one = Listing("Sold", "https://a.example/1", "t", price_1=280000, direct_sale=1, sale="venda_direta",
-                  flags=["sujeito_aprovacao"], price_suggested=329000)
-    other = Listing("Mega Leilões", "https://b.example/1", "t", price_1=200000, date_1="2027-01-10 10:00")
-    record, _ = dedupe.merge([one, other], NOW)
-    assert ("sujeito_aprovacao" in record.get("flags", [])) == (record["price"] == 280000)
+def direct(**kwargs):
+    return Listing("D1Lance", "https://a.example/1", "Casa", city="Niterói", price_1=16000, price_suggested=20000,
+                   direct_sale=1, sale="venda_direta", flags=["sujeito_aprovacao"], **kwargs)
+
+
+def vip(price=20000, **kwargs):
+    return Listing("LeilãoVip", "https://b.example/1", "Casa", city="Niterói", price_1=price, direct_sale=1,
+                   sale="venda_direta", **kwargs)
+
+
+@pytest.mark.parametrize("order", [1, -1])
+@pytest.mark.parametrize("richer", ["direct", "vip"])
+def test_another_site_at_the_suggested_value_does_not_disagree(order, richer):
+    more = {"appraisal": 30000, "bedrooms": 2, "cep": "24000000", "seller": "Banco X S.A."}
+    ads = [direct(**(more if richer == "direct" else {})), vip(**(more if richer == "vip" else {}))]
+    record, _ = dedupe.merge(ads[::order], NOW)
+    assert record["price"] == 16000 and record["price_suggested"] == 20000
+    assert record["flags"] == ["sujeito_aprovacao"]
+    assert [(s["name"], s["price_1"]) for s in record["sources"]] == [("D1Lance", 16000), ("LeilãoVip", 20000)]
+
+
+def test_a_third_figure_still_disagrees():
+    record, _ = dedupe.merge([direct(), vip(25000)], NOW)
+    assert "preco_divergente" in record["flags"]
+
+
+def test_the_flag_fills_no_place_in_the_ranking():
+    plain = Listing("Sold", "https://a.example/1", "t")
+    flagged = Listing("Sold", "https://a.example/1", "t", flags=["sujeito_aprovacao"], price_suggested=5)
+    assert dedupe._facts(plain) == dedupe._facts(flagged)
+
+
+@pytest.mark.parametrize("said,frozen", [
+    ("Imóvel com gravame/penhora/indisponibilidade averbada na matrícula. Regularização por conta do adquirente.", False),
+    ("Eventual indisponibilidade averbada na matrícula, por conta do arrematante.", False),
+    ("Gravame, penhora ou indisponibilidade averbada na matrícula, por conta do adquirente.", False),
+    ("Consta indisponibilidade averbada na matrícula, cuja baixa corre por conta do arrematante.", True)])
+def test_only_a_definite_freeze_is_one(said, frozen):
+    assert ("indisponibilidade" in legal.warnings(text.norm(said))) == frozen
 
 
 def direct_page(suggested, lowest, words="O vendedor não é obrigado a aceitar a maior oferta."):

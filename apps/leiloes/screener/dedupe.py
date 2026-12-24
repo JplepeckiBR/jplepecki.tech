@@ -5,7 +5,7 @@ positive evidence, and any sign of a different unit blocks it.
 """
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import combinations
 from urllib.parse import urlsplit
@@ -669,14 +669,36 @@ def _photo_rank(url: str) -> int:
     return 0
 
 
+def _facts(x: Listing) -> int:
+    """How much an ad states, for ranking. What the seller may refuse, and the value beside it, are no facts."""
+    return sum(bool(set(v) - {"sujeito_aprovacao"} if k == "flags" else v)
+               for k, v in vars(x).items() if k != "price_suggested")
+
+
+def _at_minimum(members: list[Listing], now: str) -> tuple[list[Listing], dict[int, Listing]]:
+    """Another site quoting the suggested value of a sale is not disagreeing with the minimum the first says it
+    takes: it is read at that minimum. Returns the members and {id of a restated one: the ad as published}."""
+    stated = [x for x in members if x.price_suggested and x.price_1]
+    stated = [x for x in stated if is_open(x, now)] or ([] if any(is_open(x, now) for x in members) else stated)
+    out, published = [], {}
+    for x in members:
+        low = next((s.price_1 for s in stated if not x.price_suggested and not x.price_2 and x.price_1
+                    and _close(x.price_1, s.price_suggested, 0.005)), None)
+        out.append(replace(x, price_1=low) if low else x)
+        if low:
+            published[id(out[-1])] = x
+    return out, published
+
+
 def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     """(record, still open). The most authoritative source wins; the others fill what it leaves out,
     except the terms of sale, which all come from the one offer whose next round is soonest."""
     now = now or now_sp()
+    members, published = _at_minimum(members, now)
     ranked = sorted((item(x) for x in members), key=lambda i: (
         not is_open(i.x, now),
         not i.x.share,  # who states the share for sale quotes its price; others may quote the whole property
-        i.rank, not any(d and not over(d, now) for d in (i.x.date_1, i.x.date_2)), -sum(bool(v) for v in vars(i.x).values()), i.x.url))
+        i.rank, not any(d and not over(d, now) for d in (i.x.date_1, i.x.date_2)), -_facts(i.x), i.x.url))
     every = [i.x for i in ranked]
     # A finished lot supplies nothing to one still on sale: the newer publication wins.
     best = [x for x in every if is_open(x, now)] or every
@@ -685,7 +707,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     offers = [x for x in best if _rounds(x)]
     # A platform's undated price of today gives way to a broker who states the day of the same sale.
     dated = any(d and not over(d, now) for x in offers for d in (x.date_1, x.date_2))
-    lead = min(offers, key=lambda x: (place[id(x)][0], dated and x.current_price, place[id(x)][1],
+    lead = min(offers, key=lambda x: (place[id(x)][0], id(x) in published, dated and x.current_price, place[id(x)][1],
                                       not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
     if lead:
         every = [lead] + [x for x in every if x is not lead]
@@ -944,7 +966,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     for x in every:
         url = link(x.url)
         sources.setdefault((x.source, url), {"name": x.source, "url": url} | {
-            k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2")
+            k: getattr(published.get(id(x), x), k) for k in ("price_1", "price_2", "date_1", "date_2")
             if getattr(x, k) and not any(x is old for old in elsewhere)})
     # The first source is the one whose price is shown.
     record["sources"] = list(sources.values())
@@ -984,7 +1006,11 @@ def dedupe(listings: list[Listing], now: str | None = None) -> tuple[list[dict],
     opened, finished = [], []
     for x in listings:
         _whole_lot(x)
-    for members in groups([x for x in listings if link(x.url)]):
+    # Sites are matched on what each asks: the suggested value, where one also states a lower minimum.
+    asked = [(replace(x, price_1=x.price_suggested) if x.price_suggested else x, x) for x in listings if link(x.url)]
+    stated = {id(y): x for y, x in asked}
+    for group in groups([y for y, _ in asked]):
+        members = [stated[id(y)] for y in group]
         record, live = merge(members, now)
         (opened if live else finished).append(record)
     return opened, finished
