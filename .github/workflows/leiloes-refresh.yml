@@ -57,8 +57,8 @@ jobs:
         working-directory: apps/leiloes
         timeout-minutes: 270 # leaves time to save the cache
         env: # the document cache makes later runs much shorter than this
-          LEILOES_DOC_OCR_PAGES: 800
-          LEILOES_DOC_SECONDS: 7200
+          LEILOES_DOC_OCR_PAGES: 2000
+          LEILOES_DOC_SECONDS: 9000
         run: uv run --no-dev screener --saida "$RUNNER_TEMP/out" --anterior "$RUNNER_TEMP/data"
 
       - name: Drop old cache entries
