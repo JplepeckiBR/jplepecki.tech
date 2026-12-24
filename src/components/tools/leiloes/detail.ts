@@ -2,7 +2,7 @@
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
-import { HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
+import { estimate, HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
 import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import {
@@ -11,10 +11,10 @@ import {
 import {
   CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
 } from '../../../lib/leiloes/registry';
-import { dateOf } from '../../../lib/leiloes/rounds';
+import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
-import { fits, verdict } from '../../../lib/leiloes/verdict';
+import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
 import { picture, pin, ring, safePhotos, verdictNode } from './rows';
 
@@ -207,6 +207,13 @@ function type(item: Item, c: DetailContext): Value[] {
   ];
 }
 
+/** When a phase of a direct sale is on: "de 05/01/2027 até 07/01/2027". */
+function span({ start, date }: { start?: string; date?: string }, lang: Lang): string {
+  if (start && date) return t(lang, 'phaseSpan', { a: fmt.day(start, lang), b: fmt.day(date, lang) });
+  if (start) return t(lang, 'phaseOpens', { date: fmt.day(start, lang) });
+  return date ? t(lang, 'phaseUntil', { date: fmt.day(date, lang) }) : '';
+}
+
 function auction(item: Item, c: DetailContext): Value[] {
   const l = item.listing;
   const { lang } = c;
@@ -219,8 +226,8 @@ function auction(item: Item, c: DetailContext): Value[] {
   return [
     rows(l, lang, [
       ...(l.rounds ?? []).map((r): [string, Value, string] => [
-        'rounds', [fmt.day(r.date, lang), money(r.min)].filter(Boolean).join(' · '),
-        l.sale && l.sale !== 'leilao' ? t(lang, `sale_${l.sale}`) : t(lang, 'round', { n: r.n }),
+        'rounds', [item.phase ? span(r, lang) : fmt.day(r.date, lang), money(r.min)].filter(Boolean).join(' · '),
+        item.phase ? t(lang, 'phase', { n: r.n }) : l.sale && l.sale !== 'leilao' ? t(lang, `sale_${l.sale}`) : t(lang, 'round', { n: r.n }),
       ]),
       ['appraisal', money(l.appraisal), term('avaliacao', lang, t(lang, appraisalKey(item)))],
       ['who', item.who !== 'desconhecido' && WHO_TYPES[item.who].name[lang], t(lang, 'f_who')],
@@ -242,7 +249,7 @@ function auction(item: Item, c: DetailContext): Value[] {
       const prices = [1, 2].map((n) => {
         const price = n === 1 ? s.price_1 : s.price_2;
         const text = [fmt.day(n === 1 ? s.date_1 : s.date_2, lang), price ? fmt.money(price, lang) : ''].filter(Boolean).join(' · ');
-        return text && h('span', {}, `${t(lang, 'roundShort', { n })}: ${text}`);
+        return text && h('span', {}, `${t(lang, item.phase ? 'phase' : 'roundShort', { n })}: ${text}`);
       });
       return h('li', {}, h('strong', {}, s.name), ...prices, link(s.url, t(lang, 'listingLink')));
     })),
@@ -426,6 +433,22 @@ function order(l: Listing, lang: Lang): HTMLElement {
 
 const SECTIONS = { return: returns, auction, property, type } as const;
 
+/** A direct sale in phases: until when today's price holds, the cheaper one to come, and whether that one would fit. */
+function phases(item: Item, c: DetailContext): HTMLElement {
+  const { lang } = c;
+  const { opens, until, later } = item.phase!;
+  const date = (d: string) => fmt.dayShort(d, lang, true);
+  const l = later && { ...item.listing, price: later.min, price_round: later.n };
+  const est = l && c.estimate && estimate(l, { ...c.settings, holdMonths: c.months });
+  const v = l && est ? verdict(l, est) : undefined;
+  return h('p', { class: 'lx-hero__rounds', 'data-phase': item.phase!.n }, [
+    opens && t(lang, 'heroOpens', { date: date(opens) }),
+    until && !later && t(lang, 'heroUntil', { date: date(until) }),
+    later && t(lang, later.from ? 'heroDrops' : later.after ? 'heroDropsAfter' : 'heroDropsNoDay', { v: fmt.short(later.min, lang, 2), date: date(later.from ?? later.after ?? '') }),
+  ].filter(Boolean).join(' '),
+  !!v && h('span', { 'data-later': v.mark }, ` ${t(lang, !fits(v) ? 'laterNot' : v.mark === 'room' && !v.weak ? 'laterFits' : 'laterMaybe', { n: later!.n, v: verdictText(v, lang) })}`));
+}
+
 /** The dark block: the minimum (a fact) beside the most it is worth paying (an estimate). */
 function hero(item: Item, c: DetailContext): Node[] {
   const l = item.listing;
@@ -434,12 +457,12 @@ function hero(item: Item, c: DetailContext): Node[] {
   const direct = !!l.sale && l.sale !== 'leilao';
   const first = n !== undefined && !item.past && (l.rounds ?? []).find((r) => r.n < n && r.date && r.date >= (item.next ?? '') && r.min && r.min !== l.price);
   const price = h('div', { class: 'lx-hero__cell' },
-    h('span', {}, t(lang, direct ? 'priceLong' : 'minBidLong')),
+    h('span', {}, t(lang, item.phase && !item.phase.opens ? 'priceToday' : direct ? 'priceLong' : 'minBidLong')),
     h('strong', {}, l.price ? fmt.short(l.price, lang, 2) : t(lang, 'noPrice')));
   if (item.past) {
     return [h('div', { class: 'lx-hero__grid' }, price), h('p', { class: 'lx-hero__none' }, `${item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past')}. ${t(lang, 'pastNote')}`)];
   }
-  const rounds = n !== undefined && h('p', { class: 'lx-hero__rounds' }, date ? t(lang, 'roundNote', { n, date: fmt.dayShort(date, lang, true) }) : t(lang, 'roundNoteNoDay', { n }),
+  const rounds = item.phase ? phases(item, c) : n !== undefined && h('p', { class: 'lx-hero__rounds' }, date ? t(lang, 'roundNote', { n, date: fmt.dayShort(date, lang, true) }) : t(lang, 'roundNoteNoDay', { n }),
     !!first && ` ${t(lang, 'roundOther', { n: first.n, date: fmt.dayShort(first.date, lang, true), price: fmt.short(first.min!, lang, 2) })}`);
   if (!est || !l.price) {
     return [h('div', { class: 'lx-hero__grid' }, price), ...(rounds ? [rounds] : []),
@@ -498,6 +521,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
   const line = [
     item.how === 'desconhecido' ? t(lang, `kind_${l.kind}`) : kind.name[lang],
     item.past ? item.last && t(lang, 'ended', { date: fmt.dayShort(item.last, lang) })
+      : item.phase ? phaseText(item.phase, lang, true)
       : date && [n !== undefined && t(lang, 'roundShort', { n }), fmt.dayShort(date, lang, true)].filter(Boolean).join(' '),
   ].filter(Boolean).join(' · ');
   const facts = [

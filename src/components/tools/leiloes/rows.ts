@@ -5,7 +5,7 @@ import type { Item } from '../../../lib/leiloes/filter';
 import { t } from '../../../lib/leiloes/i18n';
 import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
-import { dateOf } from '../../../lib/leiloes/rounds';
+import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
 import { doubts, fits, verdict, verdictText, type Verdict } from '../../../lib/leiloes/verdict';
 import { h } from './dom';
@@ -91,8 +91,12 @@ export function verdictNode(v: Verdict, lang: Lang): HTMLElement {
 /** "23 fev" never splits between lines. */
 const solid = (text: string) => text.replace(/ /g, '\u00a0');
 
+/** The same for prices and dates inside a longer text, which itself may wrap. */
+const solidDates = (text: string) => text.replace(/(R\$|\d) (?=\S)/g, '$1\u00a0');
+
 function when(item: Item, lang: Lang): string {
   if (item.past) return item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past');
+  if (item.phase) return solidDates(phaseText(item.phase, lang));
   // The day of the price shown, which may be the second date's; the property screen has both.
   const { date, round } = dateOf(item);
   return date || !round ? solid(fmt.dayShort(date, lang)) : t(lang, 'roundNoDay', { n: round });
@@ -100,10 +104,12 @@ function when(item: Item, lang: Lang): string {
 
 /** The very next date of a listing, for lists about what comes soon. */
 export function nextNote(item: Item, lang: Lang): string {
+  const occupied = item.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase();
+  if (item.phase) return [solidDates(phaseText(item.phase, lang)), occupied].filter(Boolean).join(' · ');
   const rounds = (item.listing.rounds ?? []).filter((r) => r.date);
   const round = rounds.find((r) => r.date === item.next);
   return [rounds.length > 1 && round && t(lang, 'roundShort', { n: round.n }), solid(fmt.dayShort(item.next, lang, true)),
-    item.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ');
+    occupied].filter(Boolean).join(' · ');
 }
 
 /** `note` replaces the line under the place, where a list has something of its own to say. */
