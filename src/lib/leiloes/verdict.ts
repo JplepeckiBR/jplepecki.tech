@@ -36,7 +36,7 @@ export const fits = (v: Verdict): boolean => v.mark === 'room' || v.mark === 'va
 
 export function verdictText(v: Verdict, lang: Lang): string {
   if (v.mark === 'none') return t(lang, 'v_none');
-  const text = t(lang, `v_${v.mark}`, { v: short(v.amount, lang) });
+  const text = t(lang, `v_${v.mark}`, { v: short(v.amount, lang).replace(/ /g, '\u00a0') });
   // Over the maximum on a rough value is still over; only good news needs the warning.
   return v.weak && fits(v) ? t(lang, 'v_weak', { v: text }) : text;
 }
