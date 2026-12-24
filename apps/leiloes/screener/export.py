@@ -153,13 +153,7 @@ def _restore_rounds(record: dict, lost: list[dict], now: str) -> None:
 
 def _reprice(record: dict, now: str) -> None:
     if record.get("rounds"):
-        rounds = record["rounds"]
-        price, n = price_of(rounds, now)
-        # A direct sale's two phases follow each other: today's price is the first still open, not the lowest.
-        if (record.get("sale") == "venda_direta" and len(rounds) == 2
-                and all(r.get("date") and r.get("min") for r in rounds)):
-            current = next((r for r in rounds if not over(r["date"], now)), rounds[-1])
-            price, n = current["min"], current["n"]
+        price, n = price_of(record["rounds"], now)
         if price:
             record["price"], record["price_round"] = price, n
 

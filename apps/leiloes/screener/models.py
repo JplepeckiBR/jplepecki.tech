@@ -54,8 +54,6 @@ class Listing:
     furnished: bool = False
     luxury: bool = False
     flags: list[str] = field(default_factory=list)
-    start_1: str = ""  # the day and hour a phase opens, only when the source states it
-    start_2: str = ""
     comprei: bool = False  # offered on the federal debt office's platform, which sells by proposal
     report_url: str = ""  # the valuation report, read like the notice and never exported
     ad_missing: bool = False  # the partner's page it points to answered "not found" this run; never exported

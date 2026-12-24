@@ -34,10 +34,8 @@ def parse_cards(html: str) -> list[dict]:
             items = [plain(li) for li in row.select("li")]
             dates = [d for d in map(text.date_time, items) if d]
             value = next((v for v in map(amount, items) if v), None)
-            # A card row reads "1ª Praça <opening> <closing>"; the lot page confirms it: "Início do leilão /
-            # alienação: <opening>", "Encerramento 1ª praça <closing>", "Encerramento 2ª Praça <closing>".
-            if dates:
-                rounds.append((dates[-1], value, dates[0] if len(dates) > 1 else ""))
+            if dates:  # the last date is when the round closes
+                rounds.append((dates[-1], value))
         image = card.select_one("a.card-image")
         picture = re.search(r"url\(([^)]+)\)", image.get("style", "") if image else "")
         out.append({"url": urljoin(BASE, link["href"]), "title": plain(link), "rounds": rounds,
@@ -83,9 +81,9 @@ def parse_detail(html: str, card: dict) -> Listing:
             setattr(x, attr, fields.number(m.group(1)))
     rounds = card["rounds"]
     if rounds:
-        x.date_1, x.price_1, x.start_1 = rounds[0]
+        x.date_1, x.price_1 = rounds[0]
     if len(rounds) > 1:
-        x.date_2, x.price_2, x.start_2 = rounds[-1]
+        x.date_2, x.price_2 = rounds[-1]
     x.price_1 = x.price_1 or card["price"]
     x.closed = is_closed(card["status"])
     if m := re.search(r"matr[íi]cula(?:d[oa])?\s*(?:sob\s+)?(?:o\s+)?(?:n[º°.]+\s*)?([\d.]+\d)", description, re.I):
