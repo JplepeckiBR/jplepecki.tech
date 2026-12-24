@@ -16,3 +16,4 @@ print(round(time.monotonic() - t), 's', photos.pictures_of(L))
 print(street.publish(L, folder, out), 'pictures', sum(f.stat().st_size for f in (out / 'fotos').iterdir()) // 1024, 'KB')
 json.dump([{k: l.get(k) for k in ('id', 'address', 'neighbourhood', 'city', 'geo', 'photos', 'photo_sources', 'photo_dates', 'photo_authors', 'price', 'kind')} for l in L], open(out / 'records.json', 'w'))
 shutil.copy(folder / 'mapillary.json', out)
+# final rules
