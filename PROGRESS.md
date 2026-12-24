@@ -1,20 +1,23 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** refresh 51518677305 started 24 Dec, 05:33 UTC, on the accuracy fixes (PR 28). When it ends, compare the new data with the old for lost listings, debts, appraisals and registry offices, and check the live page. Then review and merge `leiloes/add-warnings`, film the video, and finish the audit on `leiloes/add-audit`.
+**Next step if this stops:** finish the audit on `leiloes/add-audit`: put the final error rates (80 new listings, in progress) in section 2 of `apps/leiloes/docs/audit.md`, have it reviewed, merge it. Then check that a scheduled refresh runs by itself.
 
 | # | Item | State | Session |
 |---|---|---|---|
 | 1 to 5, 9 | Appraisal, matrícula, presets, maximum bid, icons | live (PRs 21, 23, 24) | this one |
 | 10, 11 | More sites, photos with their source | live (PR 25) | round 3 |
-| | Accuracy fixes | merged (PR 28); in the data after the running refresh | this one |
-| 14 | Market value | code live (PR 30); new values after the running refresh | redesign |
-| 13, 15 | Settings and redesign | live (PRs 32, 35, 36, 37) | redesign |
-| 17 | Previews; Hoje ranked by the buyer's profile | previews live (PR 33); ranking handed to the redesign session | redesign |
-| | Legal warnings read from the notices | in progress on `leiloes/add-warnings` | this one |
-| 18 | Photo pipeline | started | photos |
-| 6, 12 | Demo video | rehearsed on the new layout; waits for the refresh | round 3 |
-| 8 | Audit in Portuguese and English | draft on `leiloes/add-audit`; final numbers after the refresh | this one |
+| | Accuracy fixes, legal warnings, two-phase sales | live since 24 Dec, 11:59 UTC (PRs 28, 47, 50, 52) | this one |
+| 14 | Market value | live (PR 30) | redesign |
+| 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51) | redesign |
+| 18 | Photos and coordinates | live (PR 45); pictures in notices tested, none usable; Mapillary waits for a token (PR 57) | photos |
+| 6, 12 | Demo video | live at `/tools/leiloes/como-funciona/#video` (PR 53) | round 3 |
+| | Daily refresh | four start times a day (PR 55); not yet seen working | this one |
+| 8 | Audit in Portuguese and English | last measurement running | this one |
 | 7 | Everything on GitHub | continuous | all |
+
+## Numbers (24 Dec, 11:59 UTC)
+
+5,646 open listings from 48 sources, 38 of them answering GitHub. Known: private area 5,040, appraisal 5,380, matrícula 817, registry office 506, who pays old debts 457, occupancy 383. Coordinates by house number for 2,327 and near it for 695. Within the maximum bid: 6 in the state, all only if vacant; none of the 9 in the buyer's profile.
 
 ## Read this first
 
@@ -30,6 +33,10 @@
 - Closed cards never write the sale type, so rounds read "1ª data" and a court's appraisal reads "Avaliação do processo".
 
 - A building's own sales set its price even when far below the neighbourhood. The rule that ignored them predicted 2.18 times what was paid, against 0.93 without it.
+- When sources disagree about the phase of a direct sale, the higher price is shown, with a warning. A site's lowest possible price is not today's price.
+- Only part seized is not the same as only part sold; each has its own warning.
+- Who pays a debt is set only when the lot's own notice covers that debt.
+- A PR that changes how prices or dates are read must raise `READING` in `screener/history.py`, so our corrections are not shown as price drops (from PR 58).
 - An offer open today leads over a later, more expensive round.
 - When occupancy is unknown and a property fits only if vacant, it is not green.
 - A sale type is filled only from evidence about the lot itself; otherwise it stays unknown.
@@ -40,7 +47,8 @@
 - Accuracy, measured on 151 auctioneer listings: 3.2% of values wrong, 4.3% missing; dates and rounds 12% wrong. New sites: 5% and 4%, dates half wrong. Measured before PR 28; not measured again yet.
 - About ten properties appeared twice after the new sites were added. PR 28 merges them; to be confirmed on the new data. One more pair is known and in progress.
 - "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
-- No scheduled run has been seen yet. The first is due 24 Dec, 08:40 UTC.
+- The refresh due 24 Dec, 08:40 UTC, never started: GitHub skips scheduled times. PR 55 adds three more a day; not yet seen working.
+- Five of the nine properties in the buyer's profile have no estimate (area or a reference price is missing).
 
 ## Corrections to what we assumed
 
@@ -49,8 +57,10 @@
 
 ## Questions for JP
 
-- Renovation at R$ 1,200/m² decides most results: at R$ 800 Top picks goes from 5 to 24, at R$ 600 to 59. What do a simple and a full renovation really cost?
+- Renovation at R$ 1,200/m² decides most results: at R$ 800, "Melhores negócios" goes from 6 to 18; at R$ 600, to 35. What do a simple and a full renovation really cost?
 - The page says "cabem no seu lance máximo", as the brief asks. After the check above, would "passam na primeira conta" be more honest?
+- Do you want street photos from Mapillary? It needs a free token saved as the secret `MAPILLARY_TOKEN`.
+- Please listen to the video before sharing it: the voice is synthetic and nobody has judged it by ear.
 - Do you have an RI Digital account to test one real order? Nothing after the login was tested.
 
 ---
