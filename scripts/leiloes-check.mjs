@@ -939,7 +939,7 @@ step('Street View from the door, marked when approximate, and the map search wit
 });
 
 step('a stage the page does not know is only a photo, and a street photo is credited', async () => {
-  for (const [stage, label, credit] of [['ainda_nao_existe', 'foto', ''], ['predio', 'prédio', ''], ['rua', 'rua', 'Foto da rua: Mapillary, CC BY-SA 4.0']]) {
+  for (const [stage, label, credit] of [['ainda_nao_existe', 'foto', ''], ['predio', 'prédio', ''], ['rua', 'rua', 'Foto da rua: Mapillary, CC BY-SA 4.0, reduzida']]) {
     const url = 'https://fotos.invalid/mapillary-987.jpg';
     const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one({ photos: [url], photo_sources: { [url]: stage } })] });
     await row(page).locator('.lx-photo__source').waitFor();
