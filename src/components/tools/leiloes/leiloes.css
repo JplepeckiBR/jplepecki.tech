@@ -103,7 +103,8 @@
 .lx-row__main, .lx-row__deal { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
 .lx-row__main strong { font-size: 16.5px; line-height: 1.25; overflow-wrap: anywhere; }
 .lx-row__sub { color: var(--ink-soft); font: 12px/1.45 var(--font-mono); }
-.lx-row__doubt { grid-column: 2 / -1; color: var(--over); font: 12px/1.4 var(--font-mono); }
+.lx-row__doubt { grid-column: 2 / -1; color: var(--ink-soft); font: 12px/1.4 var(--font-mono); }
+.lx-row__doubt--serious { color: var(--over); }
 .lx-row:has(.lx-row__doubt) .lx-thumb { grid-row: 1 / span 2; }
 .lx-row__deal { max-width: 150px; align-items: flex-end; text-align: right; }
 .lx-row__deal > strong { font-size: 16.5px; line-height: 1.25; white-space: nowrap; }

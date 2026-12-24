@@ -61,7 +61,7 @@ export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
   const l = item.listing;
   const { lang } = c;
   const est = item.past ? null : c.estimate(item);
-  const doubt = item.past ? '' : doubts(l, est, lang);
+  const doubt = item.past ? null : doubts(l, est, lang);
   const how = item.how === 'desconhecido' ? t(lang, `kind_${l.kind}`) : t(lang, `cap_${item.how}`);
   const link = h('a', { class: 'lx-row', href: `#${encodeURIComponent(l.id)}` },
     thumb(l, lang),
@@ -71,7 +71,7 @@ export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
     h('span', { class: 'lx-row__deal' },
       h('strong', {}, l.price ? fmt.short(l.price, lang) : t(lang, 'noPrice')),
       !item.past && verdictNode(verdict(l, est), lang)),
-    !!doubt && h('span', { class: 'lx-row__doubt', 'data-doubt': true }, `${t(lang, 'attention')}: ${doubt}`));
+    !!doubt?.text && h('span', { class: `lx-row__doubt${doubt.serious ? ' lx-row__doubt--serious' : ''}`, 'data-doubt': true }, doubt.text));
   link.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();

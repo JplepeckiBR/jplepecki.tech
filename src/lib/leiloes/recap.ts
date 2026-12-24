@@ -142,8 +142,8 @@ export function recapText(r: Recap, ctx: Context, lang: Lang, page: string): str
   };
   const line = (item: Item, extra?: string) => {
     const l = item.listing;
-    const doubt = doubts(l, ctx.estimate(item, null), lang);
-    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), day(item), doubt && `${t(lang, 'attention')}: ${doubt}`];
+    const doubt = doubts(l, ctx.estimate(item, null), lang).text;
+    const parts = [headline(item, lang), l.price && short(l.price, lang), extra ?? verdictText(verdict(l, ctx.estimate(item, null)), lang), day(item), doubt];
     return `• ${parts.filter(Boolean).join(' · ')}\n${page}#${l.id}`;
   };
   const block = (title: string, lines: string[]) => (lines.length ? [`*${title}*`, ...lines, ''] : []);
