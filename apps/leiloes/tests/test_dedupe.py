@@ -395,3 +395,10 @@ def test_the_sale_s_own_auctioneer_and_notice_go_with_its_terms():
     [record], _ = dedupe([late, soon], NOW)
     assert (record["auctioneer"], record["edital_url"]) == ("Kahn", "https://soon.example/e")
     assert "debts" not in record
+
+
+def test_of_ads_for_the_very_same_sale_the_one_with_the_valuation_is_shown():
+    terms = dict(price_1=130_000, price_2=65_000, date_1="2027-02-16 13:00", date_2="2027-02-18 13:00", matricula="3000")
+    [record], _ = dedupe([listing("Silas e Antunes", "Rua das Amostras, 740", **terms),
+                          listing("Sindicato", "Rua das Amostras, 740", appraisal=130_000, **terms)], NOW)
+    assert record["appraisal"] == 130_000 and record["sources"][0]["name"] == "Sindicato"

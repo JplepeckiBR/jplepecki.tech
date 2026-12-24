@@ -506,6 +506,14 @@ def _soonest(x: Listing, now: str) -> tuple:
     return (0, day, -len(ahead), len(d) <= 10, d)
 
 
+def _same_terms(a: Listing, b: Listing) -> bool:
+    """Two ads of one sale: the same days and the same minimum in every round."""
+    p, q = _rounds(a), _rounds(b)
+    return len(p) == len(q) and all(
+        m.get("date", "")[:10] == n.get("date", "")[:10] and m.get("min") and n.get("min") and _close(m["min"], n["min"], 0.01)
+        for m, n in zip(p, q))
+
+
 def _differ(values, tolerance: float) -> bool:
     values = [v for v in values if v]
     return bool(values) and not _close(min(values), max(values), tolerance)
@@ -538,6 +546,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     place = {id(i.x): (not i.x.share, i.rank) for i in ranked}
     offers = [x for x in best if _rounds(x)]
     lead = min(offers, key=lambda x: (place[id(x)], not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
+    if lead and not lead.appraisal:  # of ads for the very same sale, show the one that states the valuation
+        lead = next((x for x in offers if x.appraisal and x.share == lead.share and _same_terms(x, lead)), lead)
     if lead:
         every = [lead] + [x for x in every if x is not lead]
     record, origin = {}, {}
@@ -580,7 +590,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         or first("address", address))
     for key, limit in (("complement", 80), ("condo", 80), ("neighbourhood", 60), ("city", 60),
                        ("seller", 100), ("auctioneer", 100), ("cartorio", 100)):
-        pick = of_sale if key == "auctioneer" else first
+        pick = of_sale if key in ("auctioneer", "neighbourhood") else first
         put(key, pick(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
     put("cep", first("cep", lambda x: d if len(d := re.sub(r"\D", "", x.cep)) == 8 else ""))
     def terms(name: str, value=None):
