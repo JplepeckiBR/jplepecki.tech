@@ -49,7 +49,7 @@ def gallery(fetch, base: str, block, body: str) -> list[str]:
     count = re.search(r"\b(\d+) imagens\b", body)
     if not (opener and count):
         return []
-    found, following = [], re.search(r"\d+", opener["onclick"]).group()
+    found, following = [], (re.findall(r"\d+", opener["onclick"]) or [""])[0]
     for _ in range(min(int(count[1]), 6)):
         try:
             m = re.search(r"setaFoto\('([^']+)',\s*\d+,\s*(\d+)\)", fetch(f"{base}/_ModalFoto_cod.asp?n={following}"))
@@ -140,6 +140,17 @@ def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
                 break
     if not listed:
         raise RuntimeError(f"{source}: zero lots found. The site layout probably changed.")
+    refused = []
+
+    def window(url: str) -> str:
+        if refused:
+            raise Missing(url)
+        try:
+            return client.get(url)
+        except Blocked:  # the pages may still be open to us; the pictures' window is not asked for again
+            refused.append(url)
+            raise
+
     found, lots, missing = [], 0, 0
     wanted = [c for c in cards.values() if is_property(c["title"], c["address"])]
     for card in wanted:
@@ -149,7 +160,7 @@ def scrape(client: Client, source: str) -> tuple[list[Listing], int, str]:
             missing += 1
             continue
         lots += 1
-        found += parse_detail(html, card, source, base, auctioneer, client.get)
+        found += parse_detail(html, card, source, base, auctioneer, window)
     if wanted and not found:
         raise RuntimeError(f"{source}: no lot page could be read. The site layout probably changed.")
     return found, lots, f"{missing} leilão(ões) fora do ar" if missing else ""

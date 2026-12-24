@@ -25,21 +25,28 @@ Item 18 of the brief. Started 24 Dec 2026.
 | 5. From above | vista aérea | Drawn by the page from the coordinates: the city's 2025 orthophoto in Rio, Esri World Imagery elsewhere, credited under the picture |
 | None | map pin | No address, or one that could not be placed |
 
-A site that refuses a photo is left alone for that run and its links stay. A slow server proves nothing, so the link
-stays too. Verdicts are kept for about 30 days (dead links: 3), as hashes; no picture is stored.
+A site that refuses a photo, or answers with a bot check, is left alone for that run and its links stay. A slow server or
+a web page in the photo's place proves nothing, so the link stays too. Verdicts are kept for about 30 days (dead links: 3), as hashes; no picture is stored.
 
 ## Coordinates
 
 `geocode.py`, in this order: the IBGE's address register of the 2022 census (CNEFE, downloaded once and kept as an
 index), the city of Rio's map of door numbers, then Nominatim (1 request every 1.2 s, answers kept).
 
-- The street name must match, in the stated neighbourhood or beside it. A name used in several places, with no
-  neighbourhood or CEP to settle it, gives nothing.
-- A number missing from the register is placed at a neighbour's door only between two known doors less than 150 m apart,
-  or up to 30 numbers from the last one.
+- The stated CEP or neighbourhood decides. If it has the street, an answer more than 300 m from its doors there is refused,
+  whichever source gave it.
+- With no CEP or neighbourhood, or one the register does not know, the name must be a single street in the town.
+- "Rua B", "Rua 5" and "Rua Projetada 1" repeat even inside one neighbourhood: they need the CEP, or, except for
+  "projetada", all their doors in that neighbourhood within a short walk.
+- A missing number is placed at a neighbour's door only between two known doors less than 150 m apart (up to 100 numbers
+  away), or up to 30 numbers from the last one. In Rio the city's own door, where it has it, replaces that guess.
+- One address that ends up with two positions a walk apart uses neither.
 - A neighbourhood-level position never gets an aerial view or a Street View button.
 
-**Checked against the city's own map of doors** (random addresses in Rio, 24 Dec 2026):
+An independent review of the first version found about 60 listings on the wrong street, nearly all with names of this kind.
+These rules answer it, at a price: 57% of the open listings have a usable position, against 67% before.
+
+**First version, checked against the city's own map of doors** (random addresses in Rio, 24 Dec 2026):
 
 | Precision | Compared | Typical error | Over 150 m |
 |---|---|---|---|
@@ -63,5 +70,8 @@ Tried on 24 Dec 2026 on 16 PDFs (properties without a photo, and a sample of oth
   stops loading between two refreshes.
 - A photo from a merged ad is labelled "anúncio": every merged ad is an ad of this property and is listed as a source.
 - Photos count as "ilustrativa" when their site says so, even when they load well.
+- Rafael Coutinho's first picture is often a promotional card over a wide aerial view. It is the ad's own picture, so it
+  stays, labelled "anúncio".
 - LeilãoVip's file host refused us once, so its links are published unchecked.
-- Coordinates and photo checks stop 4 hours into the run, whatever is left, so that the data is always published.
+- Coordinates and photo checks stop 4 hours into the run, whatever is left, so that the data is always
+  published. Each works on a copy: one that hangs is left behind and changes nothing.

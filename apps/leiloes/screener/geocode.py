@@ -41,10 +41,13 @@ NEAR = 30  # doors are numbered roughly by the metre
 GAP = 100  # the same, for a number between two known doors that are close to each other
 COMPACT = 150  # metres: one door's points further apart than this are two places
 AROUND = 2500  # metres from the middle of a neighbourhood that still count as beside it
+BESIDE = 300  # an answer further than this from the doors of the stated CEP or neighbourhood is another place
 SHORT_STREET = 250  # metres from the middle to nearly every door
 RETRY_DAYS = 30  # before asking again about an address nobody knew
+RULES = 1  # bump when the rules for the kept answers change, so that they are asked again
 STREETS_DAYS = 90  # how long the city's list of streets is kept
 SECONDS = 1500  # env LEILOES_GEO_SECONDS
+FIRST_SECONDS = 3600  # when the register still has to be downloaded
 
 # The register names towns by code (IBGE).
 MUNICIPIOS = {
@@ -248,37 +251,57 @@ class Register:
         best = [n for rank, n in found if rank == min(r for r, _ in found)]
         return best[0] if len(best) == 1 else ""
 
-    @staticmethod
-    def _one_street(spots: list[tuple]) -> bool:
-        """False when the name is used in several places, which shows as doors that repeat far apart."""
-        doors: dict[int, list] = {}
-        for s in spots:
-            if s[0]:
-                doors.setdefault(s[0], []).append(s)
-        repeated = [d for d in doors.values() if len(d) > 1]
-        apart = sum(not _together(d, 2 * COMPACT) for d in repeated)
-        return bool(doors) and apart <= 0.02 * len(doors)
-
-    def find(self, record: dict) -> dict | None:
+    def _groups(self, record: dict) -> tuple[list, list, list, list, tuple | None]:
+        """The street's doors: with the listing's CEP, in its neighbourhood, around it, and in the whole town.
+        Last, the middle of the neighbourhood."""
         city, where = record.get("city", ""), text.norm(record.get("neighbourhood", ""))
         name = streets.of_address(record.get("address", ""))
-        number = int(streets.number_of(record.get("address", "")) or 0)
-        spots = self._street(city, name) if name else []
+        spots = [s for n in _spellings(name) for s in self._street(city, n)] if name else []
         if name and not spots and where:
             if other := self._respelled(city, where, name):
                 spots = self._street(city, other)
         centre = self._places(city).get(where)
-        if spots:
-            cep = "".join(c for c in str(record.get("cep", "")) if c.isdigit())
-            groups = [[s for s in spots if len(cep) == 8 and s[2] == cep and not cep.endswith("000")],
-                      [s for s in spots if where and s[1] == where],
-                      [s for s in spots if centre and metres(s[-2:], centre[1:]) <= AROUND],
-                      spots if self._one_street(spots) else []]
-            answers = [a for g in groups if g and (a := self._on(g, number))
-                       and (not centre or metres((a["lat"], a["lon"]), centre[1:]) <= 2 * AROUND)]
-            if answers:  # the best door; at the same precision, the surer way of telling the street
-                return min(answers, key=lambda a: PRECISE.index(a["precision"]))
-        return _position(centre[1:], "bairro", "cnefe") if centre else None
+        cep = "".join(c for c in str(record.get("cep", "")) if c.isdigit())
+        by_cep = [s for s in spots if len(cep) == 8 and s[2] == cep] if not cep.endswith("000") else []
+        here = [s for s in spots if where and s[1] == where]
+        around = [s for s in spots if centre and metres(s[-2:], centre[1:]) <= AROUND]
+        return by_cep, here, around, spots, centre
+
+    def find(self, record: dict) -> dict | None:
+        by_cep, here, around, spots, centre = self._groups(record)
+        number = int(streets.number_of(record.get("address", "")) or 0)
+        return self._place(record, number, by_cep, here, around, spots, centre) or (
+            _position(centre[1:], "bairro", "cnefe") if centre else None)
+
+    def _place(self, record, number, by_cep, here, around, spots, centre) -> dict | None:
+        """A stated CEP or neighbourhood that has the street decides; the rest of the town only fills in when
+        neither does, and only when the name is one street."""
+        name = streets.of_address(record.get("address", ""))
+        if generic(name):  # "Rua B" and "Rua Projetada 1" exist many times over, even inside one neighbourhood
+            own = by_cep or ([] if "projetada" in name else here)
+            return self._on(own, number) if own and _together(own, 2 * COMPACT) else None
+        if by_cep or here:
+            found = [a for g in (by_cep, here) if g and (a := self._on(g, number))]
+            if len(found) == 2 and _apart(*found) > COMPACT:
+                return None
+            if found:
+                return min(found, key=lambda a: PRECISE.index(a["precision"]))
+            found = self._on(around or spots, number)  # a road that goes on into the next neighbourhood
+            return found if found and _beside(by_cep + here, found) else None
+        if centre:
+            return self._on(around, number) if around else None
+        if record.get("neighbourhood"):  # stated, but the register does not know it
+            return self._on(spots, number) if spots and _together(spots, 1000) else None
+        return self._on(spots, number) if spots and _one_piece(spots) else None
+
+    def fits(self, record: dict, place: dict) -> bool:
+        """An answer from elsewhere agrees with the stated CEP and neighbourhood."""
+        if generic(streets.of_address(record.get("address", ""))):
+            return False
+        by_cep, here, _, _, centre = self._groups(record)
+        if by_cep or here:
+            return _beside(by_cep or here, place)
+        return not centre or metres((place["lat"], place["lon"]), centre[1:]) <= AROUND
 
     @staticmethod
     def _on(spots: list[tuple], number: int) -> dict | None:
@@ -302,6 +325,50 @@ class Register:
             if reach[int(0.95 * (len(reach) - 1))] <= SHORT_STREET and reach[-1] <= 4 * SHORT_STREET:
                 return _position(middle, "rua", "cnefe")
         return None
+
+
+_NUMBERS = ("um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito "
+            "dezenove vinte trinta quarenta cinquenta").split()
+_GENERIC = {*_NUMBERS, "uma", "duas", "catorze", "primeira", "segunda", "terceira", "e", "projetada", "projetado",
+            "particular", "interna", "interno", "sem", "nome", "acesso", "servidao",
+            *"ii iii iv vi vii viii ix xi xii xiii xiv xv xvi xvii xviii xix xx".split()}
+
+
+def generic(name: str) -> bool:
+    """A street key that is no name at all: a number, a letter, "projetada"."""
+    words = name.split()[1:]
+    return bool(words) and all(w in _GENERIC or len(w) == 1 or re.fullmatch(r"\d+[a-z]?", w) for w in words)
+
+
+def _spellings(name: str) -> list[str]:
+    """ "rua 2" and "rua dois" are one name."""
+    kind, _, rest = name.partition(" ")
+    if rest.isdigit() and 0 < int(rest) <= 20:
+        return [name, f"{kind} {_NUMBERS[int(rest) - 1]}"]
+    if rest in _NUMBERS[:20]:
+        return [name, f"{kind} {_NUMBERS.index(rest) + 1}"]
+    return [name]
+
+
+def _apart(a: dict, b: dict) -> float:
+    return metres((a["lat"], a["lon"]), (b["lat"], b["lon"]))
+
+
+def _beside(spots, place: dict) -> bool:
+    return any(metres(s[-2:], (place["lat"], place["lon"])) <= BESIDE for s in spots)
+
+
+def _one_piece(spots) -> bool:
+    """The doors form one unbroken line, however long: every one has another within some 400 to 900 m."""
+    cells = {(math.floor(s[-2] / 0.004), math.floor(s[-1] / 0.004)) for s in spots}
+    waiting = [cells.pop()]
+    while waiting:
+        y, x = waiting.pop()
+        for near in [(y + i, x + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+            if near in cells:
+                cells.remove(near)
+                waiting.append(near)
+    return not cells
 
 
 def _within(words: list[str], longer: list[str]) -> bool:
@@ -332,7 +399,7 @@ class CityMap:
             raise ValueError(f"Rio map: {str(answer.get('error'))[:200]}")
         return answer["features"]
 
-    def names(self) -> dict[str, list]:
+    def names(self, expired=lambda: False) -> dict[str, list]:
         """{street key: [[street code, neighbourhood], ...]}"""
         if self._names is None:
             if self.path.exists() and time.time() - self.path.stat().st_mtime < STREETS_DAYS * 86400:
@@ -341,6 +408,8 @@ class CityMap:
             found: dict[str, set] = {}
             last = 0
             while True:
+                if expired():
+                    raise OutOfTime("list of streets")
                 page = self._ask("Trechos_Logradouros", where=f"cod_trecho > {last}", returnGeometry="false",
                                  outFields="cod_trecho,cl,completo,bairro", orderByFields="cod_trecho",
                                  resultRecordCount=2000)
@@ -365,6 +434,7 @@ class CityMap:
     def find(self, records: list[dict], expired) -> dict[int, dict | None]:
         """{position in records: place, or None when the city does not know it}. What it could not ask is left out."""
         wanted, found = [], {}
+        self.names(expired)
         for i, record in enumerate(records):
             number = int(streets.number_of(record.get("address", "")) or 0)
             code = self.code(record)
@@ -378,7 +448,11 @@ class CityMap:
             batch = wanted[start:start + 20]
             where = " OR ".join(sorted({f"(cl='{c}' AND np_int BETWEEN {max(1, n - NEAR)} AND {n + NEAR})"
                                         for _, c, n in batch}))
-            page = self._ask("Numero_de_porta", where=where, outFields="cl,np_int", resultRecordCount=2000)
+            try:
+                page = self._ask("Numero_de_porta", where=where, outFields="cl,np_int", resultRecordCount=2000)
+            except Exception as e:  # what was answered so far counts; the rest waits for the next run
+                print(f"geocode: mapa do Rio: {type(e).__name__}", flush=True)
+                break
             doors: dict[str, list] = {}
             for f in page:
                 if f.get("geometry"):
@@ -417,7 +491,7 @@ def read_answer(answer: list[dict], record: dict) -> dict | None:
     """Only a hit on the same street, town and, when the ad names one, neighbourhood counts."""
     street, number = streets.of_address(record["address"]), streets.number_of(record["address"])
     where = text.norm(record.get("neighbourhood", ""))
-    hits = []
+    doors, lines = [], []
     for hit in answer:
         a = hit.get("address", {})
         towns = {text.norm(a.get(k, "")) for k in ("city", "town", "municipality", "village")}
@@ -428,11 +502,14 @@ def read_answer(answer: list[dict], record: dict) -> dict | None:
             continue
         spot = float(hit["lat"]), float(hit["lon"])
         if streets.door(a.get("house_number", "")) == number:
-            return _position(spot, "numero", "nominatim")
-        south, north, west, east = map(float, hit.get("boundingbox", (0, 1, 0, 1)))
-        hits.append((spot, metres((south, west), (north, east))))
-    if len(hits) == 1 and hits[0][1] <= 2 * SHORT_STREET:
-        return _position(hits[0][0], "rua", "nominatim")
+            doors.append(spot)
+        else:
+            south, north, west, east = map(float, hit.get("boundingbox", (0, 1, 0, 1)))
+            lines.append((spot, metres((south, west), (north, east))))
+    if doors:
+        return _position(_middle(doors), "numero", "nominatim") if _together(doors, COMPACT) else None
+    if len(lines) == 1 and lines[0][1] <= 2 * SHORT_STREET:
+        return _position(lines[0][0], "rua", "nominatim")
     return None
 
 
@@ -479,14 +556,31 @@ def _address_key(record: dict) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:20]
 
 
-def limit() -> float:
+def limit(folder: Path) -> float:
+    """Seconds this stage may take."""
+    if not (Path(folder) / "cnefe" / INDEX).exists():
+        return FIRST_SECONDS
     return float(os.getenv("LEILOES_GEO_SECONDS") or SECONDS)
+
+
+def _settle(records: list[dict]) -> None:
+    """One address, two positions a walk apart: one is wrong and nothing says which, so neither is used."""
+    same: dict[tuple, list[dict]] = {}
+    for r in records:
+        if r.get("geo", {}).get("precision") in PRECISE:
+            address = r.get("address", "")
+            if number := streets.number_of(address):
+                same.setdefault((r.get("city"), streets.of_address(address), number), []).append(r)
+    for group in same.values():
+        doubtful = [r for r in group if any(COMPACT < _apart(r["geo"], o["geo"]) <= 4000 for o in group)]
+        for r in doubtful:
+            r["geo"] = r["geo"] | {"precision": "bairro"}
 
 
 def attach(records: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
     """Give each record its "geo". Returns how many got each precision."""
     folder = Path(folder)
-    deadline = time.monotonic() + (limit() if seconds is None else seconds)
+    deadline = time.monotonic() + (limit(folder) if seconds is None else seconds)
 
     def expired() -> bool:
         return time.monotonic() > deadline
@@ -499,26 +593,30 @@ def attach(records: list[dict], client, folder: Path, seconds: float | None = No
         place = register.find(record)
         if place:
             record["geo"] = place
-        if place and place["precision"] in PRECISE or not streets.number_of(record.get("address", "")):
+        level = place["precision"] if place else ""
+        number, name = streets.number_of(record.get("address", "")), streets.of_address(record.get("address", ""))
+        # In Rio the city's own door is better than the register's neighbour.
+        if not number or generic(name) or level == "numero" or (level in PRECISE and record.get("city") != RIO):
             continue
         key = _address_key(record)
         entry = kept.get(key)
-        if entry and entry.get("geo"):
-            record["geo"] = entry["geo"]
-        elif not entry or now - entry["asked"] > RETRY_DAYS * 86400:
+        if entry and entry.get("v") == RULES and (entry.get("geo") or now - entry["asked"] <= RETRY_DAYS * 86400):
+            _improve(record, entry.get("geo"), register)
+        else:
             ask.setdefault(key, []).append(record)
 
     def answer(key: str, place: dict | None) -> None:
-        kept[key] = {"asked": now} | ({"geo": place} if place else {})
-        for record in ask[key] if place else ():
-            record["geo"] = place
+        kept[key] = {"asked": now, "v": RULES} | ({"geo": place} if place else {})
+        for record in ask[key]:
+            _improve(record, place, register)
 
     in_rio = [k for k, group in ask.items() if group[0].get("city") == RIO]
     unknown = [k for k in ask if k not in set(in_rio)]
     try:
         found = CityMap(client, folder).find([ask[k][0] for k in in_rio], expired) if in_rio else {}
         for i, place in found.items():
-            if place:
+            placed = ask[in_rio[i]][0].get("geo", {}).get("precision") in PRECISE
+            if placed or (place and register.fits(ask[in_rio[i]][0], place)):
                 answer(in_rio[i], place)
             else:
                 unknown.append(in_rio[i])
@@ -543,9 +641,18 @@ def attach(records: list[dict], client, folder: Path, seconds: float | None = No
             failures += 1
             print(f"geocode: Nominatim: {type(e).__name__}", flush=True)
     _save(folder / "respostas.json", kept)
+    _settle(records)
     count: dict[str, int] = {}
     for record in records:
         level = record.get("geo", {}).get("precision", "sem")
         count[level] = count.get(level, 0) + 1
     print(f"geocode: {count}", flush=True)
     return count
+
+
+def _improve(record: dict, place: dict | None, register: Register) -> None:
+    """Take an answer from outside the register when it is more precise and agrees with what the ad says."""
+    old = record.get("geo", {}).get("precision")
+    if place and register.fits(record, place) and (
+            old not in PRECISE or PRECISE.index(place["precision"]) < PRECISE.index(old)):
+        record["geo"] = place

@@ -10,9 +10,9 @@ What was checked is kept between runs in verdicts.json: only hashes, dates and v
 import hashlib
 import io
 import os
+import threading
 import time
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -25,6 +25,7 @@ from .http import Blocked, Missing
 from .models import Listing
 
 SECONDS = 1500  # env LEILOES_PHOTO_SECONDS
+GRACE = 60  # for a request under way when the time is up
 RECHECK_DAYS = {"ok": 30, "dead": 3, "bad": 30}
 MIN_WIDTH, MIN_HEIGHT = 120, 120  # some sites publish only a thumbnail, which still shows the property
 MAX_SHAPE = 4.0  # wider or taller than this is a banner
@@ -67,6 +68,7 @@ class Checker:
         self.known, self.now = _load(self.path), time.time()
         self.refused = set(UNREAD)
         self.tally: Counter = Counter()
+        self.placeholders: set[str] = set()
 
     def verdict(self, url: str) -> str:
         """What is known of the link, an expired verdict included; "" when it was never checked."""
@@ -79,9 +81,8 @@ class Checker:
 
     def _check(self, url: str) -> None:
         try:
-            r = self.client._response(url)
-            r.raise_for_status()
-            self.known[key(url)] = [judge(r.content), int(self.now), hashlib.sha256(r.content).hexdigest()[:16]]
+            data = self.client.picture(url)
+            self.known[key(url)] = [judge(data), int(self.now), hashlib.sha256(data).hexdigest()[:16]]
         except Missing:
             self.known[key(url)] = ["dead", int(self.now), ""]
         except Blocked:
@@ -108,13 +109,21 @@ class Checker:
         for url in dict.fromkeys(urls):
             if self.due(url):
                 hosts[urlsplit(url).netloc].append(url)
-        if hosts:
-            with ThreadPoolExecutor(max_workers=min(24, len(hosts))) as pool:
-                list(pool.map(self._host, hosts.values()))
+        # Not a pool: its threads would keep the program alive, and one stuck host must not hold up the rest.
+        threads = [threading.Thread(target=self._host, args=(urls,), daemon=True) for urls in hosts.values()]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(max(0.0, self.deadline + GRACE - time.monotonic()))
         self.save()
 
     def save(self) -> None:
-        _save(self.path, self.known)
+        _save(self.path, dict(self.known))
+
+    def usable(self, url: str) -> bool:
+        """Nothing is known against the link."""
+        verdict, _, digest = self.known.get(key(url), ["", 0, ""])
+        return verdict not in ("dead", "bad") and digest not in self.placeholders
 
     def forget(self, urls: set[str]) -> None:
         kept = {key(u) for u in urls}
@@ -134,11 +143,10 @@ def check_ads(records: list[dict], checker: Checker) -> None:
             break
         checker.run(due)
         waiting = [r for r in waiting if checker.verdict(first[id(r)]) in ("dead", "bad")]
-    placeholders = _placeholders(records, checker)
+    checker.placeholders = _placeholders(records, checker)
     for record in records:
         if record.get("photos"):
-            _set(record, [u for u in record["photos"] if checker.verdict(u) not in ("dead", "bad")
-                          and checker.known.get(key(u), ["", 0, ""])[2] not in placeholders])
+            _set(record, [u for u in record["photos"] if checker.usable(u)])
 
 
 def _placeholders(records: list[dict], checker: Checker) -> set[str]:
@@ -185,7 +193,11 @@ def same_property(a: Item, b: Item) -> bool:
     if not a.city or a.city != b.city or hard_conflict(a, b):
         return False
     if a.matricula and a.matricula == b.matricula and not (a.office and b.office and a.office != b.office):
-        return True
+        # Numbers repeat between offices, and one parent number covers lots on several streets (as in dedupe.match).
+        streets_clash = a.street and b.street and not _same_street(a, b)
+        doors_clash = a.number and b.number and a.number != b.number
+        if not (streets_clash or doors_clash) or (streets_clash and a.office and a.office == b.office):
+            return True
     return bool(a.unit_known and b.unit_known and _same_address_unit(a, b))
 
 
@@ -208,7 +220,7 @@ def borrow(records: list[dict], past: list[dict], checker: Checker) -> None:
                  and same_building(me, other) for u in _own(r) if urlsplit(u).netloc == CAIXA]
         for found in (twins, flats[:3]):
             checker.run([u for u, _ in found[:6]])
-            found = [(u, s) for u, s in found if checker.verdict(u) not in ("dead", "bad")]
+            found = [(u, s) for u, s in found if checker.usable(u)]
             if found:
                 chosen = dict(found[:6] if found[0][1] == "outro_site" else found[:1])
                 record["photos"], record["photo_sources"] = list(chosen), chosen
@@ -229,13 +241,13 @@ def stage(record: dict) -> str:
     return "aerea" if record.get("geo", {}).get("precision") in PRECISE else "nenhuma"
 
 
-def limit() -> float:
+def limit(folder: Path) -> float:
     return float(os.getenv("LEILOES_PHOTO_SECONDS") or SECONDS)
 
 
 def attach(records: list[dict], past: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
     """Fill photos, photo_sources and photo. Returns the counts for cobertura.json."""
-    checker = Checker(client, Path(folder) / "verdicts.json", time.monotonic() + (limit() if seconds is None else seconds))
+    checker = Checker(client, Path(folder) / "verdicts.json", time.monotonic() + (limit(folder) if seconds is None else seconds))
     for record in (*records, *past):  # a kept record brings what an earlier run lent it; that is worked out again
         lent = record.get("photo_sources", {})
         _set(record, [u for u in record.get("photos", []) if lent.get(u) in (None, "edital") and link(u)])

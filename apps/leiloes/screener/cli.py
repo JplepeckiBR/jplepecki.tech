@@ -1,8 +1,10 @@
 """Run every scraper, merge what they find and write the page's data files."""
 import argparse
+import copy
 import importlib
 import os
 import re
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +15,7 @@ from .http import Blocked, Client
 
 CACHE = Path("data/cache")
 RUN_SECONDS = 14_400  # env LEILOES_RUN_SECONDS
+OVERRUN = 180  # seconds a stage may need to wind up after its time
 
 
 def report_error(where: str, e: Exception) -> None:
@@ -38,6 +41,35 @@ def optional(name: str, call) -> None:
     except Exception as e:
         report_error(name, e)
     print(f"{name}: {time.monotonic() - started:.0f} s", flush=True)
+
+
+def extra(name: str, records: list, call, wanted, began: float) -> None:
+    """Run a stage the data can do without. It works on copies in a thread of its own, so that one stuck server
+    cannot hold up the publication: a stage that overruns is left behind and changes nothing."""
+    copies: list = []
+
+    def work(module) -> None:
+        seconds = time_left(began, wanted(module))
+        attempt = copy.deepcopy(records)
+        failed: list = []
+
+        def run() -> None:
+            try:
+                call(module, attempt, seconds)
+            except Exception as e:
+                failed.append(e)
+        thread = threading.Thread(target=run, daemon=True)
+        thread.start()
+        thread.join(max(0.0, seconds) + OVERRUN)
+        if thread.is_alive():
+            raise TimeoutError("left behind")
+        if failed:
+            raise failed[0]
+        copies.extend(attempt)
+
+    optional(name, work)
+    if copies:
+        records[:] = copies
 
 
 def time_left(began: float, wanted: float) -> float:
@@ -152,10 +184,12 @@ def main(argv: list[str] | None = None) -> int:
     pictures = {}
     if not args.sem_fotos:
         # Extras: they stop in time for the data to be published, whatever the documents took.
-        optional("geocode", lambda m: m.attach(opened, client(), CACHE / "geo", time_left(began, m.limit())))
-        optional("photos", lambda m: pictures.update(
-            m.attach(opened, past, client(), CACHE / "photos", time_left(began, m.limit()))))
-    report = export.write(args.saida, previous, opened, past, status, merged, listed_on, pictures)
+        extra("geocode", opened, lambda m, records, seconds: m.attach(records, client(), CACHE / "geo", seconds),
+              lambda m: m.limit(CACHE / "geo"), began)
+        extra("photos", opened, lambda m, records, seconds: pictures.update(
+            m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds)),
+            lambda m: m.limit(CACHE / "photos"), began)
+    report = export.write(args.saida, previous, opened, past, status, merged, listed_on, dict(pictures))
     print(table(report))
     print(f"Arquivos em {args.saida}")
     return 0

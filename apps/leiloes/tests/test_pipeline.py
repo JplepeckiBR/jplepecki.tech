@@ -1,4 +1,5 @@
 import json
+import threading
 import types
 
 import httpx
@@ -242,3 +243,20 @@ def test_a_failing_extra_still_publishes(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["--saida", str(tmp_path), "--sem-documentos"]) == 0
     assert len(load(tmp_path)["listings"]) == 1
+
+
+def test_a_stage_that_never_ends_is_left_behind_and_changes_nothing(monkeypatch):
+    monkeypatch.setattr(cli, "OVERRUN", 0.2)
+    free, late = threading.Event(), []
+
+    def stuck(module, records, seconds):
+        records[0]["geo"] = "half done"
+        free.wait(20)
+        late.append(records)
+    records, module = [{"id": "a"}], types.SimpleNamespace()
+    monkeypatch.setattr(cli.importlib, "import_module", lambda name: module)
+    cli.extra("geocode", records, stuck, lambda m: 0.1, cli.time.monotonic())
+    free.set()
+    assert records == [{"id": "a"}]
+    cli.extra("geocode", records, lambda m, r, s: r[0].update(geo=1), lambda m: 5, cli.time.monotonic())
+    assert records == [{"id": "a", "geo": 1}]
