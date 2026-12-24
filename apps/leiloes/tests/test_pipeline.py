@@ -22,7 +22,7 @@ def run(monkeypatch, folder, sources, *args):
     monkeypatch.setattr(cli.registry, "discover", lambda: (
         {n: (lambda c, v=v: v(c)) for n, v in sources.items()}, {}))
     monkeypatch.chdir(folder)
-    return cli.main(["--saida", str(folder), "--sem-documentos", *args])
+    return cli.main(["--saida", str(folder), "--sem-documentos", "--sem-fotos", *args])
 
 
 def ok(*lots):

@@ -105,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--anterior", type=Path, help="pasta da execução anterior (padrão: a de saída)")
     p.add_argument("--fontes", default="", help="só estas fontes, separadas por vírgula (parte do nome)")
     p.add_argument("--sem-documentos", action="store_true", help="não lê editais e matrículas")
+    p.add_argument("--sem-fotos", action="store_true", help="não localiza endereços nem confere as fotos")
     p.add_argument("--atualizar", action="store_true", help="ignora o cache de páginas")
     args = p.parse_args(argv)
     previous = args.anterior or args.saida
@@ -140,7 +141,11 @@ def main(argv: list[str] | None = None) -> int:
     merged = sum(1 for x in listings if dedupe.link(x.url)) - len(opened) - len(finished)
     opened, past = export.assemble(opened, finished, previous, status, now, unread)
     optional("market", lambda m: m.attach(opened))
-    report = export.write(args.saida, previous, opened, past, status, merged, listed_on)
+    pictures = {}
+    if not args.sem_fotos:
+        optional("geocode", lambda m: m.attach(opened, client(), CACHE / "geo"))
+        optional("photos", lambda m: pictures.update(m.attach(opened, past, client(), CACHE / "photos")))
+    report = export.write(args.saida, previous, opened, past, status, merged, listed_on, pictures)
     print(table(report))
     print(f"Arquivos em {args.saida}")
     return 0
