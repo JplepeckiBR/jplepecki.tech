@@ -1,3 +1,4 @@
+from screener import text
 """Statements of residence. The names and addresses are invented."""
 import pytest
 
@@ -38,3 +39,8 @@ def test_the_document_reader_applies_the_same_reading():
     assert documents.occupancy(documents.fold("Os executados residem no local.")) == "ocupado"
     assert documents.occupancy(documents.fold("O executado não reside no imóvel.")) == ""
     assert documents.occupancy(documents.fold("Moram no local. O imóvel está desocupado.")) == ""
+
+
+def test_let_and_to_be_vacated_is_occupied():
+    said = "O imóvel está alugado, mas existe um acordo: assim que for vendido o mesmo será desocupado."
+    assert text.occupancy(said) == "ocupado"

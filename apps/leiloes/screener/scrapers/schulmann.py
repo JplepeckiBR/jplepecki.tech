@@ -83,6 +83,8 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     x.registry_url = urljoin(BASE, registry["href"]) if registry else ""
     x.kind = kind(title, address, description[:300])
     x.occupancy = text.occupancy(title, description)
+    if x.occupancy == "desconhecido" and text.residence(notice) == "ocupado":  # past where the description ends
+        x.occupancy = text.occupancy(title, description, notice)
     return complete(x, description, debts_note, notice)
 
 
