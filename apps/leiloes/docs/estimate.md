@@ -6,7 +6,7 @@ navegador, e todos os números em "Premissas" podem ser mudados.
 
 ## A conta, em cinco passos
 
-1. **Valor de mercado** = preço por m² do bairro × área × parte à venda.
+1. **Valor de mercado** = preço por m² de referência (da rua, do bairro ou da cidade; ver [market.md](market.md)) × área × parte à venda.
    Se o preço por m² vem de anúncios, tiramos antes o desconto de negociação. Se vem de vendas registradas
    (ITBI), não. De onde vem o preço: [market.md](market.md).
    **A conta nunca usa mais que 1,2 vez a avaliação** ([por quê](#o-teto-pela-avaliação)).
@@ -100,13 +100,16 @@ acontece. É uma escolha cautelosa: se a avaliação for antiga ou baixa demais,
   - área menor que a metade ou maior que o dobro da típica da amostra;
   - terreno avaliado pela mediana da cidade inteira;
   - sem avaliação **e** sem preço do bairro;
-  - menos de 10 comparáveis; área privativa não informada em apartamento ou loja; fontes divergem sobre a área;
+  - menos de 10 comparáveis (não vale para preço de prédio, rua ou faixa de tamanho, publicados a partir de 8);
+    sem avaliação e com preço de prédio, rua ou faixa acima de 1,5 vez a mediana do bairro; área privativa não informada em apartamento ou loja; fontes divergem sobre a área;
     retorno acima de 200%.
 - **Média**, se qualquer um destes: valor pela mediana entre 1,3 e 1,6 vez a avaliação, ou abaixo de 0,7; sem
-  avaliação; de 5 a 9 imóveis no mesmo endereço; de 10 a 29 comparáveis; preço da cidade inteira; fonte sem
+  avaliação; de 5 a 9 imóveis no mesmo endereço; de 10 a 29 comparáveis (só no preço do bairro ou da cidade); um prédio com
+  mais da metade das vendas do grupo; vendas
+  com `(p75 − p25) / mediana` acima de 0,5; preço da cidade inteira; fonte sem
   contagem; casa sem área privativa; terreno ou comercial (os preços variam muito).
-- **Alta**: nada disso. Na prática: preço do bairro com 30 ou mais comparáveis, área privativa conhecida e
-  avaliação compatível.
+- **Alta**: nada disso. Na prática: área privativa conhecida, avaliação compatível e preço de prédio, rua ou faixa
+  (8 ou mais vendas) ou de bairro ou cidade com 30 ou mais, sem preços muito espalhados nem um prédio dominante.
 
 A tela mostra os motivos. Confiança alta quer dizer que os dados de entrada são bons, **não** que o negócio é bom.
 Os limites (1,2, 1,3, 1,6, metade e dobro da área, 10 unidades) são escolhas nossas, ajustadas nos dados de
@@ -175,6 +178,6 @@ parte grande do valor do imóvel; quem vai reformar menos deve mudar a premissa.
 - Juros de financiamento, advogado para desocupação, taxas extras de condomínio.
 - Aluguel recebido no período.
 - Estado real do imóvel: não há visita.
-- O preço do bairro não distingue rua, vista, andar ou conservação. Prédios populares costumam valer menos que a
+- O preço de referência não distingue vista, andar ou conservação (nem rua, quando é o do bairro). Prédios populares costumam valer menos que a
   mediana mesmo depois do teto.
 - Leilão pode ser anulado ou suspenso.
