@@ -4,8 +4,7 @@ Bedrooms, suites, bathrooms, parking, floor, condo fee, IPTU, year built and app
 often they are known and what was tried. Code: `screener/facts.py`, `fields.py`, `buildings.py`. Tests: `test_facts*.py`,
 `test_buildings.py`.
 
-**Status (24 December 2026):** the code is finished and tested. Live figures below the table are filled in after the
-first refresh that runs it.
+**Status (24 December 2026):** live since the refresh published at 15:08 UTC. The live figures are below the table.
 
 ## Coverage
 
@@ -24,6 +23,15 @@ Open homes (flats and houses) in the data of 24 December, 11:59 UTC: 5,157, of w
 | IPTU a year | 0 | 3 | 0 | 3 |
 | Condo fee a month | 0 | 3 | 0 | 3 |
 | Apparent age | 0 | 1 | 0 | 1 |
+
+**Live, 15:08 UTC** (5,155 open flats and houses): bedrooms 4,447, parking 2,175, suites 13, bathrooms 81, year built 453,
+storeys 212, floor 14, IPTU 16, condo fee 4, apparent age 1.
+
+- **Bathrooms: 81, not 193.** PW Leilões and MV Leilões refused the scraper that day (HTTP 403 on robots.txt), so their
+  listings were carried over from the refresh before, without the new fields. 111 of the 112 missing values are on homes
+  first listed by Caixa that PW also describes. They come back when the sites answer; the block is not worked around.
+- **IPTU: 16, not 3** (25 with commercial property and land). The replay had no full text for Portal Zuk and others, which state
+  "IPTU anual". One page each from Zuk, LeilãoVip and D1Lance was opened and agrees; Sold's couldn't be confirmed that way.
 
 Bathrooms, condo fee and IPTU stay rare because the sources don't state them, not because the text goes unread:
 

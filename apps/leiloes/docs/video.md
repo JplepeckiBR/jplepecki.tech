@@ -1,6 +1,6 @@
 # Demo video on the buyer's profile (brief, item 20)
 
-**Status:** script ready and rehearsed; the final take waits for the refresh that carries items 19 and 21.
+**Status:** filmed on 24 December 2026 on the live page with the data of 15:08 UTC.
 
 The first video used a 121 m² flat in Flamengo (R$ 555,000) because no Barra listing that fitted its maximum survived
 reading its notice (`round3.md`). That is not this buyer's market. The new one opens on Hoje with the profile (R$ 4 to 15
@@ -8,7 +8,7 @@ million, 15 neighbourhoods) and shows a home from it, even though none fits.
 
 ## What it says, and why
 
-- **Nothing fits today, and it says so.** On 24 December none of the 9 homes in the profile was within its maximum; 5 had
+- **Nothing fits today, and it says so.** On 24 December none of the 8 homes in the profile was within its maximum; 5 had
   no estimate. The narration gives both numbers.
 - **The example is a 631 m² house in Barra da Tijuca** (`3cb8777d1b85`), a direct sale at R$ 4.5 million. It isn't
   presented as a deal. At 24 months the maximum is about R$ 2.5 million, at 12 months R$ 3.3 million, at 36 months
@@ -28,3 +28,5 @@ Other profile homes looked at: the Leblon flat `7beb76759e97` has a dead ad; the
 
 `source /home/joaol/work/tools/env.sh`, then
 `node apps/leiloes/media/make-video.mjs --voice faber --listing 3cb8777d1b85 --cover 0.505,0.78,0.09,0.12 --early 30`. Details in `media/README.md`.
+
+**Not judged by ear.** The words were checked with a speech recogniser, which mishears a few of them ("bairros", "imóveis").
