@@ -8,7 +8,7 @@ export const DEFAULTS: Settings = {
   commission: 5,
   itbi: null,
   registry: taxes.registry_pct,
-  renovationPerM2: 1200,
+  renovationPerM2: 2000,
   unknownDebts: 5,
   annualIptu: 0.5,
   condoPerM2Month: 12,
@@ -52,6 +52,10 @@ export function areaUsed(l: Listing): { m2: number; exact: boolean } | null {
   if (l.area_private) return { m2: l.area_private, exact: true };
   return l.area_total ? { m2: l.area_total, exact: false } : null;
 }
+
+/** The renovation levels offered in Ajustes, in R$ per m². Given by the buyer the page is made for (24 Dec 2026). */
+export const RENOVATIONS = [1000, 2000, 3000] as const;
+export const renovationLevel = (perM2: number) => RENOVATIONS.find((v) => v === perM2) ?? null;
 
 /** The slider of the holding period. Anything else is pulled back into it. */
 export const HOLD_RANGE = [6, 60] as const;

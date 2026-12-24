@@ -140,7 +140,7 @@ Metade das estimativas erra mais que isso. O detalhe por bairro está em [market
 
 **Onde a estimativa é mais fraca:** casas (a Barra erra 27%, com 82 vendas testadas; Joá, Itanhangá e Lagoa têm vendas de menos para medir); apartamentos grandes nas ruas mais caras (26% a 37%); terrenos (37%); fora da capital, onde o preço vem de anúncios e não há vendas para testar.
 São justamente os imóveis que o comprador procura.
-A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 6 para 18; com R$ 600, para 35. Se o mercado estiver 20% abaixo do estimado, sobram no máximo 2.
+A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 6 para 18; com R$ 600, para 35. (Atualização de 24/12, à noite: o comprador informou R$ 1.000, 2.000 e 3.000; o padrão agora é R$ 2.000 e só 1 imóvel passa.) Se o mercado estiver 20% abaixo do estimado, sobram no máximo 2.
 
 ### 3. O que falta, por valor para o comprador
 
@@ -351,7 +351,7 @@ Half of the estimates are off by more than this. Details by neighbourhood are in
 
 **Where the estimate is weakest:** houses (Barra is off by 27%, on 82 tested sales; Joá, Itanhangá and Lagoa have too few sales to measure); large flats on the most expensive streets (26% to 37%); land (37%); outside the capital, where prices come from adverts and there are no sales to test against.
 These are exactly the properties the buyer is looking for.
-Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 6 to 18; at R$600, to 35. If the market is 20% below the estimate, at most 2 remain.
+Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 6 to 18; at R$600, to 35. (Update, 24 Dec, evening: the buyer gave R$1,000, 2,000 and 3,000; the default is now R$2,000 and only 1 property passes.) If the market is 20% below the estimate, at most 2 remain.
 
 ### 3. What is missing, by value to a buyer
 

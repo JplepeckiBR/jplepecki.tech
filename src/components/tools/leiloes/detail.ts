@@ -2,7 +2,7 @@
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
-import { estimate, HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
+import { estimate, HOLD_RANGE, noEstimate, renovationLevel } from '../../../lib/leiloes/estimate';
 import { counts, facts } from '../../../lib/leiloes/facts';
 import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
@@ -478,6 +478,13 @@ function phases(item: Item, c: DetailContext): HTMLElement {
   !!v && h('span', { 'data-later': v.mark }, ` ${t(lang, !fits(v) ? 'laterNot' : v.mark === 'room' && !v.weak ? 'laterFits' : 'laterMaybe', { n: later!.n, v: verdictText(v, lang) })}`));
 }
 
+/** Which renovation the maximum bid pays for. */
+function renovationUsed({ lang, settings }: DetailContext): string {
+  const level = renovationLevel(settings.renovationPerM2);
+  const name = t(lang, level ? `reno_${level}` : 'reno_own');
+  return t(lang, 'reno_used', { level: name.toLowerCase(), v: fmt.money(settings.renovationPerM2, lang) });
+}
+
 /** The dark block: the minimum (a fact) beside the most it is worth paying (an estimate). */
 function hero(item: Item, c: DetailContext): Node[] {
   const l = item.listing;
@@ -509,6 +516,7 @@ function hero(item: Item, c: DetailContext): Node[] {
     h('p', {}, t(lang, 'heroGoal', { h: fmt.percent(p.hurdleMonthPct, lang, 2), n: p.months }), p.evictionMonths > 0 && ` ${t(lang, 'heroEvict', { n: p.evictionMonths })}`),
     ...(est.maxBidOccupied !== undefined ? [h('p', { 'data-occupied': Math.round(est.maxBidOccupied) },
       est.maxBidOccupied > 0 ? t(lang, 'heroOccupied', { v: fmt.short(est.maxBidOccupied, lang, 2) }) : t(lang, 'heroOccupiedZero'))] : []),
+    ...(p.renovation > 0 ? [h('p', { 'data-reno-used': c.settings.renovationPerM2 }, renovationUsed(c))] : []),
     h('p', { class: 'lx-hero__conf' }, t(lang, `heroConf_${est.confidence}`, { e: est.valuation.err })),
   ];
 }
