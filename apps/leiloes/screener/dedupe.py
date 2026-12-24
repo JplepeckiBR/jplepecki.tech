@@ -761,7 +761,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
 
     dates_differ = False
-    opened = False
+    opened = comprei = False
     if lead:
         rounds = _rounds(lead)
         # Sources that disagree on a date are flagged, so that the buyer checks.
@@ -780,7 +780,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             same_sale = [lead] + [x for x in same_sale if x is not lead]
             disputed.add("price")
         price, n = price_of(rounds, now)
-        if any(x.comprei for x in (lead, *peers)):
+        comprei = any(x.comprei for x in (lead, *peers))
+        if comprei:
             # The federal platform sells by proposal: its phases and the portals' dates are no auction days. One
             # price, today's, and the last day any copy gives for proposals.
             today = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
@@ -805,6 +806,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     put("sale", sale or ("venda_direta" if any(x.direct_sale for x in same_sale) else "leilao"))
     put("modality", terms("modality", lambda values: len(set(values)) > 1))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
+    if "occupancy" not in record:  # who was said to live there, in another court's auction of this flat
+        put("occupancy", next((x.occupancy for x in elsewhere if x.occupancy == "ocupado"), ""))
     put("debts", {k: v for k, v in (("iptu", of_sale("debt_iptu")), ("condo", of_sale("debt_condo")),
                                     ("iptu_amount", of_sale("debt_iptu_amount")),
                                     ("condo_amount", of_sale("debt_condo_amount"))) if v})
@@ -835,6 +838,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     if dates_differ or (opening and any(
             not x.opens and (x.direct_sale or x.date_1 and x.date_1[:10] not in opening) for x in best)):
         flags.append("data_divergente")
+    if comprei:  # no day of a proposal sale is a deadline to check against another
+        flags = [f for f in flags if f != "data_divergente"]
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")
     if (disputed

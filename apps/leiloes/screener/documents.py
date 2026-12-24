@@ -658,6 +658,7 @@ def from_edital(text: str, listing: Listing) -> dict:
         return debts(whole) if "plataforma comprei" in whole else out
     # Terms of sale apply to every lot in the notice.
     out.update(debts(whole))
+    out["restated"] = legal.restated(whole)
     out["commission"] = commission(whole)
     out["modality"] = modality(whole)
     out["financing"] = accepts(whole, "financiamento")
@@ -951,6 +952,8 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         for key in ("date_1", "date_2", "price_1", "price_2"):
             found.pop(key, None)
     filled = []
+    if pair := found.pop("restated", None):
+        legal.restate(listing, *pair)
     # "nº 208" in the ad, 1208 in the matrícula or the valuation: the ad lost a digit.
     if true := found.pop("street_number", ""):
         shown = re.search(r"(?<![\d.])(\d{1,4})(?![\d.])", listing.address)

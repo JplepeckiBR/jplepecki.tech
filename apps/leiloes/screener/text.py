@@ -105,6 +105,7 @@ _DENIAL = re.compile(r"\b(?:nao|nem|ninguem|nunca|jamais|tampouco|deix\w+)\b")
 # Somebody else's home, or somebody who only looks after the place.
 # A doorman who is only reporting is no "somebody else's home".
 _INFORMANT = re.compile(r"\b(?:pel[oa]|segundo [oa]) (?:porteir[oa]|zelador\w*|sindic[oa])\b"
+                        r"|\binformad[oa] pel[oa] [^.;]{0,60}?\b(?:porteir[oa]|zelador\w*)\b"
                         r"|\b(?:porteir[oa]|zelador\w*)\b(?=[^.;]{0,30}?\b(?:inform|declar|disse|relat))")
 _OTHERS = re.compile(r"\b(?:vizinh\w+|porteir[oa]|zelador\w*|caseir[oa]|vigia)\b")
 
@@ -117,6 +118,7 @@ def residence(text: str) -> str:
     not, "" when it says neither. Who it is stays here: only this word leaves."""
     t = _ABBREVIATION.sub(r"\1", norm(text))
     t = re.sub(r"\b(?:se encontra|encontra-se|encontrando-se|acha-se|se acha)\b", "esta", t)
+    t = re.sub(r"\b(?:se encontram|encontram-se|acham-se|se acham)\b", "estao", t)
     found = ""
     for s in re.split(r"[.;!?|]", t):
         conditional, others = _IF.search(s), _OTHERS.search(_INFORMANT.sub(" ", s))

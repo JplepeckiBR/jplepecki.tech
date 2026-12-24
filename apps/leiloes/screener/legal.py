@@ -71,6 +71,31 @@ def one_matter(t: str) -> bool:
 SHARE_OF_SEIZED = (r"\ba fracao correspondente a (?:1/([2-8])|metade)\b ?(?:\(metade\) ?)?d[oe] (?:imovel|bem) penhorado")
 
 
+# "avaliado em R$ 9.500.000,00, sendo atualizado na data de expedição do presente edital para R$ 11.517.487,47"
+_RESTATED = (r"\b(?:avali\w+|valor atribuido)\b[^;]{0,200}?r\$ ?(\d[\d.]*,\d\d)[^;$]{0,120}?\b(?:atualizad[oa]|corrigid[oa])\b"
+             r"[^;$]{0,70}?\b(?:para|perfaz)\b[^;$]{0,20}?r\$ ?(\d[\d.]*,\d\d)")
+
+
+def restated(t: str) -> tuple[float, float] | None:
+    """(the appraisal as first stated, the updated one) when a notice gives both."""
+    found = {(number(a), number(b)) for a, b in re.findall(_RESTATED, t)}
+    old, new = found.pop() if len(found) == 1 else (0, 0)
+    return (old, new) if old and old < new < 2 * old else None
+
+
+def restate(listing, old: float, new: float) -> None:
+    """Move a lot priced on the old appraisal to the updated one: the minimums are shares of the appraisal."""
+    if not listing.appraisal or abs(listing.appraisal - old) > 1:
+        return
+    listing.appraisal = new
+    for key in ("price_1", "price_2"):
+        price = getattr(listing, key)
+        share = price and round(price / old * 20) / 20  # courts set floors in steps of 5%
+        if share and 0.4 <= share <= 1 and abs(price / old - share) < 0.006:
+            setattr(listing, key, round(new * share, 2))
+            listing.origin[key] = "calculado"
+
+
 def number(s: str) -> float:
     return float(s.replace(".", "").replace(",", "."))
 

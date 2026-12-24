@@ -132,6 +132,8 @@ def test_an_older_auction_in_another_case_gives_a_warning_and_no_figures():
 
 
 def test_residents_only_away_still_live_there():
+    said = "Fui informada pelo Sr. Fulano, porteiro, que os moradores encontram-se viajando, o local fechado."
+    assert text.occupancy(said) == "ocupado"
     assert text.occupancy("O porteiro informou que os moradores estavam viajando há muito tempo.") == "ocupado"
     assert text.occupancy("O porteiro informou que o apartamento está fechado.") == "desconhecido"
     assert text.occupancy("Sendo informado pelo porteiro que a cobertura está alugada.") == "ocupado"
@@ -185,3 +187,12 @@ def test_a_notice_with_no_street_is_the_auctioneers_own_lot():
     other = _ad(source="Portella Leilões", url="https://x.example/3", **same)
     other.address = ""
     assert len(dedupe.groups([own, other])) == 2
+
+
+def test_an_updated_appraisal_moves_the_minimums():
+    said = ("VALOR atribuido ao imovel: r$ 178.000,00 (cento e setenta e oito mil reais), sendo atualizado na data "
+            "de expedicao do presente edital para r$ 194.598,37")
+    old, new = legal.restated(documents.fold(said))
+    x = _ad(appraisal=178000.0, price_1=178000.0, price_2=143000.0)
+    legal.restate(x, old, new)
+    assert (x.appraisal, x.price_1, x.price_2) == (194598.37, 194598.37, 155678.7)
