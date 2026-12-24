@@ -267,3 +267,12 @@ def test_an_ended_phase_the_platform_contradicts_is_not_published():
     today.price_1 = 900000.0
     record = _merged(copy, today)
     assert record["price"] == 900000.0 and len(record["rounds"]) == 1
+
+
+def test_a_two_phase_sale_is_over_when_its_last_phase_ends():
+    copy, today = _comprei(date_1="2026-11-01 08:00", date_2="2026-12-01 08:00")
+    record, still = dedupe.merge([copy, today], NOW)
+    assert not still and [r["min"] for r in record["rounds"]] == [900000.0, 450000.0] and record["price_round"] == 2
+    later, _ = _comprei(date_1="2027-03-16 10:00")
+    later.url, later.price_1, later.price_2 = "https://x.example/4", 450000.0, None
+    assert dedupe.merge([copy, today, later], NOW)[1]

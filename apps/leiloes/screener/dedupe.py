@@ -779,7 +779,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
 
     dates_differ = False
-    opened = comprei = False
+    opened = comprei = finished = False
     if lead:
         rounds = _rounds(lead)
         # Sources that disagree on a date are flagged, so that the buyer checks.
@@ -806,10 +806,22 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         phased = []
         if comprei:
             today = next((x for x in group if x.current_price and x.price_1), None)
-            phased = [x for x in group if not x.current_price and x.date_1 and x.date_2 and x.price_1
-                      and x.price_2 and x.price_2 < x.price_1 * 0.999 and not over(x.date_2, now)]
-        # Where the platform still asks a copy's first price after that copy says the phase ended, the copy is wrong.
-        phased = [x for x in phased if not (today and over(x.date_1, now) and _close(x.price_1, today.price_1, 0.005))]
+            rolling = {x.rolling for x in group if x.rolling}
+            # Copies of the two phases. One whose ended phase the platform's own page contradicts, still asking
+            # that price, is wrong.
+            ended = [x for x in every if x not in group and not x.closed and not is_open(x, now)
+                     and x.share == lead.share
+                     and (not x.case_number or _case_number(x) == (_case_number(lead) or _case_number(x)))]
+            two = [x for x in (*group, *ended) if not x.current_price and x.date_1 and x.date_2 and x.price_1 and x.price_2
+                   and x.price_2 < x.price_1 * 0.999 and not _rolls(x.date_2, rolling)
+                   and not (today and over(x.date_1, now) and _close(x.price_1, today.price_1, 0.005))]
+            phased = [x for x in two if not over(x.date_2, now)]
+            # Every phase of every copy has ended and no copy names a later day: the sale is over, though the
+            # platform's page may still list it.
+            if two and not phased and not any(
+                    d and not over(d, now) and not _rolls(d, rolling)
+                    for x in (*group, *ended) if not x.current_price for d in (x.date_1, x.date_2)):
+                phased, finished = two, True
         if phased:
             # Two real phases. Prices: the ad that agrees with the platform's own, else the higher.
             base = next((x for x in phased if today and _close(x.price_2, today.price_1, 0.005)), None) \
@@ -832,7 +844,6 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         elif comprei:
             # One price: two dates at it are two ads, or two days, of one phase. Open until the earliest of the
             # days the copies give as their last.
-            rolling = {x.rolling for x in group if x.rolling}
             ends = [max(days) for x in group if not x.current_price and (days := [
                 d for d in (x.date_1, x.date_2) if d and not over(d, now) and not _rolls(d, rolling)])]
             dates_differ |= len({d[:10] for d in ends}) > 1
@@ -922,7 +933,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         record["origin"] = {{"debt_iptu": "debts", "debt_condo": "debts"}.get(k, k): v for k, v in origin.items()}
     # A suspension at the original source outranks a reprint that still shows the lot.
     closed_at_origin = all(i.x.closed for i in ranked if i.rank == min(r.rank for r in ranked))
-    return record, any(is_open(x, now) for x in every) and not closed_at_origin
+    return record, any(is_open(x, now) for x in every) and not closed_at_origin and not finished
 
 
 _SEVERAL = re.compile(r"\s*(salas|lojas|terrenos|lotes|apartamentos|casas|imoveis|galpoes|predios|unidades|vagas)\b")
