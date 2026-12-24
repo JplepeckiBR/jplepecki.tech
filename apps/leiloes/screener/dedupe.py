@@ -635,6 +635,15 @@ def _rolls(date: str, days: set[str]) -> bool:
     return date[:10] in days and date[10:].strip() in ("", "23:59")
 
 
+def phase_price(rounds: list[dict], now: str) -> tuple[float | None, int | None] | None:
+    """A direct sale's two phases follow each other: today's price is the first still open, not the lowest."""
+    if not (len(rounds) == 2 and all(r.get("date") and r.get("min") for r in rounds)
+            and rounds[1]["min"] < rounds[0]["min"] and rounds[0]["date"][:10] <= rounds[1]["date"][:10]):
+        return None
+    current = next((r for r in rounds if not over(r["date"], now)), rounds[-1])
+    return current["min"], current["n"]
+
+
 def _differ(values, tolerance: float) -> bool:
     values = [v for v in values if v]
     return bool(values) and not _close(min(values), max(values), tolerance)
@@ -789,16 +798,40 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             same_sale = [lead] + [x for x in same_sale if x is not lead]
             disputed.add("price")
         price, n = price_of(rounds, now)
-        # The federal platform sells by proposal, in two phases. While both are still to come, the offer is left as
-        # its sources publish it: the page cannot yet show a direct sale's later, lower price. With one phase left it
-        # is a direct sale at one price, open until the earliest day any copy gives for proposals.
+        # The federal platform sells by proposal, in up to two phases. A round's date is when its phase ends:
+        # Grupo Lance says "Encerramento 1ª praça", Silva Leilões' platform "DataHoraEncerramento"; Rafael Coutinho
+        # only "Data do Leilão", taken as published. Its own page's "Até <date>" rolls forward and is never used.
         group = [x for x in same_sale if x.share == lead.share]
-        comprei = any(x.comprei for x in group) and not any(
-            x.price_1 and x.price_2 and x.price_2 < x.price_1 and x.date_1 and x.date_2
-            and not over(x.date_1, now) and not over(x.date_2, now) for x in group)
+        comprei = any(x.comprei for x in group)
+        phased = []
         if comprei:
             today = next((x for x in group if x.current_price and x.price_1), None)
-            # each copy's last day still to come; copies that name different days are flagged
+            phased = [x for x in group if not x.current_price and x.date_1 and x.date_2 and x.price_1
+                      and x.price_2 and x.price_2 < x.price_1 * 0.999 and not over(x.date_2, now)]
+        # Where the platform still asks a copy's first price after that copy says the phase ended, the copy is wrong.
+        phased = [x for x in phased if not (today and over(x.date_1, now) and _close(x.price_1, today.price_1, 0.005))]
+        if phased:
+            # Two real phases. Prices: the ad that agrees with the platform's own, else the higher.
+            base = next((x for x in phased if today and _close(x.price_2, today.price_1, 0.005)), None) \
+                or max(phased, key=lambda x: (x.price_2, x.price_1))
+            rounds = []
+            for n in (1, 2):
+                ends = [getattr(x, f"date_{n}") for x in phased]
+                end = min(ends)  # copies that disagree: the earliest, and a flag
+                dates_differ |= not over(end, now) and len({d[:10] for d in ends}) > 1
+                start = next((getattr(x, f"start_{n}") for x in phased
+                              if getattr(x, f"date_{n}") == end and getattr(x, f"start_{n}")), "")
+                rounds.append({"n": n, "date": end} | ({"start": start} if start else {})
+                              | {"min": getattr(base, f"price_{n}")})
+            price, n = phase_price(rounds, now) or price_of(rounds, now)
+            disputed.discard("price")
+            if (any(_differ([getattr(x, f"price_{k}") for x in phased], 0.005) for k in (1, 2))
+                    or today and not any(_close(today.price_1, r["min"], 0.005) for r in rounds)):
+                disputed.add("price")
+            lead = base
+        elif comprei:
+            # One price: two dates at it are two ads, or two days, of one phase. Open until the earliest of the
+            # days the copies give as their last.
             rolling = {x.rolling for x in group if x.rolling}
             ends = [max(days) for x in group if not x.current_price and (days := [
                 d for d in (x.date_1, x.date_2) if d and not over(d, now) and not _rolls(d, rolling)])]
@@ -807,15 +840,19 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             rounds = [{"n": 1} | ({"date": min(ends)} if ends else {}) | {"min": price}] if price else []
             if today:
                 lead = today
-                same_sale = [lead] + [x for x in same_sale if x is not lead]
-                every = [lead] + [x for x in every if x is not lead]
                 opened = True
+        if comprei and lead:
+            same_sale = [lead] + [x for x in same_sale if x is not lead]
+            every = [lead] + [x for x in every if x is not lead]
+        direct = comprei or any(x.sale == "venda_direta" or x.direct_sale for x in same_sale[:1])
+        if direct and (current := phase_price(rounds, now)):
+            price, n = current
         put("rounds", rounds)
         put("price", price)
         put("price_round", n)
         # What each dated ad of this sale asks today, against what is shown.
         asked = [price_of(_rounds(x), now)[0] for x in peers if x.date_1 or x.date_2 or x.direct_sale]
-        if price and any(v and not _close(v, price, 0.005) for v in asked):
+        if not phased and price and any(v and not _close(v, price, 0.005) for v in asked):
             disputed.add("price")
 
     sale = "venda_direta" if comprei else next((x.sale for x in same_sale if x.sale), "")

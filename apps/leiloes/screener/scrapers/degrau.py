@@ -170,6 +170,12 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
     x.date_1, x.price_1 = rounds[0]
     if len(rounds) > 1:
         x.date_2, x.price_2 = rounds[1]
+    # The platform's own names: DataHoraAbertura<n>Praca opens a round, DataHoraEncerramento<n>Praca closes it.
+    opens = [_when(state[f"DataHoraAbertura{n}Praca"]) if state[f"DataHoraEncerramento{n}Praca"] else ""
+             for n in ("Primeira", "Segunda", "Terceira")][:state["QtdPracas"] or 1]
+    if state["PracaAtual"] == 3 and len(opens) == 3:
+        opens = opens[1:]
+    x.start_1, x.start_2 = (opens + ["", ""])[:2]
     x.direct_sale = int(bool(state["IsVendaDireta"]))
     if x.direct_sale and x.date_1.endswith("-12-31 23:59"):
         x.date_1 = ""  # the platform's "no deadline"
