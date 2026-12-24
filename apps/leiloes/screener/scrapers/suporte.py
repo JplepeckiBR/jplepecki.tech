@@ -88,7 +88,7 @@ _NOT_OPEN_YET = re.compile(r"liberado para (?:habilita[çc][ãa]o de )?propostas
 
 def _proposal_phases(x: Listing, body: str, description: str, second: float | None) -> None:
     """A direct sale may take proposals in two phases, and some are announced before they open."""
-    if _NOT_OPEN_YET.search(description):
+    if _NOT_OPEN_YET.search(description) and not over(x.date_1, now_sp()):
         x.date_1 = ""  # the platform's date is the day proposals open, not a deadline
         return
     m = _PHASES.search(" ".join(body.split()))

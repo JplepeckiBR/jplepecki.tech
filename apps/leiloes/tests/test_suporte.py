@@ -29,7 +29,7 @@ def test_a_finished_phase_with_no_recorded_minimum_has_none():
 def test_the_day_proposals_open_is_not_a_deadline():
     x = parse(page("", {"valorInicial": 4500000},
                    "Rua das Amostras, 115. Este anúncio deverá ser liberado para habilitação de proposta no dia 01/01/2027",
-                   "2027-01-01 23:59:59"))
+                   "2099-01-01 23:59:59"))
     assert (x.date_1, x.date_2, x.price_1) == ("", "", 4500000)
 
 

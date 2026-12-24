@@ -555,6 +555,20 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         if v not in (None, "", [], {}):
             record[key] = v
 
+    # The sale is described by the offer whose terms are shown, then by others of that same sale: another court
+    # case's auctioneer, notice or debts say nothing about this one.
+    same_sale = ([lead] + [x for x in best if x is not lead and not (
+        lead.case_number and x.case_number and _case_number(lead) != _case_number(x))]) if lead else best
+
+    def of_sale(name: str, value=None):
+        for x in same_sale:
+            v = value(x) if value else getattr(x, name)
+            if v not in (None, "", [], {}):
+                if x.origin.get(name, "anuncio") != "anuncio":
+                    origin[name] = x.origin[name]
+                return v
+        return None
+
     put("kind", first("kind", lambda x: "" if x.kind == "outro" else x.kind) or "outro")
     if any(_two_storey_home(x) for x in best):
         record["kind"] = "casa"
@@ -566,7 +580,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         or first("address", address))
     for key, limit in (("complement", 80), ("condo", 80), ("neighbourhood", 60), ("city", 60),
                        ("seller", 100), ("auctioneer", 100), ("cartorio", 100)):
-        put(key, first(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
+        pick = of_sale if key == "auctioneer" else first
+        put(key, pick(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
     put("cep", first("cep", lambda x: d if len(d := re.sub(r"\D", "", x.cep)) == 8 else ""))
     def terms(name: str, value=None):
         if not lead:
@@ -577,7 +592,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         return v
 
     put("appraisal", terms("appraisal"))
-    for key in ("area_private", "area_total", "area_land", "share", "commission"):
+    put("commission", of_sale("commission", lambda x: x.commission or None))
+    for key in ("area_private", "area_total", "area_land", "share"):
         put(key, first(key, lambda x, k=key: getattr(x, k) or None))
     # One source's "total" that is another's ground is the ground.
     total, land = record.get("area_total"), record.get("area_land")
@@ -598,15 +614,15 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put("price", price)
         put("price_round", n)
 
-    sale = next((x.sale for x in best if x.sale), "")
-    put("sale", sale or ("venda_direta" if any(x.direct_sale for x in best) else "leilao"))
+    sale = next((x.sale for x in same_sale if x.sale), "")
+    put("sale", sale or ("venda_direta" if any(x.direct_sale for x in same_sale) else "leilao"))
     put("modality", terms("modality"))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
-    put("debts", {k: v for k, v in (("iptu", first("debt_iptu")), ("condo", first("debt_condo")),
-                                    ("iptu_amount", first("debt_iptu_amount")),
-                                    ("condo_amount", first("debt_condo_amount"))) if v})
+    put("debts", {k: v for k, v in (("iptu", of_sale("debt_iptu")), ("condo", of_sale("debt_condo")),
+                                    ("iptu_amount", of_sale("debt_iptu_amount")),
+                                    ("condo_amount", of_sale("debt_condo_amount"))) if v})
     for key in ("financing", "fgts"):
-        put(key, first(key))
+        put(key, of_sale(key))
     put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
     if number := record.get("matricula"):  # one source may drop the letter another keeps: "47069-A"
         record["matricula"] = next((x.matricula for x in best if re.fullmatch(rf"{re.escape(number)}-[A-Z]", x.matricula)),
@@ -617,7 +633,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])
     illustrative = {u for x in best if x.photos_illustrative for p in x.photos if (u := link(p))}
     put("photos_illustrative", [u for u in record.get("photos", []) if u in illustrative])
-    put("edital_url", first("edital_url", lambda x: link(x.edital_url)))
+    put("edital_url", of_sale("edital_url", lambda x: link(x.edital_url)))
     put("registry_url", first("registry_url", lambda x: link(x.registry_url)))
     for key in ("furnished", "luxury"):
         if any(getattr(x, key) for x in best):

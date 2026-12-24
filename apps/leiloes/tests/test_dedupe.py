@@ -381,3 +381,17 @@ def test_kind_of_a_two_storey_home_and_of_a_building_on_land():
                     title="Imóvel com 1.136m² de terreno e 642m² de área construída")
     records, _ = dedupe([home, built], NOW)
     assert sorted(r["kind"] for r in records) == ["casa", "outro"]
+
+
+def test_the_sale_s_own_auctioneer_and_notice_go_with_its_terms():
+    street = "Rua das Amostras, 79"
+    late = listing("Paulo Botelho", street, matricula="2000", auctioneer="Botelho", debt_iptu="comprador",
+                   edital_url="https://late.example/e", case_number="0101631-25.2017.5.01.0038",
+                   price_1=4_500_000, price_2=2_250_000, date_1="2027-02-22 11:00", date_2="2027-02-23 11:00",
+                   description="apartamento", appraisal=4_500_000, bedrooms=2)
+    soon = listing("MV Leilões", street, matricula="2000", auctioneer="Kahn", edital_url="https://soon.example/e",
+                   case_number="0100513-88.2023.5.01.0010", price_1=4_500_000, price_2=1_800_000,
+                   date_1="2027-02-15 11:00", date_2="2027-02-16 11:00")
+    [record], _ = dedupe([late, soon], NOW)
+    assert (record["auctioneer"], record["edital_url"]) == ("Kahn", "https://soon.example/e")
+    assert "debts" not in record
