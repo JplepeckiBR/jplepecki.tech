@@ -33,3 +33,9 @@ def test_captcha_falls_back_to_the_committed_file(tmp_path, monkeypatch):
     monkeypatch.setattr(caixa, "FILE", FIXTURE)
     listings, _, note = caixa.scrape(client(tmp_path, b"<title>Radware Bot Manager CAPTCHA</title>"))
     assert listings and "arquivo da Caixa de 21/12/2026" in note and "não entregou" in note
+
+
+def test_the_photo_is_named_after_the_property_number():
+    for x in caixa.parse(FIXTURE.read_text(encoding="latin-1")):
+        number = x.url.partition("hdnimovel=")[2].strip().zfill(13)
+        assert x.photos == [f"https://venda-imoveis.caixa.gov.br/fotos/F{number}21.jpg"]

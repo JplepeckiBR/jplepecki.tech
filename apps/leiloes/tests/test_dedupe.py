@@ -297,3 +297,29 @@ def test_two_items_of_one_notice_stay_apart():
     a, b = (listing(SIND, "Rua Haddock Lobo, 72", url=url + f"#{n}", date_1="2027-01-24 11:00",
                     case_number="0915759-12.2023.8.19.0001") for n in (1, 2))
     assert sizes(a, b) == [1, 1]
+
+
+def test_an_auctioneers_photos_come_before_the_banks_view_of_the_building():
+    bank, unit = "https://venda-imoveis.caixa.gov.br/fotos/F1.jpg", "https://a.example/sala.jpg"
+    same = dict(bank_ref="1", price_1=100000.0, city="Rio de Janeiro")
+    [record], _ = dedupe([listing("Caixa", "Rua Um, 10", photos=[bank], **same),
+                          listing("PW Leilões", "Rua Um, 10", photos=[unit], **same)], "2026-12-23 12:00")
+    assert record["photos"] == [unit, bank]
+
+
+@pytest.mark.parametrize("one,other,merged", [
+    (dict(address="Rua Jupati, 1", matricula="188235"), dict(address="Rua Jupati, 81", matricula="188235"), 1),
+    (dict(address="Estrada da Cambota, 275 - Apto 103", matricula="14234", area_private=105.04),
+     dict(address="Estrada da Cambota, 275 - Apto 103", matricula="9439", area_private=105.04), 1),
+    (dict(address="Estrada da Cambota, 275 - Apto 103", matricula="14234", area_private=105.04),
+     dict(address="Estrada da Cambota, 275 - Apto 104", matricula="9439", area_private=105.04), 2),
+    (dict(address="Rua Jupati, 1", matricula="188235"), dict(address="Rua Jupati, 81", matricula="188236"), 2),
+    (dict(address="Rua Jupati, 1", matricula="188235", kind="apartamento"),
+     dict(address="Rua Jupati, 81", matricula="188235", kind="garagem"), 2),
+    (dict(address="Estrada da Cambota, 275 - Bloco 2 Apto 103", matricula="14234", area_private=105.04),
+     dict(address="Estrada da Cambota, 275 - Apto 103", matricula="9439", area_private=105.04), 2),
+])
+def test_one_mistyped_detail_does_not_split_a_property(one, other, merged):
+    same = dict(city="Rio de Janeiro", price_1=298400.0, direct_sale=1)
+    records, _ = dedupe([listing("LeilãoVip", **one, **same), listing("D1Lance", **other, **same)], NOW)
+    assert len(records) == merged

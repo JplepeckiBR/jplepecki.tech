@@ -118,7 +118,15 @@ def test_get_bytes_is_cached_and_respects_robots(tmp_path):
     client.http = None  # a second read must come from the cache
     assert client.get_bytes("https://pdf.example/a.pdf") == b"%PDF-1.4"
     with pytest.raises(Blocked):
-        fake_client(tmp_path, b"User-agent: Claude-Web\nDisallow: /").get_bytes("https://no.example/a.pdf")
+        fake_client(tmp_path, b"User-agent: *\nDisallow: /").get_bytes("https://no.example/a.pdf")
+
+
+def test_rules_for_named_ai_crawlers_only_are_noted_and_others_still_hold(tmp_path):
+    client = fake_client(tmp_path, b"User-agent: Claude-Web\nDisallow: /\n\nUser-agent: *\nDisallow: /private/")
+    assert client.get_bytes("https://named.example/a.pdf") == b"%PDF-1.4"
+    assert client.names_ai == {"named.example": "claude-web"}
+    with pytest.raises(Blocked):
+        client.get_bytes("https://named.example/private/a.pdf")
 
 
 N = "Sindicato dos Leiloeiros RJ"
