@@ -103,7 +103,8 @@ test('a street photo links Mapillary, the picture itself when its id is in the a
   const licence = 'https://creativecommons.org/licenses/by-sa/4.0/';
   const own = 'https://a.example/x/mapillary-123456.jpg';
   const listing = l({ photo_sources: { [own]: 'rua', [AD]: 'rua' } });
-  assert.deepEqual(lines([own], listing), ['Foto da rua: Mapillary, CC BY-SA 4.0']);
+  assert.deepEqual(lines([own], listing), ['Foto da rua: Mapillary, CC BY-SA 4.0, reduzida']);
+  assert.deepEqual(lines([own], { ...listing, photo_authors: { [own]: 'ana' } }), ['Foto da rua: ana / Mapillary, CC BY-SA 4.0, reduzida']);
   assert.deepEqual(links([own], listing), ['https://www.mapillary.com/app/?pKey=123456', licence]);
   assert.deepEqual(links([AD], listing), [licence]);
 });

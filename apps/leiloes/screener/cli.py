@@ -192,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         extra("photos", opened, lambda m, records, seconds: pictures.update(
             m.attach(records, copy.deepcopy(past), client(), CACHE / "photos", seconds)),
             lambda m: m.limit(CACHE / "photos"), began)
+        optional("street", lambda m: m.publish([*opened, *past], CACHE / "photos", args.saida))
     report = export.write(args.saida, previous, opened, past, status, merged, listed_on,
                           missing_ads=missing_ads, pictures=dict(pictures))
     print(table(report))
