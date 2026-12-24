@@ -50,6 +50,7 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `photos` | Up to 6 links, Caixa's last. The page writes the source on each one (`src/lib/leiloes/photos.ts`) |
 | `photos_illustrative` | Those of `photos` whose site says they are only illustrative |
 | `photo_sources` | `{link: stage}` for photos that are not from the listing's own ads: `edital` `outro_site` `predio` `rua`. See `photos.md` |
+| `photo_authors` | `{link: name}` of who took a street photo (Mapillary), for the credit |
 | `photo` | Where the first picture shown comes from: `anuncio` `ilustrativa` `edital` `outro_site` `predio` `rua` `aerea` (drawn by the page from `geo`) or `nenhuma` |
 | `geo` | `{lat, lon, precision, source}`. `precision`: `numero` (that door), `proximo` (a door close by), `rua` (the middle of a short street), `bairro` (the middle of the neighbourhood: never use it for a picture). `source`: `cnefe` `rio` `nominatim` |
 | `edital_url` `registry_url` | Documents |

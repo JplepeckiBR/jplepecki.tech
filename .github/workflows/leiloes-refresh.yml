@@ -109,6 +109,7 @@ jobs:
           LEILOES_DOC_SECONDS: 9000
           LEILOES_GEO_SECONDS: 900
           LEILOES_PHOTO_SECONDS: 1800
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }} # optional; without it there are no street photos
           LEILOES_RUN_SECONDS: 14400 # both stop by then, counted from the start: the data must still be published
         run: uv run --no-dev screener --saida "$RUNNER_TEMP/out" --anterior "$RUNNER_TEMP/data"
 
@@ -161,8 +162,11 @@ jobs:
         run: |
           cp "$RUNNER_TEMP"/out/{leiloes,leiloes-passados,cobertura}.json "$RUNNER_TEMP/data/"
           if [ -f "$RUNNER_TEMP/out/mudancas.json" ]; then cp "$RUNNER_TEMP/out/mudancas.json" "$RUNNER_TEMP/data/"; fi
+          rm -rf "$RUNNER_TEMP/data/fotos"
+          if [ -d "$RUNNER_TEMP/out/fotos" ]; then cp -r "$RUNNER_TEMP/out/fotos" "$RUNNER_TEMP/data/"; fi
           cd "$RUNNER_TEMP/data"
           git add leiloes.json leiloes-passados.json cobertura.json
+          git add --all -- $(if [ -d fotos ] || [ -n "$(git ls-files fotos)" ]; then echo fotos; fi) leiloes.json
           if [ -f mudancas.json ]; then git add mudancas.json; fi
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
