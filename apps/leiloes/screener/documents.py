@@ -22,13 +22,14 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
+from . import legal
 from .http import Blocked, Missing
 from .models import Listing
 from .text import residence
 
 log = logging.getLogger(__name__)
 
-VERSION = 6  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 7  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -325,7 +326,7 @@ def occupancy(folded: str) -> str:
 
 _SUBROGATED = re.compile(r"sub-?\s?roga")
 _TAX = re.compile(r"\biptu\b|\btributari|\btributos?\b|\bfiscais\b|\bartigo 130\b|\bart\.? ?130\b")
-_CONDO = re.compile(r"\bcondomini(?:o|ais|al)\b|\bpropter\s*rem\b|\bcotas\b")
+_CONDO = re.compile(r"\bcondomini(?:o|ais|al)\b|\bpropter[\s-]*rem\b|\bcotas\b")
 _REMAINDER = re.compile(r"\b(?:remanescente|saldo devedor|excedente|que exceder\w*|nao (?:for|seja|sendo) suficiente"
                         r"|insuficien\w+|nao cobert\w+|ate o limite)\b")
 _BUYER = re.compile(
@@ -337,6 +338,10 @@ _CLEARED = re.compile(r"\b(?:livres?|desembaracad[oa]s?) (?:e desembaracad[oa]s?
                       r"[^;]{0,120}?\b(?:art\.?|artigo)\s*(?:130|908)\b")
 # "o preço tem o condão de satisfazer o crédito tributário e os demais débitos relativos ao bem (IPTU e Condomínio)"
 _FROM_PRICE = re.compile(r"\bpreco tem o condao de satisfazer\b[^.;]{0,120}\bdebitos relativos ao bem\b")
+# "o condomínio outorgará, em favor do arrematante, quitação do débito condominial pelo produto do leilão"
+_SETTLED_BY_PRICE = re.compile(r"\bquitacao d[oe]s? debitos? [^.;]{0,90}?\bpelo produto d[ao] (?:leilao|arrematacao|venda)\b")
+# The federal Comprei platform's wording: "o comprador recebe o bem desembaraçado e livre de ônus"
+_FREE_OF_BURDENS = re.compile(r"causa (?:originaria )?de aquisicao[^;]{0,160}?desembaracado e livre de onus")
 _LATER = re.compile(r"transferencia|apos a|a partir d|posteriores|futur|itbi|imissao")
 
 
@@ -361,12 +366,16 @@ def debts(folded: str) -> dict:
         elif _SUBROGATED.search(s) and re.search(r"preco|valor|produto|lanco|lance|arremata", s):
             value = "parcial" if _REMAINDER.search(s) else "vendedor"
             # "créditos que recaem sobre o bem, inclusive propter rem" covers taxes and condo fees alike
-            general = "propter rem" in s or "recaem sobre" in s
+            general = bool(re.search(r"propter[\s-]*rem|recaem sobre", s))
+        elif _SETTLED_BY_PRICE.search(s):
+            value, general = "vendedor", False
         elif _BUYER.search(s) and not _LATER.search(s) and not re.search(r"\bnao\b|isent|livre", s):
             value = "parcial" if _REMAINDER.search(s) else "comprador"
             general = False
         elif _CLEARED.search(s) or _FROM_PRICE.search(s):
             value, general = "vendedor", False
+        elif _FREE_OF_BURDENS.search(s):  # free of every burden: tax and condominium alike
+            value, general, tax, condo = "vendedor", True, True, True
         else:
             continue
         # What an exception names is not cleared by the rest of the sentence.
@@ -642,7 +651,9 @@ def from_edital(text: str, listing: Listing) -> dict:
     whole = fold(text)
     out = {}
     if passage is None and not several:
-        return out
+        # The Comprei platform serves one notice per sale, naming no lot, from each lot's own page: its terms on
+        # debts are the lot's too.
+        return debts(whole) if "plataforma comprei" in whole else out
     # Terms of sale apply to every lot in the notice.
     out.update(debts(whole))
     out["commission"] = commission(whole)
@@ -665,7 +676,10 @@ def from_edital(text: str, listing: Listing) -> dict:
         out.update(debt_amounts(t))
         out["cep"] = cep(t, listing)
         out["share"] = share(t)
-        out["flags"] = (["direitos"] if rights_only(t) else []) + (["fracao"] if out["share"] else []) or None
+        flags = (["direitos"] if rights_only(t) else []) + (["fracao"] if out["share"] else [])
+        out["flags"] = list(dict.fromkeys(flags + legal.warnings(t if several else whole))) or None
+        if out.get("debt_iptu_amount") in legal.foreign_amounts(passage):
+            del out["debt_iptu_amount"]
         out["appraisal"] = appraisal(t)
         out.update(rounds(whole, out["appraisal"]))
         if several:  # prices written next to another lot must not leak into this one
@@ -709,6 +723,10 @@ def from_matricula(text: str, listing: Listing) -> dict:
     if words and not any(re.search(_stem(w), folded) for w in words):
         return {}
     out = {"matricula": value, "cartorio": cartorio(folded[:1500])}
+    # Of the owners' history only what still binds the property: clauses, and a seizure of rights or of a part.
+    seized = ["direitos"] if re.search(r"\bpenhora\s+(?:em \d\D{0,3}?grau )?(?:sobre os |dos )direitos (?:a compra|aquisitivos)",
+                                      folded) else []
+    out["flags"] = seized + legal.warnings(folded, registry=True) or None
     start = re.search(r"\bimovel\b\s*[:\-–—.]?", folded)
     if start:
         end = re.search(r"\bproprietari|\btitulo aquisitivo|\bregistro anterior", folded[start.end():])
@@ -903,6 +921,8 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         for key in ("date_1", "date_2", "price_1", "price_2"):
             found.pop(key, None)
     filled = []
+    if "recurso_pendente" in found.get("flags", ()) and "acao_judicial" in listing.flags:
+        listing.flags.remove("acao_judicial")  # an appeal and the suit it belongs to are one warning
     for flag in found.get("flags", ()):
         if flag not in listing.flags:
             listing.flags.append(flag)

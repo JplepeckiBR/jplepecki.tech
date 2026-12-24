@@ -740,6 +740,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
 
     dates_differ = False
+    opened = False
     if lead:
         rounds = _rounds(lead)
         # Sources that disagree on a date are flagged, so that the buyer checks.
@@ -754,7 +755,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         open_now = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
         shown = price_of(rounds, now)[0]
         if open_now and shown and open_now.price_1 < shown and not _close(open_now.price_1, shown, 0.005):
-            lead, rounds = open_now, _rounds(open_now)
+            lead, rounds, opened = open_now, _rounds(open_now), True
             same_sale = [lead] + [x for x in same_sale if x is not lead]
             disputed.add("price")
         put("rounds", rounds)
@@ -808,6 +809,13 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         flags.append("preco_divergente")
     if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):
         flags.append("area_divergente")
+    # One lawsuit is one warning: only an ad that tells the two apart sends both.
+    if "recurso_pendente" in flags and "acao_judicial" in flags and not any(
+            {"recurso_pendente", "acao_judicial"} <= set(x.flags) for x in best):
+        flags = [f for f in flags if f != "acao_judicial"]
+    # A listing must never say "vacant" beside someone else's claim to possess it.
+    if "posse_disputada" in flags and record.get("occupancy") != "ocupado":
+        record.pop("occupancy", None)
     put("flags", sorted(set(flags)))
 
     sources = {}
@@ -815,7 +823,10 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         url = link(x.url)
         sources.setdefault((x.source, url), {"name": x.source, "url": url} | {
             k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2") if getattr(x, k)})
+    # The first source is the one whose price is shown.
     record["sources"] = list(sources.values())
+    if opened:
+        record["sources"].sort(key=lambda s: s["url"] != link(lead.url))
     if origin:
         record["origin"] = {{"debt_iptu": "debts", "debt_condo": "debts"}.get(k, k): v for k, v in origin.items()}
     # A suspension at the original source outranks a reprint that still shows the lot.

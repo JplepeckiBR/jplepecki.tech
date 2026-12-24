@@ -4,6 +4,7 @@
 """
 import re
 
+from . import legal
 from .documents import NOT_CLEARED
 from . import geo
 from .models import Listing
@@ -243,7 +244,8 @@ def share_on_sale(text: str) -> float | None:
 
 
 _FLAGS = (
-    ("direitos", r"direitos?\s+e\s+a[çc](?:[ãa]o|[õo]es)\b|direitos?\s+aquisitivos|\bnua[- ]propriedade|"
+    ("direitos", r"penhora\s+(?:em\s+\d\D{0,3}?grau\s+)?(?:sobre\s+os\s+|dos\s+)direitos\s+(?:[àa]\s+compra|aquisitivos)|"
+                 r"direitos?\s+e\s+a[çc](?:[ãa]o|[õo]es)\b|direitos?\s+aquisitivos|\bnua[- ]propriedade|"
                  r"\bdireitos\s+(?:sobre|ao\s+im[óo]vel|do\s+im[óo]vel|heredit[áa]rios|possess[óo]rios)|"
                  r"\bdireitos\s+d[oa]s?\s+(?:devedora?\s+fiduci|fiduciante|promitente\s+comprador|compromiss[áa]ri)"),
     ("uso_e_posse", r"\buso\s+e\s+(?:da\s+)?posse\b|\bdireitos?\s+(?:de|à)\s+posse\b|\bapenas\s+a\s+posse\b"),
@@ -255,7 +257,11 @@ _FLAGS = (
 
 
 def flags(text: str) -> list[str]:
-    return list(dict.fromkeys(name for name, p in _FLAGS if re.search(p, text, re.I)))
+    plain = text_norm(text)
+    found = [name for name, p in _FLAGS if re.search(p, text, re.I)] + legal.warnings(plain)
+    if "recurso_pendente" in found and "acao_judicial" in found and not legal.two_matters(plain):
+        found = [f for f in found if f != "acao_judicial"]  # one lawsuit is one warning
+    return list(dict.fromkeys(found))
 
 
 # ---- money matters ---------------------------------------------------------
@@ -675,7 +681,10 @@ def fill(x: Listing, *texts: str) -> Listing:
     if x.share is None:
         headline = share(x.title) or share(x.address)
         x.share = headline or next((v for t in texts if (v := share_on_sale(t))), None)
+    foreign = legal.foreign_amounts(joined)
     for attr, value in debts(joined).items():
+        if attr == "debt_iptu_amount" and value in foreign:
+            continue
         if getattr(x, attr) in (None, ""):
             setattr(x, attr, value)
     for flag in flags(joined) + (["fracao"] if x.share else []):

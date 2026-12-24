@@ -1,0 +1,85 @@
+from screener import dedupe, documents, fields, legal
+from screener.models import Listing
+
+NOW = "2026-12-24 10:00"
+
+
+def _ad(**kw):
+    return Listing(source=kw.pop("source", "Sindicato dos Leiloeiros RJ"), url=kw.pop("url", "https://x.example/1"),
+                   title="Lote", kind="apartamento", city="Rio de Janeiro", neighbourhood="Copacabana",
+                   address="Rua das Amostras, 10, apartamento 101", **kw)
+
+
+def _merged(*ads):
+    return dedupe.merge(list(ads), NOW)[0]
+
+
+def test_a_pending_appeal_is_read_only_when_stated():
+    assert fields.flags("Constam recursos pendentes de julgamento – processos nos listados.") == ["recurso_pendente"]
+    for text in ("Dos autos não consta recursos ou causa pendente de julgamento.",
+                 "Não constam nos autos recursos pendentes de julgamento.",
+                 "Caso haja recurso pendente, a venda poderá ser desfeita.",
+                 "Ônus, gravames, recursos e/ou processos pendentes: de acordo com as certidões anexadas."):
+        assert fields.flags(text) == [], text
+
+
+def test_one_lawsuit_is_one_warning():
+    same = "Ciência da ação judicial. Constam recursos pendentes de julgamento."
+    assert fields.flags(same) == ["recurso_pendente"]
+    two = ("Existência de ação judicial nº 0000001-11.2020.8.19.0001. "
+           "Constam recursos pendentes de julgamento no processo nº 0000002-22.2021.4.02.0000.")
+    assert sorted(fields.flags(two)) == ["acao_judicial", "recurso_pendente"]
+    other = _ad(source="Banco do Brasil", url="https://x.example/2", flags=["acao_judicial"])
+    assert _merged(_ad(flags=["recurso_pendente"]), other)["flags"] == ["recurso_pendente"]
+    assert _merged(_ad(flags=["acao_judicial", "recurso_pendente"]))["flags"] == ["acao_judicial", "recurso_pendente"]
+    x = _ad(flags=["acao_judicial"])
+    documents.apply(x, {"flags": ["recurso_pendente"]}, "edital")
+    assert x.flags == ["recurso_pendente"]
+
+
+def test_an_inalienability_clause_counts_until_it_is_lifted():
+    bound = "o imóvel desta matrícula acha-se gravado com as cláusulas de Inalienabilidade e impenhorabilidade."
+    assert fields.flags(bound) == ["inalienabilidade"]
+    assert fields.flags("Ônus: consta na AV.3 inalienabilidade e incomunicabilidade.") == ["inalienabilidade"]
+    assert fields.flags(bound + " AV-5: cancelamento das cláusulas restritivas.") == []
+    assert legal.warnings("doacao com as clausulas de inalienabilidade", registry=True) == ["inalienabilidade"]
+
+
+def test_a_claim_to_possession_never_stands_beside_vacant():
+    text = "A intimação ocorreu porque o interessado alegou a manutenção na posse do imóvel."
+    assert fields.flags(text) == ["posse_disputada"]
+    assert fields.flags("Cabe ao comprador promover a reintegração de posse do imóvel.") == []
+    assert "occupancy" not in _merged(_ad(flags=["posse_disputada"], occupancy="livre"))
+    assert _merged(_ad(flags=["posse_disputada"], occupancy="ocupado"))["occupancy"] == "ocupado"
+
+
+def test_an_appraisal_to_be_updated():
+    assert fields.flags("OBS.: A referida avaliação será atualizada na data do Leilão.") == ["avaliacao_atualizada"]
+    assert fields.flags("O valor do lance será atualizado na data do pagamento.") == []
+
+
+def test_seized_rights_and_a_seized_part():
+    assert fields.flags("PENHORA EM 1º GRAU DOS DIREITOS à compra do imóvel") == ["direitos"]
+    registry = ("Matrícula 1. IMÓVEL: sala 1 da Rua das Amostras, 10. R-9 penhora: fica registrada a penhora da parte "
+                "ideal correspondente a 1/3 do imóvel objeto desta matrícula.")
+    found = documents.from_matricula(registry, Listing(source="s", url="u", title="t", address="Rua das Amostras, 10"))
+    assert found["flags"] == ["fracao"]
+
+
+def test_a_tax_total_beside_another_registration_is_not_this_lots():
+    pasted = ("Espelho de IPTU cuja inscrição é nº 1.111.111-1. Inscrito na prefeitura sob o nº 2.222222-2. "
+              "Apresenta débitos de IPTU nos exercícios de 2021 a 2026, perfazendo o total de R$ 7.000,00.")
+    assert legal.foreign_amounts(pasted) == {7000.0}
+    assert fields.fill(_ad(), pasted).debt_iptu_amount is None
+    own = pasted.replace("2.222222-2", "1.111.111-1")
+    assert fields.fill(_ad(), own).debt_iptu_amount == 7000.0
+
+
+def test_old_debts_the_buyer_does_not_pay():
+    for text, both in (
+            ("sub-rogando-se os débitos fiscais e de caráter propter-rem no respectivo preço", True),
+            ("o comprador recebe o bem, sendo a compra causa originária de aquisição, desembaraçado e livre de ônus", True),
+            ("O condomínio outorgará, em favor do arrematante, quitação do débito condominial da unidade pelo produto "
+             "do leilão.", False)):
+        found = documents.debts(documents.fold(text))
+        assert found["debt_condo"] == "vendedor" and (found.get("debt_iptu") == "vendedor") == both, text
