@@ -74,7 +74,9 @@
 .lx-mark--weak:is(.lx-mark--room, .lx-mark--vacant) { border-color: var(--dnp); background: none; }
 .lx-mark--none { height: 2px; background: var(--dnp); }
 .lx-verdict { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font: 12px/1.4 var(--font-mono); white-space: nowrap; }
-.lx-verdict--weak, .lx-verdict--tight { white-space: normal; }
+.lx-verdict--weak { white-space: normal; }
+/* Too long for the column: always the words, then the amount. */
+.lx-row .lx-verdict--tight { width: min-content; white-space: normal; }
 .lx-verdict--room { color: var(--good); font-weight: 600; }
 .lx-verdict--near, .lx-verdict--vacant, .lx-verdict--tight, .lx-if { color: var(--near); }
 .lx-verdict--over { color: var(--over); }

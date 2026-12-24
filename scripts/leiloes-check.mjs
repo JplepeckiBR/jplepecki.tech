@@ -671,7 +671,7 @@ step('one verdict a row, in words, and an uncertain one is never green', async (
     .map((l, i) => ({ ...l, id: ids[i] }));
   const page = await visit({ url: `${PAGE}?p=tudo`, listings });
   await healthy(page, 'every verdict in a row');
-  const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+ (mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none'], ['tight', /^folga curta:\s+R\$\s?\d/, 'tight']];
+  const expected = [['room', /^folga R\$\s?\d/, 'room'], ['near', /^R\$\s?[\d,.]+\s(mil|mi) acima$/, 'near'], ['over', /^R\$\s?[\d,.]+\s(mil|mi) acima$/, 'over'], ['room', /^incerto: folga/, 'weak'], ['none', /^sem estimativa$/, 'none'], ['tight', /^folga\scurta:\s+R\$\s?\d/, 'tight']];
   for (const [i, [state, words, look]] of expected.entries()) {
     const v = row(page, ids[i]).locator('.lx-verdict');
     assert.equal(await v.count(), 1);

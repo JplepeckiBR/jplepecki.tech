@@ -64,6 +64,8 @@ def test_nothing_is_compared_on_the_first_day_or_after_a_new_reading():
 def test_a_damaged_log_entry_is_dropped():
     new = {"updated": "2027-01-11T08:40:00Z", "listings": [lot(50)]}
     assert history.update({}, new, {"since": "x", "changes": [{"id": "a"}, None, "?"]})["changes"] == []
+    for since in (None, 5, "x", "2030-01-01"):
+        assert history.update({}, new, {"since": since, "changes": None}) == {"since": "2027-01-11", "reading": history.READING, "changes": []}
 
 
 def test_the_log_keeps_eight_days_of_open_listings(tmp_path):

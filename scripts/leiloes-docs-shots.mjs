@@ -111,16 +111,21 @@ async function open(url, height, ready) {
  */
 async function shoot(name, page, target, markers, top = 0) {
   const node = page.locator(target);
+  await page.waitForTimeout(200); // styles added after opening
   await node.evaluate((el) => el.scrollIntoView({ block: 'start' }));
   const box = await node.boundingBox();
   // `top` keeps only the first pixels of a long element.
   if (top) box.height = Math.min(box.height, top);
+  // A picture is cut at the window, and markers are placed in percent of the whole: a cut one would misplace them all.
+  const tall = page.viewportSize().height;
+  if (box.y < 0 || box.y + box.height > tall) throw new Error(`${name}: ${Math.ceil(box.y + box.height)}px do not fit in a window of ${tall}px`);
   const png = await page.screenshot({ animations: 'disabled', clip: box });
   const points = [];
   for (const [key, selector, across = 1] of markers) {
     const el = node.locator(selector).first();
     const at = await el.boundingBox({ timeout: 5000 });
     if (!at) throw new Error(`${name}: nothing to mark for "${key}" (${selector})`);
+    if (at.y < box.y || at.y + 2 > box.y + box.height) throw new Error(`${name}: "${key}" is outside the picture`);
     const clamp = (v, size) => Math.min(Math.max(v, 13), size - 13);
     points.push({
       key,
@@ -139,12 +144,12 @@ await shoot('hoje', page, '.lx', [
   ['count', '[data-hoje] h1', 0.97],
   ['numbers', '.lx-stats', 0.98],
   ['row', '.lx-row__main', 0.9],
-  ['verdict', '.lx-row .lx-verdict', 0.98],
+  ['verdict', '.lx-row .lx-verdict .lx-mark', 0],
   ['tabs', '[data-nav="resumo"]', 0.98],
 ]);
 await page.context().close();
 
-page = await open(`${PAGE}?p=alto`, 480, '[data-list] .lx-row');
+page = await open(`${PAGE}?p=alto`, 900, '[data-list] .lx-row');
 await page.addStyleTag({ content: '.lx-tabs { display: none !important } .lx { min-height: 0 !important; padding-bottom: 16px !important }' });
 await shoot('explorar', page, '.lx', [
   ['search', '.lx-search', 0.97],
@@ -154,7 +159,7 @@ await shoot('explorar', page, '.lx', [
 ]);
 await page.context().close();
 
-page = await open(`${PAGE}#${id}`, 1000, '.lx-detail');
+page = await open(`${PAGE}#${id}`, 1900, '.lx-detail');
 await page.addStyleTag({ content: '.lx-detail__foot { position: static !important; margin-bottom: 0 !important } .lx { min-height: 0 !important; padding-bottom: 0 !important }' });
 await shoot('detalhe', page, '.lx', [
   ['photo', '.lx-hero-photo .lx-photo__source', 0],
@@ -168,13 +173,13 @@ await shoot('detalhe', page, '.lx', [
 ]);
 await page.context().close();
 
-page = await open(`${PAGE}?tela=ajustes`, 700, '[data-settings] input');
+page = await open(`${PAGE}?tela=ajustes`, 3200, '[data-settings] input');
 await page.addStyleTag({ content: '.lx-tabs { display: none !important }' });
 await shoot('ajustes', page, '.lx', [
   ['reno', '.lx-reno', 0.98],
   ['other', '[name="renovationPerM2"]', 0.97],
   ['default', '.lx-field small', 0.4],
-], 500);
+], 760);
 await page.context().close();
 
 await writeFile(path.join(OUT, 'shots.json'), `${JSON.stringify(shots, null, 2)}\n`);

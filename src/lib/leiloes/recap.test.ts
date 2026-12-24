@@ -24,13 +24,13 @@ test('one verdict: fits, close, above, or nothing to say', () => {
   assert.equal(at(max * 0.8).mark, 'room');
   const thin = at(max * 0.95);
   assert.equal(thin.mark, 'tight', 'less than the 11% the value is usually off by');
-  assert.match(verdictText(thin, 'pt'), /^folga curta: R\$/);
+  assert.match(verdictText(thin, 'pt'), /^folga\scurta: R\$/);
   assert.equal(at(max * 1.05).mark, 'near');
   assert.equal(at(max * 1.3).mark, 'over');
   assert.equal(at(100, { market: undefined }).mark, 'none');
   const weak = at(max / 2, { flags: ['area_divergente'] });
   assert.equal(weak.weak, true);
-  assert.match(verdictText(weak, 'pt'), /^incerto: folga R\$ \d+ mil$/);
+  assert.match(verdictText(weak, 'pt'), /^incerto: folga R\$\s\d+\smil$/);
 });
 
 test('short money never says 1.000 mil', () => {

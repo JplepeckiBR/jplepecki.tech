@@ -89,9 +89,14 @@ def update(old: dict, new: dict, log: dict) -> dict:
     today = now[:10]
     first = (date.fromisoformat(today) - timedelta(days=KEEP - 1)).isoformat()
     open_now = {r["id"]: r for r in new["listings"]}
-    since = log.get("since", today)
+    # A damaged log starts over; failing here would leave it in place and fail every day after.
+    try:
+        since = min(date.fromisoformat(log.get("since", today)).isoformat(), today)
+    except (TypeError, ValueError):
+        since = today
+    told = log.get("changes")
     # The first day only sets the starting point: its differences include corrections of our own.
-    kept = [c for c in log.get("changes", []) if isinstance(c, dict) and str(c.get("date", "")) >= first
+    kept = [c for c in (told if isinstance(told, list) else []) if isinstance(c, dict) and str(c.get("date", "")) >= first
             and str(c.get("date", "")) > since and c.get("id") in open_now]
     if today > since and log.get("reading", 1) == READING and old.get("listings") and old.get("updated"):
         before = local(old["updated"])
