@@ -207,6 +207,9 @@ function type(item: Item, c: DetailContext): Value[] {
   ];
 }
 
+/** A flag in words. In a sale in phases the date shown is not always the earliest, so the text does not say which one holds. */
+const warning = (flag: string, item: Item, lang: Lang): string => (flag === 'data_divergente' && item.phase ? t(lang, 'phaseDatesDiffer') : flagText(flag, lang));
+
 /** When a phase of a direct sale is on: "de 05/01/2027 até 07/01/2027". */
 function span({ start, date }: { start?: string; date?: string }, lang: Lang): string {
   if (start && date) return t(lang, 'phaseSpan', { a: fmt.day(start, lang), b: fmt.day(date, lang) });
@@ -382,9 +385,9 @@ function debts(item: Item, c: DetailContext): Value[] {
   const iptu = debt(d.iptu, d.iptu_amount);
   const condo = debt(d.condo, d.condo_amount);
   // The estimate words every listing flag already; adding the flag labels would say each twice.
-  const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => flagText(f, lang)).filter(Boolean);
+  const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => warning(f, item, lang)).filter(Boolean);
   // These two do not lower the maximum bid, so the estimate does not list them.
-  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada'] as const) if (l.flags?.includes(f)) warnings.push(flagText(f, lang));
+  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada'] as const) if (l.flags?.includes(f)) warnings.push(warning(f, item, lang));
   return [
     h('h3', {}, term('onus', lang, t(lang, 'debtsTitle'))),
     iptu || condo
@@ -529,7 +532,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
-  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => (f === 'data_divergente' && item.phase ? t(lang, 'phaseDatesDiffer') : flagText(f, lang)))].filter((x): x is string => !!x);
+  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => warning(f, item, lang))].filter((x): x is string => !!x);
 
   const save = round('save', t(lang, 'save'), () => paintSave(c.onSave()));
   const paintSave = (on: boolean) => {
