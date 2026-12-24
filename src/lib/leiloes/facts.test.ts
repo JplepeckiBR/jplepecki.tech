@@ -16,12 +16,12 @@ test('a card counts only what is known', () => {
 
 test('the property screen says each known fact with its unit, and nothing else', () => {
   assert.deepEqual(facts(flat({}), 'pt'), []);
-  const all = flat({ bathrooms: 2, floor: '4º pavimento', built: 1972, apparent_age: 40, condo_fee: 2145, iptu: 3796 });
+  const all = flat({ bathrooms: 2, floor: '4º pavimento', storeys: 12, built: 1972, apparent_age: 40, condo_fee: 2145, iptu: 3796 });
   assert.deepEqual(facts(all, 'pt').map(([, v, label]) => `${label}: ${plain(v)}`), [
-    'Banheiros: 2', 'Andar: 4º pavimento', 'Ano de construção: 1972', 'Idade aparente: 40 anos',
+    'Banheiros: 2', 'Andar: 4º pavimento', 'Andares do prédio: 12', 'Ano de construção: 1972', 'Idade aparente: 40 anos',
     'Taxa de condomínio: R$ 2.145 por mês', 'IPTU: R$ 3.796 por ano',
   ]);
-  assert.deepEqual(facts(all, 'en').map(([, v]) => plain(v)), ['2', 'level 4', '1972', '40 years', 'R$2,145 a month', 'R$3,796 a year']);
+  assert.deepEqual(facts(all, 'en').map(([, v]) => plain(v)), ['2', 'level 4', '12', '1972', '40 years', 'R$2,145 a month', 'R$3,796 a year']);
 });
 
 test('a floor in words the page does not know is left out in English', () => {

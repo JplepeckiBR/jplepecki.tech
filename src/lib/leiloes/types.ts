@@ -50,6 +50,8 @@ export interface Listing {
   floor?: string;
   /** Year of construction. `origin.built` is 'predio' when another listing in the building told it. */
   built?: number;
+  /** Of the building, from the city's survey. */
+  storeys?: number;
   /** Years, as a valuation judged by looks. */
   apparent_age?: number;
   /** Reais a month. */

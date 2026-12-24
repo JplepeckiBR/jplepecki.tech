@@ -24,9 +24,10 @@ export const COUNT_ICONS: Record<Count, string[]> = {
   parking: ['M3 17.500v-5l2.500-6h13l2.500 6v5Z', 'M3 12.500h18', 'M5.500 17.500V20M18.500 17.500V20', 'M6.500 15h1.500M16 15h1.500'],
 };
 
-export const FACT_LABELS: Record<'bathrooms' | 'floor' | 'built' | 'apparent_age' | 'condo_fee' | 'iptu', Record<Lang, string>> = {
+export const FACT_LABELS: Record<'bathrooms' | 'floor' | 'storeys' | 'built' | 'apparent_age' | 'condo_fee' | 'iptu', Record<Lang, string>> = {
   bathrooms: { pt: 'Banheiros', en: 'Bathrooms' },
   floor: { pt: 'Andar', en: 'Floor' },
+  storeys: { pt: 'Andares do prédio', en: 'Storeys in the building' },
   built: { pt: 'Ano de construção', en: 'Year built' },
   apparent_age: { pt: 'Idade aparente', en: 'Age by its looks' },
   condo_fee: { pt: 'Taxa de condomínio', en: 'Condo fee' },
@@ -48,6 +49,7 @@ export function facts(l: Listing, lang: Lang): [keyof typeof FACT_LABELS, string
   const text: Record<keyof typeof FACT_LABELS, string> = {
     bathrooms: l.bathrooms ? number(l.bathrooms, lang) : '',
     floor: floorText(l.floor, lang),
+    storeys: l.storeys ? number(l.storeys, lang) : '',
     built: l.built ? String(l.built) : '', // a year takes no thousands separator
     apparent_age: age ? { pt: `${age} ${age === 1 ? 'ano' : 'anos'}`, en: `${age} ${age === 1 ? 'year' : 'years'}` }[lang] : '',
     condo_fee: a({ pt: 'por mês', en: 'a month' }, l.condo_fee),

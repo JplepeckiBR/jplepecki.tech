@@ -535,7 +535,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
   ].filter(Boolean).join(' · ');
   const summary = [
     (l.neighbourhood || l.city) && t(lang, `kind_${l.kind}`), item.area && fmt.area(item.area, lang),
-    ...counts(l, lang).map((c) => c.label),
+    ...counts(l, lang).map((c) => c.label.replace(/ /g, '\u00a0')),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
   const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => warning(f, item, lang))].filter((x): x is string => !!x);
