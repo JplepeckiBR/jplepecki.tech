@@ -1,19 +1,24 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** finish `leiloes/add-accuracy2` (contains PR 28, which is on hold), have it reviewed, merge it into main, and run `leiloes-refresh`. Nothing from it is live yet.
-
-Order from here: accuracy fix, market value (item 14), redesign with settings (15 and 13), video on the new layout (12), audit (8).
+**Next step if this stops:** refresh 51518677305 started 24 Dec, 05:33 UTC, on the accuracy fixes (PR 28). When it ends, compare the new data with the old for lost listings, debts, appraisals and registry offices, and check the live page. Then review and merge `leiloes/add-warnings`, film the video, and finish the audit on `leiloes/add-audit`.
 
 | # | Item | State | Session |
 |---|---|---|---|
 | 1 to 5, 9 | Appraisal, matrícula, presets, maximum bid, icons | live (PRs 21, 23, 24) | this one |
-| 10, 11 | More sites, photos with their source | live since the refresh of 24 Dec, 03:31 UTC (PR 25) | round 3 |
-| | Accuracy fixes | second review round; two reviews rejected the first versions | this one |
-| 14 | Market value | starting | redesign |
-| 13, 15 | Settings and redesign | after 14; status in `apps/leiloes/docs/redesign.md` | redesign |
-| 6, 12 | Demo video | scripts merged (PR 26); waits for the redesign | round 3 |
-| 8 | Audit in Portuguese and English | draft on `leiloes/add-audit`; final numbers last | this one |
+| 10, 11 | More sites, photos with their source | live (PR 25) | round 3 |
+| | Accuracy fixes | merged (PR 28); in the data after the running refresh | this one |
+| 14 | Market value | code live (PR 30); new values after the running refresh | redesign |
+| 13, 15 | Settings and redesign | live (PRs 32, 35, 36, 37) | redesign |
+| 17 | Previews; Hoje ranked by the buyer's profile | previews live (PR 33); ranking handed to the redesign session | redesign |
+| | Legal warnings read from the notices | in progress on `leiloes/add-warnings` | this one |
+| 18 | Photo pipeline | started | photos |
+| 6, 12 | Demo video | rehearsed on the new layout; waits for the refresh | round 3 |
+| 8 | Audit in Portuguese and English | draft on `leiloes/add-audit`; final numbers after the refresh | this one |
 | 7 | Everything on GitHub | continuous | all |
+
+## Read this first
+
+**None of the 9 properties that fit the maximum bid survived a full reading of the notice** (24 Dec, data with the accuracy fixes): 3 were wrong and 6 doubtful. The causes were occupancy, appeals, part shares, clauses on the matrícula and an appraisal still to be updated. All 9 stop fitting if occupied. The reading was done by AI and is not legal advice. The page now says it is only a first calculation, and shows "cabe se vazio" and "folga curta" in amber.
 
 ## Decisions
 
@@ -25,13 +30,15 @@ Order from here: accuracy fix, market value (item 14), redesign with settings (1
 - Closed cards never write the sale type, so rounds read "1ª data" and a court's appraisal reads "Avaliação do processo".
 
 - A building's own sales set its price even when far below the neighbourhood. The rule that ignored them predicted 2.18 times what was paid, against 0.93 without it.
+- An offer open today leads over a later, more expensive round.
+- When occupancy is unknown and a property fits only if vacant, it is not green.
 - A sale type is filled only from evidence about the lot itself; otherwise it stays unknown.
 
 ## Known problems
 
 - Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings expire after 14 days.
-- Accuracy, measured on 151 auctioneer listings: 3.2% of values wrong, 4.3% missing; dates and rounds 12% wrong. New sites: 5% and 4%, dates half wrong. Fixes are in `leiloes/add-accuracy2`.
-- About ten properties appear twice since the new sites were added. The fix is in the same branch.
+- Accuracy, measured on 151 auctioneer listings: 3.2% of values wrong, 4.3% missing; dates and rounds 12% wrong. New sites: 5% and 4%, dates half wrong. Measured before PR 28; not measured again yet.
+- About ten properties appeared twice after the new sites were added. PR 28 merges them; to be confirmed on the new data. One more pair is known and in progress.
 - "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
 - No scheduled run has been seen yet. The first is due 24 Dec, 08:40 UTC.
 
@@ -43,6 +50,7 @@ Order from here: accuracy fix, market value (item 14), redesign with settings (1
 ## Questions for JP
 
 - Renovation at R$ 1,200/m² decides most results: at R$ 800 Top picks goes from 5 to 24, at R$ 600 to 59. What do a simple and a full renovation really cost?
+- The page says "cabem no seu lance máximo", as the brief asks. After the check above, would "passam na primeira conta" be more honest?
 - Do you have an RI Digital account to test one real order? Nothing after the login was tested.
 
 ---

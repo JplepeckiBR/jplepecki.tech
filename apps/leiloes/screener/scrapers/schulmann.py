@@ -19,6 +19,19 @@ TYPES = ("leiloes-judiciais", "leiloes-extrajudiciais", "leiloes-online", "leilo
 _ROUND = re.compile(r"(\d)º Data.{0,60}?Término:\s*(\d\d/\d\d/\d{4})\s*(\d\d:\d\d)\s*A partir de\s*R\$\s*([\d.,]+)")
 
 
+_MONTHS = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+           "novembro", "dezembro")
+_FIRST = re.compile(r"no dia (\d{1,2})[^,]{0,40}? de (\w+) de (\d{4}), das (\d\d:\d\d) horas as (\d\d:\d\d)")
+
+
+def _first_date(notice: str) -> str:
+    """When the first round the notice announces closes, or ""."""
+    m = _FIRST.search(text.norm(notice))
+    if not m or m.group(2) not in _MONTHS:
+        return ""
+    return f"{m.group(3)}-{_MONTHS.index(m.group(2)) + 1:02d}-{int(m.group(1)):02d} {m.group(5)}"
+
+
 def parse_list(html: str) -> list[dict]:
     cards = []
     for card in BeautifulSoup(html, "html.parser").select("article.labasoft_box_thumbs"):
@@ -54,6 +67,9 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     for number, (_, day, hour, price) in enumerate(rounds[:2], 1):
         setattr(x, f"date_{number}", text.date_time(f"{day} {hour}"))
         setattr(x, f"price_{number}", money_br(price))
+    # One closing time on both rounds is the whole sale's range in the header: the notice says when round 1 is.
+    if x.date_2 and x.date_1 == x.date_2:
+        x.date_1 = _first_date(notice)
     if "venda direta" in text.norm(title):
         x.direct_sale, x.sale = 1, "venda_direta"
     label = text.norm(card["label"] + " " + body.partition("visualizações")[0][-200:])

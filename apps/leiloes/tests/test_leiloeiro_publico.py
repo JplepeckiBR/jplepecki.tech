@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from screener.scrapers.common import keep
 from screener.scrapers import leiloeiro_publico as lp
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -24,7 +25,8 @@ def test_leiloeiro_publico():
     assert (read, warning, x.closed) == (1, "", False)
     assert (x.city, x.neighbourhood, x.kind, x.complement, x.cep) == ("Cabo Frio", "Gamboa", "apartamento", "Apto 224", "28922030")
     assert x.address.startswith("RUA JORGE VEIGA, 16")
-    assert (x.price_1, x.appraisal, x.date_1, x.sale, x.direct_sale) == (430000, 430000, "2026-12-28", "venda_direta", 1)
+    assert (x.price_1, x.appraisal, x.date_1, x.sale, x.direct_sale) == (430000, 430000, "", "venda_direta", 1)
+    assert x.current_price and keep(x)  # undated, so it stays while the site lists it
     assert (x.area_total, x.modality, x.seller, x.commission) == (56.77, "judicial", "PGFN", 5)
     assert (x.matricula, x.case_number) == ("25784", "5062691-58.2021.4.02.5101")
     assert x.edital_url.endswith("edital.pdf") and len(x.photos) == 3

@@ -11,12 +11,13 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from . import fields
+from . import documents, fields
 from .dedupe import leftovers, over, price_of
 
 OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
 PAST_DAYS, PAST_MAX = 120, 3000  # finished listings kept
 KEEP_DAYS = 14  # how long a failing source's old listings stand in for it
+KEPT_DAYS = 30  # how long a value outlives the last reading of the document it came from
 UNDATED_DAYS = 45  # an auction that never states a date is taken to have happened by then
 HISTORY = 60
 COLLAPSE = 0.4  # fewer lots than this share of the last run means the scraper broke
@@ -91,13 +92,16 @@ def identify(records: list[dict], previous: list[dict], today: str) -> dict[str,
     for old in previous:
         for key in _keys(old, shared):
             index.setdefault(key, []).append(old)
+    # A record still open keeps its id before any finished one; among equals, the older one.
+    standing = {old["id"]: ("ended" in old, old.get("first_seen", today)) for old in previous}
     scores = []
     for i, record in enumerate(records):
         hits = Counter(old["id"] for key in _keys(record, shared) for old in index.get(key, []))
-        scores += [(-n, i, old_id) for old_id, n in hits.items()]
+        # Where two earlier records are now one, that is the id people are most likely to have saved.
+        scores += [(standing[old_id], -n, i, old_id) for old_id, n in hits.items()]
     by_id = {old["id"]: old for old in previous}
     found, taken, done = {}, set(by_id), set()
-    for _, i, old_id in sorted(scores):
+    for _, _, i, old_id in sorted(scores):
         if i not in done and old_id not in found:
             done.add(i)
             old = by_id[old_id]
@@ -154,13 +158,44 @@ def _reprice(record: dict, now: str) -> None:
             record["price"], record["price_round"] = price, n
 
 
+_DOCUMENT = {"edital": "edital_url", "matricula": "registry_url"}
+
+
+def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]], last: str, today: str, outdated: bool) -> None:
+    """A document that could not be read today says nothing new: keep what it said before, if it is still the
+    same file, this run got nothing for the field and it was read not too long ago. `kept` records when."""
+    for name, origin in old.get("origin", {}).items():
+        if outdated and name == "debts":
+            continue  # read under other rules, which may have said the opposite: who pays is never guessed
+        link = _DOCUMENT.get(origin)
+        url = link and old.get(link)
+        if not url or record.get(link) != url or not any((url, s["url"]) in unread for s in record["sources"]):
+            continue
+        read_on = old.get("kept", {}).get(origin) or last
+        if read_on < (date.fromisoformat(today) - timedelta(days=KEPT_DAYS)).isoformat():
+            continue
+        if name == "debts" or name.startswith("debt_"):
+            key = name.removeprefix("debt_")
+            gone = {k: v for k, v in old.get("debts", {}).items()
+                    if (name == "debts" or k == key) and k not in record.get("debts", {})}
+            if not gone:
+                continue
+            record["debts"] = record.get("debts", {}) | gone
+        elif name in old and name not in record:
+            record[name] = old[name]
+        else:
+            continue
+        record["origin"] = record.get("origin", {}) | {name: origin}
+        record["kept"] = record.get("kept", {}) | {origin: read_on}
+
+
 def _ended(record: dict, today: str) -> str:
     dates = [r["date"][:10] for r in record.get("rounds", []) if r.get("date")]
     return max(dates) if dates and max(dates) < today else today
 
 
 def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dict[str, dict],
-             now: str) -> tuple[list[dict], list[dict]]:
+             now: str, unread: set[tuple[str, str]] | None = None) -> tuple[list[dict], list[dict]]:
     """Join today's records with the previous run's. status is {source: {ok, count, note}}, already judged."""
     today = now[:10]
     was_open, was_past = read(folder, OPEN).get("listings", []), read(folder, PAST).get("listings", [])
@@ -178,6 +213,11 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
     fresh = opened + finished
     found = identify(fresh, was_open + [r for r in was_past if r["id"] not in {o["id"] for o in was_open}], today)
     open_ids = {r["id"] for r in was_open}
+    last = read(folder, COVERAGE).get("updated", "")[:10] or today
+    outdated = read(folder, COVERAGE).get("rules") != documents.VERSION
+    for record in opened:
+        if old := found.get(record["id"]):
+            _keep_unread(record, old, unread or set(), last, today, outdated)
     for record in opened:
         old = found.get(record["id"])
         if not old or record["id"] not in open_ids:
@@ -235,7 +275,7 @@ def coverage(opened: list[dict], past: list[dict], status: dict[str, dict], merg
                         "fill": fill_rates(own)})
     run = {"updated": updated, "listings": len(opened), "past": len(past), "merged": merged,
            "sources": {s["name"]: s["count"] for s in sources}, "fill": fill_rates(opened)}
-    return {"updated": updated, "listings": len(opened), "past": len(past), "merged": merged,
+    return {"updated": updated, "rules": documents.VERSION, "listings": len(opened), "past": len(past), "merged": merged,
             "fill": run["fill"], "sources": sources,
             "history": (before.get("history", []) + [run])[-HISTORY:]}
 

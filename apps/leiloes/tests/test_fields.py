@@ -1,7 +1,7 @@
 """Snippets follow real ad wording. Names and registry numbers are invented."""
 import pytest
 
-from screener import fields, geo, text
+from screener import documents, fields, geo, text
 from screener.models import Listing
 
 
@@ -221,3 +221,129 @@ def test_cartorio_wordings(text, found):
 
 def test_matricula_after_an_abbreviated_number_sign():
     assert fields.matricula("constantes na matrícula sob o n.º 19.447 do Registro de Imóveis") == "19447"
+
+
+@pytest.mark.parametrize("text", [
+    "O imóvel está sujeito a servidão pública de passagem sob galeria, com área de 259,00 m².",
+    "A área a ser locada para o Banco corresponde Área total em uso pelo BB 390 m2.",
+    "Área total permitida de construção 149,69m².",
+    "Área de utilização exclusiva de 73,02 m².",
+])
+def test_areas_that_are_not_the_property_s_size(text):
+    assert fields.areas(text) == {}
+
+
+def test_areas_of_exclusive_building_and_of_a_measured_plot():
+    assert fields.areas("com área edificada de propriedade exclusiva de 41,38 m²") == {"private": [41.38]}
+    assert fields.areas("e 30,00 m do lado esquerdo, para o lote 01, com a área de 525,00 m².") == {"land": [525.0]}
+
+
+def test_one_figure_for_ground_and_total_is_the_ground():
+    x = Listing("s", "u", "Casa", kind="casa", area_total=612.0, area_land=612.0)
+    fields.fill(x, "Terreno com 612 m².")
+    assert (x.area_total, x.area_land) == (None, 612.0)
+    x = Listing("s", "u", "Casa", kind="casa", area_total=100.0, area_land=100.0)
+    fields.fill(x, "Área construída de 100 m² em terreno de 100 m².")
+    assert x.area_total == 100.0
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("matrícula nº 93978-A do 8º Ofício", "93978-A"),
+    ("Matrícula 47.069-A Tipo Apartamento", "47069-A"),
+    ("matrícula 93978-RJ", "93978"),
+])
+def test_matricula_keeps_its_letter(text, expected):
+    assert fields.matricula(text) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("IPTU (exceto área maior) e Condomínio, serão quitados pelo Vendedor até a data do leilão.", ("vendedor",) * 2),
+    ("Os débitos de IPTU existentes até a posse serão quitados pelo banco. Eventuais débitos de Condomínios serão "
+     "quitados até a data do leilão pelo banco.", ("vendedor",) * 2),
+    ("Eventuais arrolamentos; débitos; hipotecas; e indisponibilidades se sub-rogarão no preço alcançado.",
+     ("vendedor",) * 2),
+    ("A arrematação se dará livre e desembaraçada de todos e quaisquer débitos.", ("vendedor",) * 2),
+    ("Os Débitos dos Imóveis serão abatidos do valor pago.", (None, None)),  # printed on every page of its site
+    ("Débitos anteriores A compra de bens no Comprei é causa originária de aquisição de propriedade, portanto, o "
+     "comprador recebe o bem desembaraçado e livre de ônus em registro público, conforme art. 130 do CTN.",
+     ("vendedor",) * 2),
+    ("Os débitos condominiais são de responsabilidade do arrematante. Os demais débitos se sub-rogarão no preço.",
+     ("vendedor", "comprador")),
+    ("Exceto o que o edital ressalvar, débitos se sub-rogarão no preço.", (None, None)),
+])
+def test_who_pays_the_debts(text, expected):
+    found = fields.debts(text)
+    assert (found.get("debt_iptu"), found.get("debt_condo")) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Matriculado no Cartório do 2º Ofício de Justiça (Registro de Imóveis) da Comarca de Campos dos Goytacazes, sob o nº 4.353",
+     "2º Ofício de Justiça (Registro de Imóveis) da Comarca de Campos dos Goytacazes"),
+    ("matriculado sob nº 10.621 do Serviço Notarial e de Registro de Imóveis do 3º Ofício de Macaé/RJ", "3º Ofício de Macaé/RJ"),
+    ("matrícula nº 3.402 do Serviço Notarial e Registral do 2º Ofício de Justiça de Resende/RJ.",
+     "2º Ofício de Justiça de Resende/RJ"),
+    ("IPTU: 351 Matrícula: 469293 Ofício: 9. FORMAS DE PAGAMENTO", "9º Ofício"),
+    ("Certidão do 3º Ofício de Notas.", ""),
+])
+def test_cartorio_beside_the_matricula(text, expected):
+    assert fields.cartorio(text) == expected
+
+
+@pytest.mark.parametrize("texts,expected", [
+    (("SOBRELOJA DE 17 M² NO PECHINCHA",), "comercial"),
+    (("Imóvel Comercial no Centro",), "comercial"),
+    (("Unidade no Ed. Centro Comercial Catete", "Prédio misto, com lojas no térreo"), "outro"),
+])
+def test_kind_of_shop_floors_and_mixed_buildings(texts, expected):
+    assert text.kind(*texts) == expected
+
+
+def test_a_title_giving_the_plot_does_not_hide_the_built_area():
+    x = Listing(source="s", url="https://x.example/1", title="Imóvel Comercial - Área 5.715m²", kind="comercial")
+    fields.fill(x, x.title, "Prédio Comercial - Área de terreno: 5.715 m² - Área Construída: 7.343 m²")
+    assert (x.area_land, x.area_total) == (5715, 7343)
+
+
+def test_the_owned_area_survives_an_exclusive_yard_mentioned_just_before():
+    t = "vaga na respectiva área de uso exclusivo, com área edificada de propriedade exclusiva de 41,38 m²"
+    assert fields.areas(t) == {"private": [41.38]}
+
+
+def test_a_bare_plot_keeps_its_area_and_a_measured_exclusive_area_is_the_lot():
+    x = Listing(source="s", url="https://x.example/1", title="Terreno", kind="terreno")
+    fields.fill(x, "Terreno com área de utilização exclusiva quadrada de 681,62m², medindo 28,38m pela frente. Área total 681,62 m².")
+    assert (x.area_land, x.area_total) == (681.62, 681.62)
+
+
+@pytest.mark.parametrize("raw, city, name", [
+    ("Rio De Janeiro Cartorio 8 Oficio Regis‐ Tro De Imove", "Rio de Janeiro",
+     "8º Ofício de Registro de Imóveis do Rio de Janeiro"),
+    ("Cartório Do 12O Of¿Ício De Registro De Imó- Veis Do Rio De Janeiro/Rj", "Rio de Janeiro",
+     "Cartório do 12º Ofício de Registro de Imóveis do Rio de Janeiro/RJ"),
+    ("1 Servico Registral De Imoveis Da Cidade Do Rio De", "Rio de Janeiro",
+     "1º Ofício de Registro de Imóveis do Rio de Janeiro"),
+    ("Cartorio Do 3. Oficio De Justica Da Co‐ Marca De Que", "Queimados", "3º Ofício de Justiça de Queimados"),
+    ("Cartorio Do Segundo Oficio De Justica", "Teresópolis", "Cartório do 2º Ofício de Justiça"),
+    ("Cartorio Do 13 Oficio De Justica Da Comarca De Cam", "Campos dos Goytacazes",
+     "Cartório do 13º Ofício de Justiça da Comarca de Cam"),
+    ("Oficio Unico Do Municipio De Mangaratiba", "Mangaratiba", "Ofício Único do Município de Mangaratiba"),
+    ("Servico De Registro De Imoveis Barao De Cocais", "Rio de Janeiro", ""),
+])
+def test_a_registry_name_is_tidied_and_one_from_another_state_is_dropped(raw, city, name):
+    assert fields.tidy_cartorio(raw, city) == name
+
+
+@pytest.mark.parametrize("text,condo", [
+    ("Eventuais dívidas relativas a cotas condominiais não se sub-rogam no preço.", "comprador"),
+    ("Os débitos de condomínio não serão quitados pelo vendedor.", "comprador"),
+    ("O imóvel é vendido sem sub-rogação dos débitos de condomínio no preço.", "comprador"),
+    ("Os débitos de condomínio não são de responsabilidade do vendedor.", "comprador"),
+    ("Os débitos se sub-rogam no preço, exceto os débitos de condomínio.", None),
+    ("O arrematante não arcará com débitos de condomínio.", None),
+    ("Os débitos de condomínio se sub-rogam no preço, não respondendo o arrematante.", "vendedor"),
+    ("A arrematação se dará livre de débitos de condomínio.", "vendedor"),
+])
+def test_negation_is_read_in_every_debt_rule(text, condo):
+    assert fields.debts(text).get("debt_condo") == condo
+    found = documents.debts(documents.fold(text)).get("debt_condo")
+    assert found in (condo, None)  # the notice reader may stay silent, never say the opposite

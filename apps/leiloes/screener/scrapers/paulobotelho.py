@@ -38,6 +38,7 @@ def parse_list(html: str) -> list[dict]:
     return cards
 
 
+_CASE = re.compile(r"\bProc(?:esso|\.)[^0-9]{0,40}(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})", re.I)
 _BUILT = re.compile(r"constru[ií]d[oa]s?\s+(?:um|uma)\s+(?:pr[ée]dio|casa)\s+(?:de\s+uso\s+)?residencial|"
                     r"pr[ée]dio\s+de\s+uso\s+residencial", re.I)
 
@@ -71,13 +72,15 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     description = description or lot_text(notice)
     x = Listing(source="Paulo Botelho", url=card["url"], title=card["address"], address=card["address"],
                 auctioneer="Paulo Botelho", case_number=card["case"])
+    # The list card rarely has the case; the notice names it beside the parties, as "Proc. ATOrd <number>".
+    x.case_number = x.case_number or (m.group(1) if (m := _CASE.search(notice[:6000])) else "")
     value = lambda label: money_br(m.group(1)) if (m := re.search(label + r":\s*R\$\s*([\d.,]+)", body)) else None
     x.appraisal = value("Avaliado Em")
     x.price_1 = value("Lance Inicial")
     x.date_1 = card["dates"][0] if card["dates"] else text.date_time(body.partition("Encerramento:")[2][:40])
     if "venda-direta" in card["url"]:
         x.direct_sale, x.sale = 1, "venda_direta"
-    elif len(card["dates"]) > 1:
+    if len(card["dates"]) > 1:  # a direct sale too can run in two rounds, the second at half
         x.date_2, x.price_2 = card["dates"][1], value("Lance Inicial para Segundo Leilão")
     x.modality = "judicial" if x.case_number else ""
     for a in soup.select('a[href^="/editais/"]'):
@@ -87,6 +90,9 @@ def parse_detail(html: str, card: dict) -> Listing | None:
     x.photos = photos(pictures, BASE)
     x.kind = kind(card["address"], description[:200])
     x.occupancy = text.occupancy(description)
+    # The seizure record's remarks ("... residem no local") come after the description ends.
+    if x.occupancy == "desconhecido" and text.residence(notice) == "ocupado":
+        x.occupancy = text.occupancy(description, notice)
     _house(x, description, notice)
     x.matricula = fields.matricula(description) or fields.matricula(notice[:4000])
     return complete(x, description, notice)

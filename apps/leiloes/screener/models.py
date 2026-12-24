@@ -27,6 +27,8 @@ class Listing:
     complement: str = ""  # unit, block, lot
     condo: str = ""
     cep: str = ""  # 8 digits
+    current_price: bool = False  # price_1 is the minimum asked today, as the sales platform has it; not exported
+    opens: str = ""  # the day proposals open, when a source states only that; used to flag, not exported
     bank_ref: str = ""  # the bank's own property number (Caixa's hdnimovel); used to merge, not exported
     area_private: float | None = None
     area_total: float | None = None

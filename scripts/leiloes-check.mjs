@@ -170,6 +170,7 @@ step('Hoje: how many fit, the best of them, the next auction, and a hint shown o
   const page = await visit({ ...HOME, hint: true });
   assert.match(await page.locator('[data-hoje] h1').innerText(), /Hoje há 1 imóvel que cabe no seu lance máximo/);
   assert.deepEqual(await page.locator('[data-hoje] .lx-list > li').evaluateAll((all) => all.map((li) => li.dataset.id)), ['aaaaaaaaaaaa']);
+  assert.match(await page.locator('[data-hoje]').innerText(), /só a primeira conta/);
   assert.equal(await page.locator('.lx-stat').count(), 3);
   assert.match(await page.locator('.lx-next').innerText(), /Próximo leilão[\s\S]*Leblon[\s\S]*10 jan, 11h/);
   await page.locator('.lx-hint button').click();
@@ -510,7 +511,36 @@ step('unknown occupancy: a listing that fits only if vacant is not green, and sa
   const vacant = await at(between);
   assert.equal(await mark(vacant), 'room');
   assert.equal(await vacant.locator('[data-occupied]').count(), 0, 'stated vacant');
+  assert.match(await unknown.locator('[data-check]').innerText(), /Confira antes[\s\S]*Se está ocupado/);
+  assert.doesNotMatch(await vacant.locator('[data-check]').innerText(), /Se está ocupado/);
+  const thin = await at(Math.round((await figure(vacant, 'max')) * 0.98));
+  assert.equal(await mark(thin), 'tight', 'less room than the value is usually off by');
+  const price = Math.round((await figure(vacant, 'max')) * 0.98);
+  const home = await visit({ ...HOME, listings: [one({ price, rounds: [{ n: 1, date: '2099-01-10 11:00', min: price }] })] });
+  assert.equal(await home.locator('[data-hoje] h1 .lx-if').count(), 1, 'no green count when nothing fits with room to spare');
+  await home.context().close();
+  const over = await at(max * 2);
+  assert.equal(await over.locator('[data-check]').isVisible(), false, 'nothing to check on what does not fit');
+  await Promise.all([thin, over].map((page) => page.context().close()));
   await Promise.all([cheap, unknown, vacant].map((page) => page.context().close()));
+});
+
+step('legal warnings: in words, lower the maximum when they should, and a new one does not break the page', async () => {
+  const read = async (flags) => {
+    const page = await property(one({ flags }));
+    const max = Number(await page.locator('[data-max]').getAttribute('data-max'));
+    const tags = (await page.locator('.lx-tags').allInnerTexts()).join(' ');
+    await page.context().close();
+    return { max, tags };
+  };
+  const [plain, appeal, clause, claim, update, unknown] = await Promise.all([[], ['recurso_pendente'], ['inalienabilidade'], ['posse_disputada'], ['avaliacao_atualizada'], ['ainda_nao_existe']].map(read));
+  for (const [found, words] of [[appeal, /recurso pendente/], [clause, /inalienabilidade/], [claim, /diz ter a posse/]]) {
+    assert.match(found.tags, words);
+    assert.ok(found.max < plain.max);
+  }
+  assert.match(update.tags, /lance mínimo pode mudar/);
+  assert.equal(update.max, plain.max);
+  assert.deepEqual(unknown, plain);
 });
 
 step('one verdict a row, in words, and an uncertain one is never green', async () => {

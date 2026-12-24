@@ -28,6 +28,10 @@ depois da próxima atualização dos dados, conferir no ar os valores de mercado
   vale bem menos para quem compra. Se a ocupação não é informada e o mínimo só cabe com o imóvel vazio, o sinal é meia
   bolinha âmbar, não verde; a tela do imóvel mostra o máximo se estiver ocupado, e Hoje e Resumo dizem quantos dependem
   disso. Verde fica para o que cabe dos dois jeitos ou é declarado vazio. A conta é a mesma, refeita com `ocupado`.
+- **"Folga curta"** e **"Confira antes de dar lance"** (decisão de produto, JP pode mudar): uma leitura dos editais completos dos
+  9 imóveis que cabiam em 24/12/2026 não confirmou nenhum: 3 errados e 6 duvidosos (ocupação, recursos, parte ideal,
+  cláusulas, avaliação que muda). Por isso: folga menor que o erro comum do valor (`valuation.err`) não é verde; todo imóvel
+  que cabe traz a lista do que conferir; e Hoje diz que é só a primeira conta. O título pedido no plano ficou como estava.
 - **"Hoje há N imóveis"** conta o estado todo, com confiança média ou alta: é a busca "Melhores negócios". Se nenhum
   cabe, a tela diz isso e mostra os mais perto de caber.
 - "Top picks" virou "Melhores negócios" e "Flip rápido", "Revenda rápida". Os endereços (`?p=top`, `?p=flip`) não mudaram.

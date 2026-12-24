@@ -323,3 +323,206 @@ def test_one_mistyped_detail_does_not_split_a_property(one, other, merged):
     same = dict(city="Rio de Janeiro", price_1=298400.0, direct_sale=1)
     records, _ = dedupe([listing("LeilãoVip", **one, **same), listing("D1Lance", **other, **same)], NOW)
     assert len(records) == merged
+
+
+def test_terms_of_sale_all_come_from_the_offer_with_the_soonest_round():
+    street = "Avenida das Amostras, 3555, Loja 101"
+    a = listing("Rafael Coutinho", street, matricula="1000", appraisal=600_000, modality="extrajudicial",
+                price_1=600_000, price_2=450_000, date_1="2026-12-14 08:00", date_2="2027-01-14 08:00")
+    b = listing("Grupo Lance", street, matricula="1000", price_1=600_000, price_2=300_000,
+                date_1="2026-12-28 08:00", date_2="2027-01-27 08:00")
+    [record], _ = dedupe([a, b], NOW)
+    assert record["rounds"] == [{"n": 1, "date": "2026-12-28 08:00", "min": 600_000},
+                                {"n": 2, "date": "2027-01-27 08:00", "min": 450_000}]
+    assert (record["price"], record["price_round"]) == (450_000, 2)
+    assert (record["appraisal"], record["modality"]) == (600_000, "extrajudicial")  # from the same sale
+    assert record["sources"][0]["name"] == "Grupo Lance"
+    assert "data_divergente" in record["flags"]
+
+
+def test_two_court_cases_on_one_matricula_are_one_property_with_one_cases_terms():
+    street = "Rua das Amostras, 79"
+    late = listing("Paulo Botelho", street, matricula="2000", appraisal=4_500_000,
+                   case_number="0101631-25.2017.5.01.0038", price_1=4_500_000, price_2=2_250_000,
+                   date_1="2027-02-22 11:00", date_2="2027-02-23 11:00")
+    soon = listing("MV Leilões", street, matricula="2000", appraisal=4_500_000,
+                   case_number="0100513-88.2023.5.01.0010", price_1=4_500_000, price_2=1_800_000,
+                   date_1="2027-02-15 11:00", date_2="2027-02-16 11:00")
+    [record], _ = dedupe([late, soon], NOW)
+    assert record["case_number"] == soon.case_number and record["price"] == 1_800_000
+    assert record["sources"][0]["name"] == "MV Leilões"
+
+
+def test_same_price_twins_under_two_court_cases_are_not_excused_from_the_case_rule():
+    kw = {"matricula": "", "price_1": 300_000.0, "date_1": "2027-01-10 10:00", "area_private": 60.0}
+    a = listing("Portella Leilões", "Rua das Amostras, 10", case_number="0101631-25.2017.5.01.0038", **kw)
+    b = listing("Rymer Leilões", "Rua das Amostras, 12", case_number="0100513-88.2023.5.01.0010",
+                **(kw | {"matricula": "3000"}))
+    a.matricula = "3000"
+    assert sizes(a, b) == [1, 1]  # another case, and the house number differs
+    b.address = a.address
+    assert sizes(a, b) == [2]  # the same matrícula at one address is still one property
+    a.matricula = b.matricula = ""
+    assert sizes(a, b) == [1, 1]
+
+
+def test_a_lot_of_several_units_does_not_take_one_unit_s_appraisal_or_area():
+    x = listing("Leilão Brasil", "Rua das Amostras, 37", title="Salas comerciais no Rio de Janeiro/RJ",
+                appraisal=308_000, price_1=2_521_000, price_2=1_260_500, date_1="2027-01-10 10:00", area_total=300)
+    [record], _ = dedupe([x], NOW)
+    assert "appraisal" not in record and "area_total" not in record
+    assert record["price"] == 1_260_500
+
+
+def test_kind_of_a_two_storey_home_and_of_a_building_on_land():
+    home = listing("Rafael Coutinho", "Rua das Amostras, 66", kind="comercial",
+                   description="Prédio de dois pavimentos composto por sala, quatro quartos e cozinha.")
+    built = listing("Rymer Leilões", "Rua das Amostras, 330", kind="terreno",
+                    title="Imóvel com 1.136m² de terreno e 642m² de área construída")
+    records, _ = dedupe([home, built], NOW)
+    assert sorted(r["kind"] for r in records) == ["casa", "outro"]
+
+
+def test_the_sale_s_own_auctioneer_and_notice_go_with_its_terms():
+    street = "Rua das Amostras, 79"
+    late = listing("Paulo Botelho", street, matricula="2000", auctioneer="Botelho", debt_iptu="comprador",
+                   edital_url="https://late.example/e", case_number="0101631-25.2017.5.01.0038",
+                   price_1=4_500_000, price_2=2_250_000, date_1="2027-02-22 11:00", date_2="2027-02-23 11:00",
+                   description="apartamento", appraisal=4_500_000, bedrooms=2)
+    soon = listing("MV Leilões", street, matricula="2000", auctioneer="Kahn", edital_url="https://soon.example/e",
+                   case_number="0100513-88.2023.5.01.0010", price_1=4_500_000, price_2=1_800_000,
+                   date_1="2027-02-15 11:00", date_2="2027-02-16 11:00")
+    [record], _ = dedupe([late, soon], NOW)
+    assert (record["auctioneer"], record["edital_url"]) == ("Kahn", "https://soon.example/e")
+    assert "debts" not in record
+
+
+def test_of_ads_for_the_very_same_sale_the_one_with_the_valuation_is_shown():
+    terms = dict(price_1=130_000, price_2=65_000, date_1="2027-02-16 13:00", date_2="2027-02-18 13:00", matricula="3000")
+    [record], _ = dedupe([listing("Silas e Antunes", "Rua das Amostras, 740", **terms),
+                          listing("Sindicato", "Rua das Amostras, 740", appraisal=130_000, **terms)], NOW)
+    assert record["appraisal"] == 130_000
+
+
+def _broker(source, number="1", **kw):
+    return listing(source, "Rua das Amostras, 134", city="Rio de Janeiro", kind="comercial", **kw)
+
+
+def _pgfn(**kw):
+    return _broker("Leiloeiro Público", direct_sale=1, price_1=27_500.5, date_1="2026-12-28", **kw)
+
+
+def _other(**kw):
+    return _broker("Rafael Coutinho", price_1=55_001, price_2=27_500.5, date_1="2027-01-04 08:00",
+                   date_2="2027-02-04 08:00", **kw)
+
+
+def test_one_direct_sale_at_two_brokers_is_one_record_with_both_deadlines():
+    [record], _ = dedupe([_pgfn(complement="Sala 1322"), _other(complement="Sala 1322")], NOW)
+    assert sorted(s["date_1"] for s in record["sources"]) == ["2026-12-28", "2027-01-04 08:00"]
+    assert "data_divergente" in record["flags"]
+
+
+def test_the_matricula_and_price_join_direct_sales_whose_areas_or_unit_letters_differ():
+    a = _pgfn(complement="Loja 207-B", matricula="269064", area_total=480)
+    b = _other(complement="Loja 207", matricula="269064", area_total=841)
+    assert len(dedupe([a, b], NOW)[0]) == 1
+
+
+@pytest.mark.parametrize("one, two", [
+    ({"complement": "Loja 313"}, {"complement": "Loja 314", "matricula": "12814"}),
+    ({"complement": "Loja A"}, {"complement": "Loja B"}),
+    ({"complement": "Sala 1322"}, {}),
+    ({"matricula": "1"}, {"matricula": "2"}),
+    ({"case_number": "0101631-25.2017.5.01.0038"}, {"case_number": "0100513-88.2023.5.01.0010"}),
+])
+def test_direct_sales_stay_apart_without_the_same_unit_matricula_and_case(one, two):
+    assert len(dedupe([_pgfn(**one), _other(**two)], NOW)[0]) == 2
+
+
+def test_a_cent_apart_is_another_sale():
+    a, b = _pgfn(complement="Sala 1"), _other(complement="Sala 1")
+    b.price_2 = 27_500.51
+    assert len(dedupe([a, b], NOW)[0]) == 2
+
+
+@pytest.mark.parametrize("one, two", [
+    ("Vaga 12", "Vaga 13"), ("Grupo 301", "Grupo 302"), ("Sobreloja 201", "Sobreloja 202"), ("Box 5", "Box 6"),
+    ("Salas 301", "Salas 302"), ("Sala 101", "Loja 101"), ("Fundos", "Frente"), ("Sobreloja A", "Sobreloja B"),
+    ("Quiosque 1", "Quiosque 2"), ("Loja I", "Loja J"), ("Galpão 1", "Galpão 2"), ("Salas 301 e 302", ""),
+])
+def test_an_address_joins_direct_sales_only_when_both_name_the_same_units(one, two):
+    assert len(dedupe([_pgfn(complement=one), _other(complement=two)], NOW)[0]) == 2
+
+
+def test_a_building_name_and_neighbourhood_are_understood():
+    a = _pgfn(complement="Sala 1322, Condomínio Edifício Rio Paraná", neighbourhood="Centro")
+    assert len(dedupe([a, _other(complement="Sala 1322", neighbourhood="Centro")], NOW)[0]) == 1
+
+
+def test_the_higher_minimum_stands_when_ads_of_one_sale_differ():
+    stated = listing("Rafael Coutinho", "Rua das Amostras, 1", price_1=600_000, price_2=450_000,
+                     date_1="2027-02-01 10:00", date_2="2027-03-01 10:00", matricula="7")
+    computed = listing("Grupo Lance", "Rua das Amostras, 1", price_1=600_000, price_2=300_000,
+                       date_1="2027-01-28 08:00", date_2="2027-02-27 08:00", matricula="7", modality="judicial")
+    [record], _ = dedupe([stated, computed], NOW)
+    assert [r["min"] for r in record["rounds"]] == [600_000, 450_000] and record["price"] == 450_000
+    assert "preco_divergente" in record["flags"] and record["modality"] == "judicial"
+    assert record["sources"][0]["price_2"] == 300_000  # each ad still shows its own figure
+
+
+def test_modality_and_appraisal_come_from_the_same_sale_only():
+    terms = dict(price_1=100_000, date_1="2027-02-01 10:00", matricula="7")
+    lead = listing("Silas e Antunes", "Rua das Amostras, 1", case_number="0101631-25.2017.5.01.0038", **terms)
+    other = listing("Sindicato", "Rua das Amostras, 1", case_number="0100513-88.2023.5.01.0010", matricula="7",
+                    price_1=100_000, date_1="2027-03-01 10:00", appraisal=200_000, modality="judicial")
+    [record], _ = dedupe([lead, other], NOW)
+    assert "appraisal" not in record and "modality" not in record
+
+
+def test_an_opening_day_at_one_broker_and_a_deadline_at_another_are_flagged():
+    a = _pgfn(complement="Sala 1")
+    b = _broker("Portella Leilões", complement="Sala 1", direct_sale=1, price_1=27_500.5, opens="2027-01-01")
+    [record], _ = dedupe([a, b], NOW)
+    assert "data_divergente" in record["flags"]
+
+
+def test_the_platform_s_price_of_today_outranks_a_lower_later_round():
+    today = _broker("Leiloeiro Público", direct_sale=1, current_price=True, price_1=90_000, matricula="8")
+    auction = _broker("Rafael Coutinho", price_1=100_000, price_2=50_000, date_1="2027-01-04 08:00",
+                      date_2="2027-02-04 08:00", matricula="8")
+    [record], _ = dedupe([today, auction], NOW)
+    assert record["price"] == 90_000 and "preco_divergente" in record["flags"]
+    assert [r["date"] for r in record["rounds"]] == ["2027-01-04 08:00", "2027-02-04 08:00"]
+
+
+def test_a_broker_s_date_is_shown_over_the_platform_s_undated_price():
+    today = _broker("Leiloeiro Público", direct_sale=1, current_price=True, price_1=50_000, matricula="8")
+    broker = _broker("Rafael Coutinho", direct_sale=1, price_1=50_000, date_1="2027-01-04 08:00", matricula="8")
+    [record], _ = dedupe([today, broker], NOW)
+    assert record["rounds"] == [{"n": 1, "date": "2027-01-04 08:00", "min": 50_000}]
+
+
+def test_ads_of_different_court_cases_never_lend_an_undated_ad_their_case():
+    a = _broker("MV Leilões", price_1=50_000, date_1="2027-02-15 11:00", matricula="8")
+    b, c = (_broker("Paulo Botelho", price_1=50_000, date_1="2027-02-22 11:00", matricula="8", url=f"u{n}",
+                    case_number=f"000000{n}-44.2014.5.01.0030", debt_iptu="comprador") for n in (1, 2))
+    records, _ = dedupe([a, b, c], NOW)
+    [shown] = [r for r in records if any(s["name"] == "MV Leilões" for s in r["sources"])]
+    if len(shown["sources"]) == 3:
+        assert "case_number" not in shown and "debts" not in shown
+
+
+def test_a_clean_picture_goes_before_one_under_a_banner():
+    banner = _broker("Rafael Coutinho", price_1=50_000, matricula="8", photos=["https://www.rafaelcoutinho.lel.br/a.jpg"])
+    clean = _broker("Grupo Lance", price_1=50_000, matricula="8", photos=["https://cdn.grupolance.com.br/b.jpg"])
+    [record], _ = dedupe([banner, clean], NOW)
+    assert record["photos"] == ["https://cdn.grupolance.com.br/b.jpg", "https://www.rafaelcoutinho.lel.br/a.jpg"]
+
+
+def test_a_price_copied_as_appraisal_does_not_hide_the_stated_one():
+    lead = _broker("Leiloeiro Público", price_1=300_000, date_1="2027-01-04 08:00", matricula="8")
+    stated = _broker("Rymer Leilões", price_1=300_000, appraisal=400_000, matricula="8")
+    copied = _broker("Portella Leilões", price_1=300_000, appraisal=300_000, matricula="8")
+    [record], _ = dedupe([lead, stated, copied], NOW)
+    assert record["appraisal"] == 400_000 and "preco_divergente" in record["flags"]

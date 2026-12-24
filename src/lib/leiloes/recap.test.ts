@@ -20,7 +20,10 @@ const ctx: Context = { estimate: (i) => estimate(i.listing, DEFAULTS), isSaved: 
 test('one verdict: fits, close, above, or nothing to say', () => {
   const at = (price: number, over: Partial<Listing> = {}) => { const l = make('a', { price, rounds: undefined, ...over }).listing; return verdict(l, estimate(l, DEFAULTS)); };
   const max = estimate(make('a').listing, DEFAULTS)!.maxBid;
-  assert.equal(at(max - 50_000).mark, 'room');
+  assert.equal(at(max * 0.8).mark, 'room');
+  const thin = at(max * 0.95);
+  assert.equal(thin.mark, 'tight', 'less than the 11% the value is usually off by');
+  assert.match(verdictText(thin, 'pt'), /^folga curta: R\$/);
   assert.equal(at(max * 1.05).mark, 'near');
   assert.equal(at(max * 1.3).mark, 'over');
   assert.equal(at(100, { market: undefined }).mark, 'none');

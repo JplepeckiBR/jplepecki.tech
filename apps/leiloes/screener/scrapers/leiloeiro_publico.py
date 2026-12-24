@@ -73,18 +73,21 @@ def parse_detail(html: str, lot: dict) -> Listing:
 
     x.appraisal = value("Valor de Avaliação")
     x.price_1 = value("Oferta Mínima")  # the current minimum; a later round's is not published
+    # Comprei's "Até <date>" is a rolling reference that stays a few days ahead, as the page itself warns: no deadline.
+    if direct and re.search(r"(?i)\bcomprei\b|refer[êe]nciais", page):
+        x.date_1, x.current_price = "", True
     status = re.search(r"Status: (.+?) Visitas", table)
     x.closed = is_closed(status.group(1) if status else lot["St"])
 
     # "Descrição:" is the lot's own text; the sales terms follow.
     said = re.search(r"\nDescrição(?: do Bem)?:\s*(.*?)\n(?:Valor de Avaliação:|Lance Mínimo:|Considerações|Acesse o)", page, re.S)
     described = " ".join(said.group(1).split()) if said else ""
-    registry = re.search(r"\nMatrícula\n([\d.]+)\s*\(Cnpj Do Cartório [\d./-]+\s+Nome Do Cartório ([^)]+)\)\s*:(.*?)"
+    registry = re.search(r"\nMatrícula\n([\d.]+(?:-?[A-Z]{1,3}\b)?)\s*\(Cnpj Do Cartório [\d./-]+\s+Nome Do Cartório ([^)]+)\)\s*:(.*?)"
                          r"\[\.\.\.\]", page, re.S)
     extract = ""
     if registry:
         x.matricula = registry.group(1).replace(".", "")
-        x.cartorio = " ".join(registry.group(2).split()).title()
+        x.cartorio = fields.tidy_cartorio(" ".join(registry.group(2).split()).title(), x.city)
         extract = " ".join(registry.group(3).replace('"', " ").split())
     visit = re.search(r"\nVisitação\n[^\n]*\(RJ\):\s*([^\n]+)", page)
     x.address = re.sub(r"\bED\.\s*", "EDIFÍCIO ", " ".join(visit.group(1).split())) if visit else described

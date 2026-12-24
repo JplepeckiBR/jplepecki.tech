@@ -24,10 +24,11 @@ from bs4 import BeautifulSoup
 
 from .http import Blocked, Missing
 from .models import Listing
+from .text import residence
 
 log = logging.getLogger(__name__)
 
-VERSION = 5  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 6  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -189,14 +190,14 @@ def select(text: str, listing: Listing) -> tuple[str | None, bool]:
         own = set(matriculas_in(block))
         if len(own) > 1:
             continue
-        if (listing.matricula and listing.matricula in own) or _mentions(block, listing):
+        if (listing.matricula and listing.matricula.split("-")[0] in own) or _mentions(block, listing):
             chosen.append((text[start:end], own))
     # A long last block can mention this unit in passing. Once one block opens with this unit, a block that
     # opens with another is that one's; a block that opens with none (an appraiser's report) stays.
     opens = [_opening_unit(block, listing) for block, _ in chosen]
     if True in opens:
         chosen = [c for c, mine in zip(chosen, opens)
-                  if mine is not False or (listing.matricula and listing.matricula in c[1])]
+                  if mine is not False or (listing.matricula and listing.matricula.split("-")[0] in c[1])]
     if not chosen or len(set().union(*(own for _, own in chosen))) > 1:
         return None, True
     return " ".join(block for block, _ in chosen), True
@@ -297,8 +298,7 @@ _BUSY = re.compile(
     rf"\b(?:encontra|encontrava|esta|estava|estando|achase|acha)\s*(?:-se )?(?:atualmente )?ocupad[oa]\b"
     rf"|\b{_THING}\b[^.;]{{0,40}}?(?<!nao )\bocupad[oa] (?:por|pelo|pela)\b|\b{_THING} ocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*ocupad[oa]\b"
-    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b"
-    r"|\b(?:reside|residindo|mora|morando) (?:no|neste|no referido) (?:imovel|apartamento)\b")
+    rf"|\b(?:indic\w+|constat\w+|inform\w+)[^.;]{{0,40}}?\bocupacao do {_THING}\b")
 _FREE = re.compile(
     rf"\b{_THING}\b[^.;]{{0,40}}?\b(?:desocupad[oa]|vazi[oa])\b|\blivre e desocupad[oa]\b"
     r"|\b(?:situacao|ocupacao|estado de ocupacao|status)\s*[:\-–]\s*(?:desocupad[oa]|livre|vazi[oa])\b"
@@ -306,7 +306,8 @@ _FREE = re.compile(
 
 
 def occupancy(folded: str) -> str:
-    found = set()
+    lived = residence(folded)
+    found = {"ocupado"} if lived == "ocupado" else set()
     for s in sentences(folded):
         if "ocupa" not in s and "vazi" not in s and "resid" not in s and "mora" not in s:
             continue
@@ -317,6 +318,8 @@ def occupancy(folded: str) -> str:
             found.add("ocupado")
         elif _FREE.search(s):
             found.add("livre")
+    if lived == "negado" and found == {"ocupado"}:
+        return ""
     return found.pop() if len(found) == 1 else ""
 
 
@@ -332,7 +335,17 @@ _BUYER = re.compile(
     r" d[oe] (?:arrematante|comprador|adquirente)")
 _CLEARED = re.compile(r"\b(?:livres?|desembaracad[oa]s?) (?:e desembaracad[oa]s? )?d[eo]s? (?:todos os )?(?:debitos|dividas)\b"
                       r"[^;]{0,120}?\b(?:art\.?|artigo)\s*(?:130|908)\b")
+# "o preço tem o condão de satisfazer o crédito tributário e os demais débitos relativos ao bem (IPTU e Condomínio)"
+_FROM_PRICE = re.compile(r"\bpreco tem o condao de satisfazer\b[^.;]{0,120}\bdebitos relativos ao bem\b")
 _LATER = re.compile(r"transferencia|apos a|a partir d|posteriores|futur|itbi|imissao")
+
+
+# "não se sub-rogam no preço", "sem quitação pelo vendedor": the clause says the opposite of a clearance.
+NOT_CLEARED = re.compile(
+    r"\b(?:nao|nem|sem)\s+(?:(?:se|serao|sera|sao|e|estao|estarao|havera|ha|ocorre|ocorrera|a|fica|ficam|ficara|ficarao)\s+){0,3}"
+    r"(?:sub-?\s?rog\w+|livres?\b|desembaracad\w+|quitad\w+|abatid\w+|(?:por conta|de responsabilidade)\s+d[oe]\s+"
+    r"(?:vendedor|comitente))|\bsub-?\s?rogacao\b[^,.;]{0,20}\bnao\s+(?:se aplica|ocorr|havera)")
+_EXCEPT = re.compile(r"\b(?:excecao|exceto|salvo|com excecao)\b")
 
 
 def debts(folded: str) -> dict:
@@ -341,17 +354,26 @@ def debts(folded: str) -> dict:
         tax, condo = bool(_TAX.search(s)), bool(_CONDO.search(s))
         if re.search(r"\b(?:excecao|exceto|salvo|ressalvad\w+)\b[^.;]{0,60}\b130\b", s):
             tax = False
-        if _SUBROGATED.search(s) and re.search(r"preco|valor|produto|lanco|lance|arremata", s):
+        if NOT_CLEARED.search(s):
+            if _REMAINDER.search(s):  # "what the price does not cover": a condition, not a statement
+                continue
+            value, general = "comprador", False
+        elif _SUBROGATED.search(s) and re.search(r"preco|valor|produto|lanco|lance|arremata", s):
             value = "parcial" if _REMAINDER.search(s) else "vendedor"
             # "créditos que recaem sobre o bem, inclusive propter rem" covers taxes and condo fees alike
             general = "propter rem" in s or "recaem sobre" in s
         elif _BUYER.search(s) and not _LATER.search(s) and not re.search(r"\bnao\b|isent|livre", s):
             value = "parcial" if _REMAINDER.search(s) else "comprador"
             general = False
-        elif _CLEARED.search(s):
+        elif _CLEARED.search(s) or _FROM_PRICE.search(s):
             value, general = "vendedor", False
         else:
             continue
+        # What an exception names is not cleared by the rest of the sentence.
+        excepted = _EXCEPT.split(s, maxsplit=1)[1:]
+        if excepted and value == "vendedor":
+            tax, condo = tax and not _TAX.search(excepted[0]), condo and not _CONDO.search(excepted[0])
+            general = False
         if tax or general:
             who["debt_iptu"].add(value)
         if condo:
@@ -867,7 +889,7 @@ _FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "par
 
 def apply(listing: Listing, found: dict, origin: str) -> list[str]:
     """Fill empty fields only; return the names filled."""
-    if origin == "matricula" and listing.matricula and found.get("matricula") not in (None, listing.matricula):
+    if origin == "matricula" and listing.matricula and found.get("matricula") not in (None, listing.matricula.split("-")[0]):
         return []  # a certificate for another property
     found = dict(found)
     # Round data must agree with what the page already says, or it is another lot or an older notice.
@@ -903,8 +925,12 @@ def _priority(listing: Listing) -> int:
 
 
 def enrich(listings: list[Listing], client, cache_dir: Path, *,
-           seconds: float | None = None, ocr_pages: int | None = None) -> None:
-    """Fill empty fields of open listings from their edital and matrícula, within the run's budget."""
+           seconds: float | None = None, ocr_pages: int | None = None) -> set[tuple[str, str]]:
+    """Fill empty fields of open listings from their edital and matrícula, within the run's budget.
+
+    Returns (document, listing page) for the documents that could not be read this time: what an earlier run
+    learned from them still stands.
+    """
     cache = Path(cache_dir)
     budget = Budget(seconds if seconds is not None else float(os.getenv("LEILOES_DOC_SECONDS") or DEFAULT_SECONDS),
                     ocr_pages if ocr_pages is not None else int(os.getenv("LEILOES_DOC_OCR_PAGES") or DEFAULT_OCR_PAGES))
@@ -974,7 +1000,9 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
                     blocked_hosts.add(host)
             elif isinstance(e, (Missing, Unreadable)):
                 days = REFRESH_DAYS
-            index[key] = {**index.get(key, {}), "checked": now, "error": type(e).__name__, "retry_days": days}
+            index[key] = {**index.get(key, {}), "checked": now, "error": type(e).__name__, "retry_days": days,
+                          # a document that is gone, or that the site disallows, keeps nothing it once said
+                          "gone": isinstance(e, Missing) or isinstance(e, Blocked) and "robots" in str(e)}
             failed += 1
         _save(cache / "urls.json", index)
 
@@ -984,5 +1012,8 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
             if (found := results.get((id(listing), origin))) is not None:
                 for name in apply(listing, found, origin):
                     filled[name] = filled.get(name, 0) + 1
-    log.info("documents: %d linked, %d read (%d with OCR), %d failed, %d left for later; filled %s",
-             len(jobs), read, used_ocr, failed, deferred, dict(sorted(filled.items())))
+    # A warning, so that the run's log shows it: a document left for later is why a value can be missing.
+    log.warning("documents: %d linked, %d read (%d with OCR), %d failed, %d left for later; filled %s",
+                len(jobs), read, used_ocr, failed, deferred, dict(sorted(filled.items())))
+    return {(url, x.url) for url, wanted in jobs.items() if not index.get(_key(url), {}).get("gone")
+            for x, origin in wanted if (id(x), origin) not in results}

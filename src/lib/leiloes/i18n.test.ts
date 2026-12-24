@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { flagText } from './i18n.ts';
 import { DEFAULTS, RED_FLAGS, estimate } from './estimate.ts';
 import { STRINGS, reason } from './i18n.ts';
 import type { Listing } from './types';
@@ -28,4 +29,10 @@ test('numbers inside a translated reason use English separators', () => {
     reason('As vendas apontam R$ 548.290 e a avaliação diz R$ 451.200: o valor usado fica entre as duas.', 'en'),
     'Sales point to R$ 548,290 and the appraisal says R$ 451,200: the value used is between the two.',
   );
+});
+
+test('every warning has words in both languages, and an unknown one says nothing', () => {
+  for (const flag of ['fracao', 'uso_e_posse', 'direitos', 'acao_judicial', 'recurso_pendente', 'inalienabilidade', 'posse_disputada', 'avaliacao_atualizada', 'area_divergente', 'preco_divergente', 'data_divergente'])
+    assert.ok(flagText(flag, 'pt') && flagText(flag, 'en') && flagText(flag, 'pt') !== flagText(flag, 'en'), flag);
+  assert.equal(flagText('ainda_nao_existe', 'pt'), '');
 });

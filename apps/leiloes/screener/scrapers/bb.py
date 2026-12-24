@@ -5,7 +5,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from .. import bank_fields, geo, text
+from .. import fields, bank_fields, geo, text
 from ..http import Client, Missing
 from ..models import Listing
 
@@ -74,9 +74,13 @@ def parse_detail(html: str, x: Listing) -> Listing:
     if m := re.search(r"matr[íi]cula\s*(?:de\s*)?(?:n[º°.]*\s*)?[\d.]+\s+d[oa]\s+([^.;]*?(?:Of[íi]cio|Circunscri|CRI|RGI|"
                       r"Registro)[^.;]*)", x.description, re.I):
         x.cartorio = re.split(r"\s+[a-z]\)", m.group(1))[0].strip()
+    x.cartorio = x.cartorio or fields.cartorio(x.description)
     if not x.kind or x.kind == "outro":  # some cards carry no type label
         first = re.search(r"Imóvel\s+[^:]{0,40}:\s*([^,]{3,60})", x.description)
         x.kind = bank_fields.kind(first.group(1)) if first else x.kind
+    # "Imóvel Urbano Residencial, Prédio nº 582 - casa IV": the bank's card calls any building a "Prédio".
+    if x.kind == "comercial" and re.search(r"residencial\W+predio\b.{0,60}\bcasa\b", text.norm(x.description)):
+        x.kind = "casa"
     if re.search(r"usucapiao|acao judicial", text.norm(x.description)):
         x.flags = ["acao_judicial"]
     number = x.url.rsplit("/", 1)[-1]
