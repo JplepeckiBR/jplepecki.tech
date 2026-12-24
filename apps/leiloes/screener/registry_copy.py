@@ -153,4 +153,6 @@ def cited(folded: str) -> list[dict]:
                 kinds = {name for name, words in _KINDS if re.search(rf"\b(?:cancelament\w*|baixas?|levantament\w*|liberac\w*) d[aeo]s? {words}", clause)}
                 lifted |= {act for act, kind in out.items() if acts and kind in kinds}
             before = burdens or before
+    if re.search(r"\bconsolida(?:cao|da|do|r)\b", folded):  # the creditor became the owner: that lien is spent
+        lifted |= {act for act, kind in out.items() if kind == "alienacao_fiduciaria"}
     return [{"act": act, "kind": kind} for act, kind in out.items() if kind and act not in lifted][:MAX_ENTRIES]

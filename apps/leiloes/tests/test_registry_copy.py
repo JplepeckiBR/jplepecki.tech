@@ -167,3 +167,8 @@ def test_a_sheets_own_history_is_not_what_the_notice_cites():
     for word in ("conforme edital", "leilões negativos"):
         sheet = SHEET + f"R-4-12.345 penhora, {word}. "
         assert "registry_acts" not in d.from_edital("\f".join([NOTICE, sheet, CLOSING]), flat())
+
+
+def test_a_lien_is_spent_once_the_creditor_owns_the_property():
+    text = "R-5 alienação fiduciária. R-6 penhora. AV-9 consolidação da propriedade em nome do credor."
+    assert rc.cited(folded(text)) == [{"act": "R-6", "kind": "penhora"}]
