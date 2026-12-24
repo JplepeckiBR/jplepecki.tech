@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, PRESET_IDS, fromQuery, presetOf, toQuery } from './presets.ts';
+import { DEFAULT_PRESET, PRESETS, PRESET_IDS, fromQuery, presetOf, toQuery } from './presets.ts';
 import { filters } from './filter.ts';
 
 test('every preset has a short link that reproduces it', () => {
@@ -26,7 +26,18 @@ test('an address without a search gives nothing', () => {
   assert.equal(fromQuery('?utm_source=x'), null);
 });
 
-test('the default shows every home in those neighbourhoods, dearest first', () => {
+test('high-end is the default; the two short lists come first', () => {
+  assert.deepEqual(PRESET_IDS.slice(0, 3), ['top', 'flip', 'alto']);
+  assert.equal(DEFAULT_PRESET, 'alto');
+  assert.deepEqual(PRESETS.top, filters({ room: true, sort: 'ajustado' }));
+});
+
+test('quick flip: a wide margin and no estimated loss, not tied to the maximum bid', () => {
+  const f = PRESETS.flip;
+  assert.deepEqual([f.marginMin, f.returnMin, f.room, f.fewDebts, f.quick, f.sort], [30, 0, false, true, true, 'ajustado']);
+});
+
+test('high-end shows every home in those neighbourhoods, dearest first', () => {
   assert.equal(PRESETS.alto.priceMin, null);
   assert.equal(PRESETS.alto.sort, 'preco_desc');
 });

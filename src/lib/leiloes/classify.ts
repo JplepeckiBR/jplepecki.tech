@@ -8,7 +8,8 @@ export type How = (typeof HOWS)[number];
 export const WHOS = ['caixa', 'banco', 'justica', 'leiloeiro', 'desconhecido'] as const;
 export type Who = (typeof WHOS)[number];
 
-const BANK = /\b(ita[uú]|bradesco|santander|banco|bb|brb|safra|inter|daycoval|pan|emgea|sicoob|sicredi|banrisul|btg)\b/i;
+// Matched on accent-free text: \b does not see a word end after "ú".
+const BANK = /\b(itau|bradesco|santander|banco|bb|brb|safra|inter|daycoval|pan|emgea|sicoob|sicredi|banrisul|btg)\b/i;
 
 export function howSold(l: Listing): How {
   if (l.sale === 'licitacao_aberta') return 'licitacao';
@@ -21,6 +22,6 @@ export function howSold(l: Listing): How {
 export function whoSells(l: Listing): Who {
   if (/caixa/i.test(l.seller ?? '')) return 'caixa';
   if (l.modality === 'judicial') return 'justica';
-  if (l.seller && BANK.test(l.seller)) return 'banco';
+  if (l.seller && BANK.test(l.seller.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return 'banco';
   return l.seller || l.auctioneer ? 'leiloeiro' : 'desconhecido';
 }

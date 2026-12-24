@@ -1,0 +1,82 @@
+---
+// What the two card icons mean. Both languages are in the page and CSS shows the one in <html lang>,
+// which the tool's applyLang() already sets: no script and no i18n keys.
+import { HOWS, WHOS } from '../../../lib/leiloes/classify';
+import { iconSvg, markSvg } from '../../../lib/leiloes/icons';
+import { CAIXA_TYPES, HOW_TYPES, POINTS, POINT_LABELS, WHO_TYPES, type Bi } from '../../../lib/leiloes/saletypes';
+
+const groups = [
+  {
+    title: { pt: 'Como é vendido (desenho grande)', en: 'How it is sold (large icon)' },
+    items: HOWS.map((how) => ({ icon: iconSvg(how, 'desconhecido'), type: HOW_TYPES[how] })),
+  },
+  {
+    title: { pt: 'Na Caixa as regras são próprias', en: 'Caixa has its own rules' },
+    items: HOWS.flatMap((how) => (CAIXA_TYPES[how] ? [{ icon: iconSvg(how, 'caixa'), type: CAIXA_TYPES[how] }] : [])),
+  },
+];
+const both = (text: Bi) => `<span data-l="pt" lang="pt-BR">${text.pt}</span><span data-l="en" lang="en">${text.en}</span>`;
+---
+
+<div class="lx-legend">
+  {groups.map((group) => (
+    <section>
+      <h3 set:html={both(group.title)} />
+      <ul>
+        {group.items.map(({ icon, type }) => (
+          <li>
+            <span class="lx-legend__icon" set:html={icon} />
+            <div>
+              <strong set:html={both(type.name)} />
+              <p set:html={both(type.summary)} />
+              <details>
+                <summary set:html={both({ pt: 'Para quem compra', en: 'For a buyer' })} />
+                <dl>
+                  {POINTS.map((point) => (
+                    <div><dt set:html={both(POINT_LABELS[point])} /><dd set:html={both(type[point])} /></div>
+                  ))}
+                </dl>
+                {type.sources.length > 0 && (
+                  <ul class="lx-legend__sources">
+                    {type.sources.map((s) => <li><a href={s.url} target="_blank" rel="noopener nofollow" lang="pt-BR">{s.label} ↗</a></li>)}
+                  </ul>
+                )}
+              </details>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  <section>
+    <h3 set:html={both({ pt: 'Quem vende (marca no canto)', en: 'Who sells (corner mark)' })} />
+    <ul>
+      {WHOS.map((who) => (
+        <li>
+          <span class="lx-legend__icon" set:html={markSvg(who)} />
+          <div>
+            <strong set:html={both(WHO_TYPES[who].name)} />
+            <p set:html={both(who === 'desconhecido' ? { pt: 'Sem marca: o anúncio não diz quem vende.', en: 'No mark: the advert does not say who sells.' } : WHO_TYPES[who].line)} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+</div>
+
+<style is:global>
+  .lx-legend { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; }
+  .lx-legend [data-l='en'], html[lang='en'] .lx-legend [data-l='pt'] { display: none; }
+  html[lang='en'] .lx-legend [data-l='en'] { display: inline; }
+  .lx-legend h3 { display: block; margin: 14px 0 4px; font: 600 12px var(--font-mono); }
+  .lx-legend ul { margin: 0; padding: 0; list-style: none; }
+  .lx-legend section > ul > li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1px dotted rgba(30, 34, 32, 0.22); }
+  .lx-legend__icon { display: flex; justify-content: center; align-items: flex-start; padding-top: 2px; }
+  .lx-legend p { margin: 0; }
+  .lx-legend summary { min-height: 44px; align-content: center; cursor: pointer; font: 13px var(--font-mono); text-decoration: underline; text-underline-offset: 0.25em; }
+  .lx-legend dl { margin: 0; }
+  .lx-legend dt { margin-top: 8px; font: 600 12px var(--font-mono); }
+  .lx-legend dd { margin: 0; }
+  .lx-legend__sources { margin-top: 8px !important; font: 12px/2 var(--font-mono); }
+  .lx-legend a { color: inherit; }
+</style>

@@ -104,7 +104,7 @@ for (const width of [320, 390, 768, 1440]) {
     await first.locator('.lx-actions button').first().click();
     await openSections(first);
     await healthy(page, 'open card');
-    for (const name of ['filters', 'settings', 'glossary']) {
+    for (const name of ['filters', 'settings', 'glossary', 'legend']) {
       await page.locator(`[data-open="${name}"]`).click();
       await healthy(page, name);
       await page.keyboard.press('Escape');
@@ -118,6 +118,10 @@ for (const width of [320, 390, 768, 1440]) {
 await step('the default view is a preset, and everything else is one tap away', async () => {
   const page = await visit();
   assert.equal(await page.locator('[data-preset="alto"]').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-preset="top"]').click();
+  assert.equal(await page.locator('[data-sort]').inputValue(), 'ajustado');
+  await page.locator('[data-preset="alto"]').click();
+  assert.equal(await page.locator('[data-preset="alto"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await count(page), 3, 'no minimum price: the cheap flat is in');
   assert.equal(await page.locator('[data-sort]').inputValue(), 'preco_desc');
   assert.equal(await cards(page).last().getAttribute('data-id'), 'cccccccccccc', 'dearest first');
@@ -129,7 +133,7 @@ await step('the default view is a preset, and everything else is one tap away', 
 });
 
 await step('presets, neighbourhood chips and the address bar', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   await page.locator('[data-preset="terrenos"]').click();
   assert.equal(await count(page), 1);
   assert.match(page.url(), /\?p=terrenos$/);
@@ -149,6 +153,14 @@ await step('presets, neighbourhood chips and the address bar', async () => {
   await shared.context().close();
 });
 
+await step('links made before "how it is sold" still filter', async () => {
+  const page = await visit({ url: `${PAGE}?v=venda_direta` });
+  assert.equal(await count(page), 1);
+  await page.locator('[data-open="filters"]').click();
+  assert.equal(await page.locator('[name="hows"][value="direta"]').isChecked(), true);
+  await page.context().close();
+});
+
 await step('return presets leave low confidence out and say so', async () => {
   const page = await visit({ url: `${PAGE}?p=retorno2` });
   assert.equal(await count(page), 1);
@@ -164,16 +176,20 @@ await step('the flip search leaves out the occupied and keeps those that do not 
   assert.equal(await count(page), 2);
   assert.equal(await page.locator('.lx-card[data-id="taken0000000"]').count(), 0);
   assert.match(await page.locator('[data-unknown]').innerText(), /Ocupação não informada: confirme antes/);
-  const silent = await page.locator('.lx-card[data-id="silent000000"]').innerText();
-  assert.match(silent, /Ocupação não informada: confirme antes/);
-  assert.match(silent, /Dívidas não informadas: confirme antes/);
-  assert.doesNotMatch(await page.locator('.lx-card[data-id="free00000000"]').innerText(), /Ocupação não informada/);
+  const silent = page.locator('.lx-card[data-id="silent000000"]');
+  assert.deepEqual(await silent.locator('.lx-reason--check').allInnerTexts(), ['Ocupação: confirmar', 'Dívidas: confirmar']);
+  assert.match(await page.locator('.lx-card[data-id="free00000000"] .lx-reasons').innerText(), /Desocupado/);
+  await page.goto(`${PAGE}?p=alto`);
+  await cards(page).first().waitFor();
+  assert.equal(await page.locator('.lx-reason').count(), 0, 'reasons only on the two short lists');
+  await page.goto(`${PAGE}?p=flip`);
+  await cards(page).first().waitFor();
   await healthy(page, 'flip');
   await page.context().close();
 });
 
 await step('a new place search replaces the previous one', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   await page.route('https://viacep.com.br/**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ uf: 'RJ', bairro: 'Leblon', localidade: 'Rio de Janeiro' }) }));
   await page.locator('[data-q]').fill('22440-000');
   await page.waitForFunction(() => new URLSearchParams(location.search).get('b') === 'Leblon');
@@ -242,7 +258,7 @@ await step('sorting and more results', async () => {
 });
 
 await step('an opened listing: sections, safe links, text stays text, settings apply at once', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   const card = page.locator('.lx-card[data-id="aaaaaaaaaaaa"]');
   await card.locator('.lx-card__main h2').click();
   assert.equal(await card.locator('.lx-section').count(), 6);
@@ -272,7 +288,7 @@ await step('saving a listing and the saved filter', async () => {
 });
 
 await step('language toggle and glossary', async () => {
-  const page = await visit();
+  const page = await visit({ url: `${PAGE}?p=alto` });
   await page.locator('[data-lang="en"]').click();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.match(await page.locator('h1').innerText(), /Property auctions/);
@@ -310,6 +326,165 @@ await step('no data file: a kind message and a retry', async () => {
   const page = await visit({ status: 404, ready: '[data-empty] button' });
   assert.match(await page.locator('[data-empty]').innerText(), /ainda não foram publicados/);
   await healthy(page, 'missing file');
+  await page.context().close();
+});
+
+const amount = (text) => Number(text.replace(/[^\d,]/g, '').replace(',', '.'));
+const one = (extra = {}) => flat('aaaaaaaaaaaa', { area_private: 140, market: market(60), occupancy: 'livre', ...extra });
+const byId = (page, id = 'aaaaaaaaaaaa') => page.locator(`.lx-card[data-id="${id}"]`);
+const openSection = async (card, name) => {
+  await card.locator('.lx-actions button').first().click();
+  await card.locator(`[data-section="${name}"] > summary`).click();
+};
+
+await step('the closed card draws how it is sold and never writes it', async () => {
+  const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial', seller: undefined }), flat('cccccccccccc', { sale: 'venda_online', seller: 'Caixa', rounds: undefined })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const names = await page.locator('.lx-card__how').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+  assert.deepEqual([...names].sort(), ['Leilão extrajudicial', 'Leilão judicial · Justiça', 'Venda Online (Caixa)']);
+  for (const text of await page.locator('.lx-card__head').allInnerTexts()) assert.doesNotMatch(text, /judicial|leilão|licitação|venda (online|direta)/i);
+  const box = await byId(page).locator('.lx-card__how').boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44);
+  await byId(page).locator('.lx-card__how').tap();
+  assert.match(await page.locator('#lx-tip').innerText(), /Leilão extrajudicial[\s\S]*sem juiz/);
+  assert.equal(await page.locator('.lx-card.is-open').count(), 0, 'the icon does not open the card');
+  await page.context().close();
+});
+
+await step('every card says whose appraisal it is, or that there is none', async () => {
+  const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial' }), flat('cccccccccccc', { appraisal: undefined }), flat('dddddddddddd', { appraisal: 1000000 })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const line = (id) => byId(page, id).locator('.lx-appraisal').innerText();
+  assert.match(await line('aaaaaaaaaaaa'), /Avaliação do vendedor, não de mercado: R\$\s?3\.000\.000\s+50% abaixo da avaliação/);
+  assert.match(await line('bbbbbbbbbbbb'), /Avaliação do processo, não de mercado: R\$/);
+  assert.equal(await line('cccccccccccc'), 'Avaliação não informada');
+  assert.match(await line('dddddddddddd'), /50% acima da avaliação/);
+  assert.equal(await page.locator('.lx-appraisal').count(), await cards(page).count());
+  await page.context().close();
+});
+
+await step('the maximum bid says room or no deal with words, and a weak one is never green', async () => {
+  const listings = [one(), one({ price: 2900000, rounds: undefined }), one({ market: market(3) })]
+    .map((l, i) => ({ ...l, id: ['room00000000', 'over00000000', 'weak00000000'][i] }));
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const max = (id) => byId(page, id).locator('.lx-maxbid');
+  assert.match(await max('room00000000').getAttribute('class'), /--room/);
+  assert.match(await max('room00000000').innerText(), /▲ folga de R\$/);
+  assert.match(await max('over00000000').getAttribute('class'), /--over/);
+  assert.match(await max('over00000000').innerText(), /▼ acima do máximo/);
+  assert.match(await max('weak00000000').getAttribute('class'), /--low/);
+  assert.match(await max('weak00000000').innerText(), /confiança baixa/);
+  await healthy(page, 'states');
+  await page.context().close();
+});
+
+await step('the icon row filters, adds up with other filters, and stays in step with the dialog and the address', async () => {
+  const listings = [one(), flat('bbbbbbbbbbbb', { modality: 'judicial' }), flat('cccccccccccc', { sale: 'venda_online', seller: 'Caixa', rounds: undefined, neighbourhood: 'Ipanema' })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const toggle = (value) => page.locator(`[data-toggle][data-value="${value}"]`);
+  await toggle('judicial').click();
+  assert.equal(await count(page), 1);
+  await toggle('online').click();
+  assert.equal(await count(page), 2);
+  await toggle('caixa').click();
+  assert.equal(await count(page), 1);
+  assert.match(decodeURIComponent(page.url()), /como=judicial\|online&quem=caixa/);
+  assert.equal(await toggle('caixa').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-open="filters"]').click();
+  assert.equal(await page.locator('[name="hows"][value="online"]').isChecked(), true);
+  await page.locator('[name="hows"][value="online"]').uncheck();
+  await page.waitForFunction(() => document.querySelector('[data-toggle][data-value="online"]').getAttribute('aria-pressed') === 'false');
+  await page.context().close();
+});
+
+await step('months until sale move the maximum bid, and take over from a search that fixes them', async () => {
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one()] });
+  const bid = () => byId(page).locator('.lx-maxbid strong').innerText();
+  const before = amount(await bid());
+  await page.locator('[data-hold]').fill('48');
+  await page.waitForFunction(() => document.querySelector('.lx-return').textContent.includes('48 meses'));
+  assert.ok(amount(await bid()) < before);
+  assert.equal(await page.locator('[data-hold-out]').innerText(), '48 meses');
+  await page.locator('[data-preset="retorno2"]').click();
+  assert.equal(await page.locator('[data-hold]').inputValue(), '24');
+  assert.match(await page.locator('[data-hold-note]').innerText(), /fixa 24 meses/);
+  await page.locator('[data-hold]').fill('12');
+  await page.waitForFunction(() => !/[?&](h=|p=retorno2)/.test(location.search));
+  assert.equal(await page.locator('[data-hold-note]').isVisible(), false);
+  assert.match(await byId(page).locator('.lx-return').innerText(), /12 meses/);
+  await page.context().close();
+});
+
+await step('the maximum bid can be redone by hand, line by line', async () => {
+  const listings = [one({ occupancy: undefined, price: 1234567, rounds: undefined })];
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const card = byId(page);
+  const shown = amount(await card.locator('.lx-maxbid strong').innerText());
+  await openSection(card, 'return');
+  const cell = async (row) => amount(await card.locator(`.lx-bd [data-row="${row}"] td`).innerText());
+  const v = {};
+  for (const row of ['market', 'selling', 'saleNet', 'hurdle', 'months', 'factor', 'present', 'debts', 'renovation', 'holding', 'left', 'divisor']) v[row] = await cell(row);
+  assert.equal(v.saleNet, v.market - v.selling);
+  assert.equal(v.factor, Number(((1 + v.hurdle / 100) ** v.months).toFixed(4)));
+  assert.equal(v.present, Math.round(v.saleNet / v.factor));
+  assert.equal(v.left, v.present - v.debts - v.renovation - v.holding);
+  const result = amount(await card.locator('.lx-max__result strong').innerText());
+  assert.equal(result, Math.round(v.left / v.divisor));
+  assert.equal(result, shown);
+  await healthy(page, 'breakdown');
+  await page.context().close();
+});
+
+await step('the matrícula number and cartório can be copied', async () => {
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings: [one({ matricula: '1234', cartorio: '5º RGI' })] });
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const card = byId(page);
+  await openSection(card, 'docs');
+  await card.getByRole('button', { name: 'Copiar Cartório' }).click();
+  await page.locator('[data-toast]', { hasText: 'Copiado' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '5º RGI');
+  await page.context().close();
+});
+
+await step('ordering the matrícula: a button when the listing says which, otherwise what is missing and where to look', async () => {
+  const listings = [
+    one({ matricula: '1234', cartorio: '5º RGI' }),
+    one({ matricula: '1234', cartorio: '7º RGI', city: 'Niterói' }),
+    one({ edital_url: 'https://example.invalid/edital.pdf', cartorio: '5º RGI' }),
+    one(),
+  ].map((l, i) => ({ ...l, id: ['ready0000000', 'niteroi00000', 'edital000000', 'bare00000000'][i] }));
+  const page = await visit({ url: `${PAGE}?p=tudo`, listings });
+  const docs = async (id) => {
+    await openSection(byId(page, id), 'docs');
+    return byId(page, id).locator('[data-section="docs"]');
+  };
+  const ready = await docs('ready0000000');
+  assert.match(await ready.getByRole('link', { name: /Pedir matrícula/ }).getAttribute('href'), /^https:\/\/ridigital\.org\.br\/VisualizarMatricula/);
+  const text = await ready.innerText();
+  for (const part of [/cerca de R\$\s?52\./, /R\$\s?194/, /Preço de 2026, pode mudar em janeiro/, /ter conta lá/, /não é certidão/]) assert.match(text, part);
+  assert.match(await (await docs('niteroi00000')).innerText(), /R\$\s?51 a R\$\s?52[\s\S]*R\$\s?189 a R\$\s?194/);
+  const noNumber = await docs('edital000000');
+  assert.equal(await noNumber.getByRole('link', { name: /Pedir matrícula/ }).count(), 0);
+  assert.match(await noNumber.innerText(), /não informa o número da matrícula\./);
+  assert.equal(await noNumber.getByRole('link', { name: /edital/i }).count(), 1);
+  const bare = await docs('bare00000000');
+  assert.match(await bare.innerText(), /nem o cartório/);
+  assert.equal(await bare.getByRole('link', { name: /Procurar no anúncio/ }).getAttribute('href'), 'https://example.invalid/aaaaaaaaaaaa');
+  await healthy(page, 'matrícula');
+  await page.context().close();
+});
+
+await step('on a phone the two short lists are in sight and the first card is near the top', async () => {
+  const listings = Array.from({ length: 8 }, (_, i) => one()).map((l, i) => ({ ...l, id: `home0000000${i}` }));
+  const page = await visit({ listings });
+  for (const id of ['top', 'flip']) {
+    const box = await page.locator(`[data-preset="${id}"]`).boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390 && box.height >= 44, id);
+  }
+  const top = await cards(page).first().evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  assert.ok(top <= 1.25 * 844, `first card at ${top}`);
+  assert.equal(await page.locator('.lx-pill').count(), 0, 'a ready-made search does not repeat itself in pills');
+  assert.equal(await page.locator('.skip-link').evaluate((el) => el.getBoundingClientRect().bottom < 0), true, 'the skip link waits for the keyboard');
   await page.context().close();
 });
 

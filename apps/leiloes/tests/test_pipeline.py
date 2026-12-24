@@ -190,3 +190,26 @@ def test_a_record_absorbed_by_a_merge_does_not_show_as_finished(monkeypatch, tmp
     a.appraisal = b.appraisal = 200_000
     run(monkeypatch, tmp_path, {A: ok(a), B: ok(b)})
     assert len(load(tmp_path)["listings"]) == 1 and load(tmp_path, export.PAST)["listings"] == []
+
+
+def test_a_failing_auctioneer_keeps_its_rounds_on_the_bank_record(monkeypatch, tmp_path):
+    bank = {"bank_ref": "123", "price_1": 200_000.0, "date_1": ""}
+    b = lot(B, 1, bank_ref="123", price_1=200_000.0, price_2=150_000.0, date_2="2099-01-20 12:00")
+    run(monkeypatch, tmp_path, {A: ok(lot(A, 1, **bank)), B: ok(b)})
+    (before,) = load(tmp_path)["listings"]
+    for _ in range(2):  # the second day has only what the first one saved
+        run(monkeypatch, tmp_path, {A: ok(lot(A, 1, **bank)), B: fail})
+        (after,) = load(tmp_path)["listings"]
+        assert (after["rounds"], after["price"], after["price_round"]) == (
+            before["rounds"], 150_000.0, before["price_round"])
+    # A new price at the bank may be another auction, so the old dates no longer hold.
+    run(monkeypatch, tmp_path, {A: ok(lot(A, 1, **{**bank, "price_1": 120_000.0})), B: fail})
+    (after,) = load(tmp_path)["listings"]
+    assert after["price"] == 120_000.0 and not any(r.get("date") for r in after["rounds"])
+
+
+def test_a_refused_robots_txt_is_said_so(tmp_path):
+    client = Client(tmp_path, delay=0)
+    client.http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
+    with pytest.raises(Blocked, match="HTTP 403"):
+        client.get("https://example.com/a")

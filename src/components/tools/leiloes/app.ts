@@ -1,5 +1,5 @@
 // State, loading and the controls of the auction tool.
-import { DEFAULTS, estimate } from '../../../lib/leiloes/estimate';
+import { DEFAULTS, HOLD_RANGE, estimate } from '../../../lib/leiloes/estimate';
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import {
@@ -9,13 +9,14 @@ import {
 import { GLOSSARY, byId } from '../../../lib/leiloes/glossary';
 import { t, type Key } from '../../../lib/leiloes/i18n';
 import {
-  CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery,
+  CHIP_HOODS, DEFAULT_PRESET, HIGH_END_HOODS, PRESETS, PRESET_IDS, fromQuery, presetOf, signature, toQuery, type PresetId,
 } from '../../../lib/leiloes/presets';
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { card, placeName } from './card';
 import { h, initTooltip, read, translate, write } from './dom';
 
 const PAGE = 30;
+const LEAD: PresetId[] = ['top', 'flip'];
 const DATA = '/data/leiloes/';
 const STORE = {
   search: 'leiloes.v2.busca', lang: 'leiloes.v2.idioma', settings: 'leiloes.v2.premissas',
@@ -160,6 +161,7 @@ function buildCard(item: Item): HTMLLIElement {
     settings,
     estimate: ctx.estimate(item, current.horizon),
     horizon: current.horizon,
+    preset: presetOf(current),
     warnUnknown: unknownAllowed(current),
     saved: saved.has(id),
     open: opened.has(id),
@@ -172,6 +174,7 @@ function buildCard(item: Item): HTMLLIElement {
     },
     onShare: () => void share(item),
     onSettings: () => openDialog('settings'),
+    onCopy: (text) => void copy(text),
   });
 }
 
@@ -190,6 +193,15 @@ async function share(item: Item) {
     }
   } catch (error) {
     if ((error as Error).name !== 'AbortError') prompt(t(lang, 'linkManual'), url);
+  }
+}
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t(lang, 'copied'));
+  } catch {
+    prompt(t(lang, 'copy'), text);
   }
 }
 
@@ -216,14 +228,16 @@ function pills(f: Filters): { label: string; without: Partial<Filters> }[] {
   if (f.areaMin !== null) add(t(lang, 'pill_areaMin', { v: f.areaMin }), { areaMin: null });
   if (f.areaMax !== null) add(t(lang, 'pill_areaMax', { v: f.areaMax }), { areaMax: null });
   if (f.bedrooms !== null) add(t(lang, 'pill_bedrooms', { v: f.bedrooms }), { bedrooms: null });
-  if (f.sales.length) add(f.sales.map((s) => t(lang, `sale_${s}`)).join(', '), { sales: [] });
-  if (f.modalities.length) add(f.modalities.map((m) => t(lang, `modality_${m}`)).join(', '), { modalities: [] });
+  if (f.hows.length) add(f.hows.map((v) => t(lang, `how_${v}`)).join(', '), { hows: [] });
+  if (f.whos.length) add(f.whos.map((v) => t(lang, `who_${v}`)).join(', '), { whos: [] });
+  if (f.room) add(t(lang, 'pill_room'), { room: false });
+  if (f.marginMin !== null) add(t(lang, 'pill_margin', { v: f.marginMin }), { marginMin: null });
   if (f.occupancy.length) add(sameSet(f.occupancy, ['livre', 'desconhecido']) ? t(lang, 'pill_notOccupied') : f.occupancy.map((o) => t(lang, `occ_${o}`)).join(', '), { occupancy: [] });
   if (f.from) add(t(lang, 'pill_from', { v: fmt.day(f.from, lang) }), { from: '' });
   if (f.to) add(t(lang, 'pill_to', { v: fmt.day(f.to, lang) }), { to: '' });
   if (f.saved) add(t(lang, 'pill_saved'), { saved: false });
   if (f.discountMin !== null) add(t(lang, 'pill_discount', { v: f.discountMin }), { discountMin: null });
-  if (f.returnMin !== null) add(t(lang, 'pill_return', { v: f.returnMin }), { returnMin: null, horizon: null });
+  if (f.returnMin !== null) add(f.returnMin === 0 ? t(lang, 'pill_breakEven') : t(lang, 'pill_return', { v: f.returnMin }), { returnMin: null, horizon: null });
   if (f.horizon !== null) add(t(lang, 'pill_horizon', { v: f.horizon }), { horizon: null });
   if (f.luxury) add(t(lang, 'pill_luxury'), { luxury: false });
   if (f.fewDebts) add(t(lang, 'pill_fewDebts'), { fewDebts: false });
@@ -251,15 +265,16 @@ function renderSummary() {
   const preset = presetOf(current);
   const own = mine.find((m) => { const f = fromQuery(`?${m.query}`); return f && signature(f) === signature(current); });
   const parts: Node[] = [
-    h('p', { class: 'lx-about' }, preset ? t(lang, `about_${preset}`) : own ? own.name : t(lang, 'about_custom'),
+    aboutBlock(h('p', { class: `lx-about${aboutOpen ? ' is-open' : ''}`, id: 'lx-about' }, preset ? t(lang, `about_${preset}`) : own ? own.name : t(lang, 'about_custom'),
       current.horizon !== null && ` ${t(lang, 'horizonNote', { n: current.horizon })}`,
-      current.sort === 'retorno' && ` ${t(lang, 'retorno_note')}`),
+      (current.sort === 'retorno' || current.sort === 'ajustado') && ` ${t(lang, 'retorno_note')}`)),
   ];
 
   // A search that lets the silent ones through has to say so.
   if (unknownAllowed(current)) parts.push(h('p', { class: 'lx-warn', 'data-unknown': true }, t(lang, 'flipUnknown')));
 
-  const active = pills(current);
+  // A ready-made search is already named and explained: its pills would only say it again.
+  const active = preset ? [] : pills(current);
   if (active.length) {
     parts.push(h('div', { class: 'lx-pills' }, ...active.map((p) =>
       h('button', { type: 'button', class: 'lx-pill', 'aria-label': t(lang, 'removeFilter', { what: p.label }), click: () => change(p.without) }, `${p.label} ×`))));
@@ -275,7 +290,7 @@ function renderSummary() {
   for (const key of current.show) {
     notes.push(h('button', { type: 'button', class: 'lx-note', click: () => change({ show: current.show.filter((k) => k !== key) }) }, `${t(lang, `showing_${key}`)} ×`));
   }
-  if (current.includeLow && current.returnMin !== null) {
+  if (current.includeLow && (current.returnMin !== null || current.room || current.marginMin !== null)) {
     notes.push(h('button', { type: 'button', class: 'lx-note', click: () => change({ includeLow: false }) }, `${t(lang, 'showing_baixa')} ×`));
   }
   if (notes.length) parts.push(h('div', { class: 'lx-notes' }, ...notes));
@@ -301,7 +316,31 @@ function renderSummary() {
   }
   if (actions.length) parts.push(h('div', { class: 'lx-summary__actions' }, ...actions));
   about.replaceChildren(...parts);
+  clampAbout();
 }
+
+/** The explanation takes two lines until asked for more. */
+let aboutOpen = false;
+function aboutBlock(text: HTMLElement): HTMLElement {
+  const more = h('button', { type: 'button', class: 'lx-link lx-more-about', 'aria-controls': text.id, 'aria-expanded': String(aboutOpen) },
+    t(lang, aboutOpen ? 'about_less' : 'about_more'));
+  more.addEventListener('click', () => {
+    aboutOpen = !aboutOpen;
+    text.classList.toggle('is-open', aboutOpen);
+    more.setAttribute('aria-expanded', String(aboutOpen));
+    more.textContent = t(lang, aboutOpen ? 'about_less' : 'about_more');
+  });
+  return h('div', { class: 'lx-about-row' }, text, more);
+}
+
+/** No "mais" when two lines already hold it all. */
+function clampAbout() {
+  const text = root.querySelector<HTMLElement>('.lx-about');
+  const more = root.querySelector<HTMLElement>('.lx-more-about');
+  if (text && more) more.hidden = !aboutOpen && text.scrollHeight <= text.clientHeight + 1;
+}
+window.addEventListener('resize', clampAbout);
+void document.fonts.ready.then(clampAbout);
 
 function renderEmpty() {
   const box = $('[data-empty]');
@@ -357,8 +396,11 @@ function renderControls() {
   const chip = (label: string, pressed: boolean, click: () => void, attrs: Record<string, string> = {}) =>
     h('button', { type: 'button', class: 'lx-chip', 'aria-pressed': String(pressed), click, ...attrs }, label);
 
+  const presetChip = (id: PresetId) => chip(t(lang, `preset_${id}`), preset === id, () => choose(PRESETS[id]), { 'data-preset': id });
+  // The two short lists never scroll out of sight: they have a row of their own.
+  keepScroll($('[data-lead]'), LEAD.map(presetChip));
   keepScroll($('[data-presets]'), [
-    ...PRESET_IDS.map((id) => chip(t(lang, `preset_${id}`), preset === id, () => choose(PRESETS[id]), { 'data-preset': id })),
+    ...PRESET_IDS.filter((id) => !LEAD.includes(id)).map(presetChip),
     ...mine.map((m) => {
       const f = fromQuery(`?${m.query}`) ?? filters();
       return h('span', { class: 'lx-own' },
@@ -386,6 +428,14 @@ function renderControls() {
   badge.textContent = count ? String(count) : '';
   badge.setAttribute('aria-label', t(lang, 'filtersActive', { n: count }));
   $<HTMLSelectElement>('[data-sort]').value = current.sort;
+  root.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => {
+    const list = current[b.dataset.toggle as 'hows' | 'whos'] as string[];
+    b.setAttribute('aria-pressed', String(list.includes(b.dataset.value!)));
+  });
+  showHold(current.horizon ?? settings.holdMonths);
+  const note = $('[data-hold-note]');
+  note.hidden = current.horizon === null;
+  note.textContent = current.horizon === null ? '' : t(lang, 'horizonFixed', { n: current.horizon });
   $('[data-see]').textContent = t(lang, 'see', { n: fmt.number(result.matches.length, lang) });
   root.querySelectorAll<HTMLElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.view === 'past') === past)));
   if (document.activeElement !== search) search.value = current.q;
@@ -554,9 +604,9 @@ document.addEventListener('click', (event) => {
 
 // ---- filter form ----
 
-const LIST_FIELDS = ['kinds', 'sales', 'modalities', 'occupancy'] as const;
-const NUMBER_FIELDS = ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'bedrooms', 'discountMin', 'returnMin'] as const;
-const BOOL_FIELDS = ['saved', 'luxury', 'fewDebts', 'quick', 'includeLow'] as const;
+const LIST_FIELDS = ['kinds', 'hows', 'whos', 'occupancy'] as const;
+const NUMBER_FIELDS = ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'bedrooms', 'discountMin', 'returnMin', 'marginMin'] as const;
+const BOOL_FIELDS = ['saved', 'room', 'luxury', 'fewDebts', 'quick', 'includeLow'] as const;
 const SCALE: Partial<Record<string, number>> = { priceMin: 1000, priceMax: 1000 };
 const control = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 
@@ -608,8 +658,56 @@ $('[data-clear]').addEventListener('click', () => {
 
 // ---- assumptions ----
 
+const holdSlider = $<HTMLInputElement>('[data-hold]');
+const monthsText = (n: number) => t(lang, 'months', { n });
+
+function showHold(n: number) {
+  const value = Math.min(HOLD_RANGE[1], Math.max(HOLD_RANGE[0], Math.round(n)));
+  if (document.activeElement !== holdSlider) holdSlider.value = String(value);
+  $('[data-hold-out]').textContent = monthsText(Number(holdSlider.value));
+}
+
+/** Months until sale, from either slider. A search that fixed its own period gives way to the person's. */
+let holdTimer = 0;
+function setHold(n: number) {
+  clearTimeout(holdTimer);
+  holdTimer = window.setTimeout(() => {
+    const fixed = current.horizon !== null;
+    applySettings({ ...settings, holdMonths: n }, !fixed);
+    if (fixed) change({ horizon: null });
+  }, 150);
+}
+holdSlider.addEventListener('input', () => {
+  $('[data-hold-out]').textContent = monthsText(Number(holdSlider.value));
+  setHold(Number(holdSlider.value));
+});
+root.querySelectorAll<HTMLElement>('[data-toggle]').forEach((b) => b.addEventListener('click', () => {
+  const field = b.dataset.toggle as 'hows' | 'whos';
+  const list = current[field] as string[];
+  const value = b.dataset.value!;
+  change({ [field]: list.includes(value) ? list.filter((v) => v !== value) : [...list, value] } as Partial<Filters>);
+}));
+
+/** The four that move the maximum bid most come first. */
+const SETTING_ORDER: (keyof Settings)[] = [
+  'holdMonths', 'hurdleMonth', 'flagPremiumMonth', 'renovationPerM2', 'condoPerM2Month', 'annualIptu',
+  'evictionMonths', 'askingDiscount', 'sellingCost', 'commission', 'itbi', 'registry', 'unknownDebts',
+];
+
+function holdField(): HTMLElement {
+  const input = h('input', { type: 'range', name: 'holdMonths', min: HOLD_RANGE[0], max: HOLD_RANGE[1], step: 1 });
+  input.value = String(current.horizon ?? settings.holdMonths);
+  const out = h('output', {}, monthsText(Number(input.value)));
+  input.addEventListener('input', () => {
+    out.textContent = monthsText(Number(input.value));
+    setHold(Number(input.value));
+  });
+  return h('label', { class: 'lx-field' }, h('span', {}, `${t(lang, 'set_holdMonths')}: `, out), input);
+}
+
 function renderSettings() {
-  $('[data-settings]').replaceChildren(...(Object.keys(DEFAULTS) as (keyof Settings)[]).map((key) => {
+  $('[data-settings]').replaceChildren(...SETTING_ORDER.map((key) => {
+    if (key === 'holdMonths') return holdField();
     const value = settings[key];
     const input = h('input', {
       name: key, inputmode: 'decimal', autocomplete: 'off',
@@ -628,11 +726,11 @@ function renderSettings() {
   }));
 }
 
-function applySettings(next: Settings) {
+function applySettings(next: Settings, draw = true) {
   settings = next;
   cache.clear();
   write(STORE.settings, Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== DEFAULTS[k as keyof Settings])));
-  render();
+  if (draw) render();
 }
 
 dialog('settings').querySelector('form')!.addEventListener('submit', (event) => event.preventDefault());

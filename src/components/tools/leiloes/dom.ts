@@ -47,7 +47,10 @@ export function write(key: string, value: unknown): void {
   }
 }
 
-/** One floating box for every glossary term: hover, focus or tap. */
+/**
+ * One floating box, on hover, focus, tap or long press: for every glossary term (data-term) and for any
+ * button that carries its own name and line (data-tip, data-tip-text).
+ */
 export function initTooltip(getLang: () => Lang): void {
   const tip = document.getElementById('lx-tip')!;
   let owner: HTMLElement | null = null;
@@ -60,18 +63,25 @@ export function initTooltip(getLang: () => Lang): void {
     tip.classList.remove('is-open');
   };
 
-  const show = (button: HTMLElement) => {
+  const contents = (button: HTMLElement): Node[] | null => {
+    if (button.dataset.tip) return [h('strong', {}, button.dataset.tip), h('span', {}, button.dataset.tipText)];
     const entry = byId.get(button.dataset.term ?? '');
-    if (!entry) return;
-    hide();
-    owner = button;
+    if (!entry) return null;
     const lang = getLang();
     const other = lang === 'pt' ? 'en' : 'pt';
-    tip.replaceChildren(
+    return [
       h('strong', {}, entry[lang]),
       h('span', { class: 'lx-tip__other', lang: other === 'pt' ? 'pt-BR' : 'en' }, entry[other]),
       h('span', {}, lang === 'pt' ? entry.defPt : entry.defEn),
-    );
+    ];
+  };
+
+  const show = (button: HTMLElement) => {
+    const inside = contents(button);
+    if (!inside) return;
+    hide();
+    owner = button;
+    tip.replaceChildren(...inside);
     button.setAttribute('aria-describedby', tip.id);
     // A modal dialog makes the rest of the page inert, so the box moves inside the one that is open.
     (button.closest('dialog') ?? document.querySelector('[data-lx]')!).append(tip);
@@ -90,7 +100,16 @@ export function initTooltip(getLang: () => Lang): void {
     tip.style.top = `${below + height > innerHeight && at.top > height + 8 ? at.top - height - 8 : below}px`;
   };
 
-  const termOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-term]') : null);
+  const termOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('[data-term], [data-tip]') : null);
+
+  // A long press does not always end in a click, so it shows the box by itself.
+  let press = 0;
+  document.addEventListener('pointerdown', (event) => {
+    const b = termOf(event.target);
+    if (b && event.pointerType !== 'mouse') press = window.setTimeout(() => show(b), 450);
+  });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => clearTimeout(press));
+  document.addEventListener('contextmenu', (event) => { if (termOf(event.target)) event.preventDefault(); });
 
   document.addEventListener('click', (event) => {
     const button = termOf(event.target);
@@ -107,7 +126,7 @@ export function initTooltip(getLang: () => Lang): void {
   });
   document.addEventListener('pointerout', (event) => {
     const b = termOf(event.target);
-    if (b && event.pointerType === 'mouse' && document.activeElement !== b) hide();
+    if (b && event.pointerType === 'mouse' && document.activeElement !== b && !b.contains(event.relatedTarget as Node | null)) hide();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && owner) {

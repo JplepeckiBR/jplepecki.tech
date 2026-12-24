@@ -17,3 +17,10 @@ test('both languages fill the same blanks', () => {
   const blanks = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
   for (const [key, value] of Object.entries(STRINGS.pt)) assert.equal(blanks(STRINGS.en[key as keyof typeof STRINGS.en]), blanks(value), key);
 });
+
+test('numbers inside a translated reason use English separators', () => {
+  assert.equal(
+    reason('Pela mediana valeria R$ 548.290, 1,5 vezes a avaliação. A conta usa no máximo 1,2 vez a avaliação: R$ 451.200.', 'en'),
+    'At the median it would be worth R$ 548,290, 1.5 times the appraisal. The estimate uses at most 1.2 times the appraisal: R$ 451,200.',
+  );
+});
