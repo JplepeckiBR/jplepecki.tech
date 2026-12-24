@@ -57,7 +57,10 @@ def test_floor(text, expected):
     ('tendo sido o "habite-se" concedido em 21/06/05', 2005),
     ("Habite-se de 10.10.95 (Av.08, de 07/11/1995)", 1995),
     ("construído em 1972. CONSTRUÇÃO: Habite-se concedido em 29/08/1973", 1972),  # said outright beats the permit
-    ("com o habite-se 1ª via nº 0027/99, processo nº 12024/98, de 08/12/98", None),  # the date of the case
+    ("com o habite-se 1ª via nº 0027/99, processo nº 12024/98, de 08/12/98", 1999),  # not the date of the case
+    ("Nos termos da certidão do “habite-se” nº 161/18, expedida pela Secretaria", 2018),
+    ("CONSTRUÇÃO/HABITE-SE: Protocolo: 703415 de 13/12/2024", None),
+    ("importará na não concessão de habite-se para qualquer edificação. Rio, 17 de abril de 2013", None),
     ("edifício construído na década de 1950", None),
     ("construído em 1972; o bloco 2 foi construído em 1981", None),
     ("prédio reformado em 2015", None),

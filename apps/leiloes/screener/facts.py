@@ -114,7 +114,9 @@ _BUILT = (
     rf"\bidade\s*(?:construtiva\s+)?(?:d[oa]\s+(?:imovel|predio|construcao)\s*)?(?::|de|correspondente ao ano de)?\s*(?:\d{{1,3}}\s+anos\s*\()?{_YEAR}",
 )
 # The occupancy permit: granted when a building was finished, so its year stands for the construction's.
-_PERMIT = rf"\bhabite-?\s?se\b[\"”']?(?:(?!process)[^.;]){{0,75}}?\b(?:concedid[oa]\s*(?:em|a|no dia)?|expedid[oa]\s*em|em|de|datad[oa]\s+de)\s*:?\s*{_DATE}"
+_PERMIT = rf"\bhabite-?\s?se\b[\"”']?(?:(?!process|protocol)[^.;]){{0,75}}?\b(?:concedid[oa]\s*(?:em|a|no dia)?|expedid[oa]\s*em|em|de|datad[oa]\s+de)\s*:?\s*\(?{_DATE}"
+# "certidão de habite-se nº 161/18": the permit's number carries its year.
+_PERMIT_NUMBER = r"\bhabite-?\s?se\b[\"”']*\s*(?:1a via\s*)?(?:de\s+)?n\.?\s?[o.]?\.?\s*\d{1,6}/((?:19|20)\d\d|\d\d)(?![\d/])"
 # What an appraiser compared the property with, or what was done to it later.
 _NOT_THIS = re.compile(r"\b(?:amostras?|comparativ\w+|similar\w*|paradigma|reform\w+|modernizad\w+|ampliad\w+|vizinh\w+"
                        r"|muro)\b[^.;,]{0,40}$|\b(?:piscina|garage\w*)\s*$")
@@ -134,7 +136,7 @@ def built(folded: str) -> int | None:
                 and not _NOT_THIS.search(folded[max(0, m.start() - 60):m.start()])]
 
     said = [y for p in _BUILT for y in years(p)]
-    return _only(said) if said else _only(years(_PERMIT))
+    return _only(said) if said else (_only(years(_PERMIT)) if years(_PERMIT) else _only(years(_PERMIT_NUMBER)))
 
 
 _WORDS = "|".join((*_TENS, *_UNITS))

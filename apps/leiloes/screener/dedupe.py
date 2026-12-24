@@ -11,7 +11,7 @@ from itertools import combinations
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from . import text
+from . import facts, text
 from .models import Listing
 
 # Catalogues of the owner's own stock: two of their pages are two properties, however alike.
@@ -775,7 +775,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     total, land = record.get("area_total"), record.get("area_land")
     if record["kind"] not in ("terreno", "rural") and total and land and _close(total, land, 0.005) and not any(x.area_total == x.area_land == total for x in best):
         del record["area_total"]
-    for key in ("bedrooms", "suites", "parking"):
+    for key in ("bedrooms", "suites", "parking", *facts.NAMES):
         put(key, first(key))
 
     dates_differ = False
