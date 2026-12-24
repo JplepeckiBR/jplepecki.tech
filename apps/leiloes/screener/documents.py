@@ -27,7 +27,7 @@ from .models import Listing
 
 log = logging.getLogger(__name__)
 
-VERSION = 3  # bump when the extraction rules change, so cached results are recomputed
+VERSION = 5  # bump when the extraction rules change, so cached results are recomputed
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60  # pages of one PDF that are read at all
 MAX_OCR_PAGES_PER_DOC = 16
@@ -127,7 +127,15 @@ def _mentions(folded: str, listing: Listing) -> bool:
     return not unit or bool(re.search(rf"\b0*{unit}\b", plain))
 
 
+def _opening_unit(block: str, listing: Listing) -> bool | None:
+    """Whether the unit a block opens with is this listing's; None when it opens with none."""
+    unit = anchor(listing)[2]
+    named = _UNIT.search(re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", fold(block[:150])))
+    return named.group(1).lstrip("0") == unit.lstrip("0") if unit and named else None
+
+
 _BLOCK_START = re.compile(
+    r"(?<![\w.,/])0?\d\)\s*(?=(?:apartamento|apto|sala|casa|loja|terreno|lote|imovel|cobertura)\b)|"
     r"\bauto de (?:re)?(?:avaliacao|penhora)\b|\b(?:lote|bem|item)\s*(?:no?\.?\s*)?0?\d{1,2}\s*[:)\-–—]\s"
     r"|\bcertifico e dou fe\b|\bcertidao \(fls"
     r"|(?<!do )(?<!bem )\bimovel\s*(?:\d{1,2}\s*)?:(?!\s*r\$)|\bdo (?:primeiro|segundo|terceiro) imovel\b")
@@ -183,6 +191,12 @@ def select(text: str, listing: Listing) -> tuple[str | None, bool]:
             continue
         if (listing.matricula and listing.matricula in own) or _mentions(block, listing):
             chosen.append((text[start:end], own))
+    # A long last block can mention this unit in passing. Once one block opens with this unit, a block that
+    # opens with another is that one's; a block that opens with none (an appraiser's report) stays.
+    opens = [_opening_unit(block, listing) for block, _ in chosen]
+    if True in opens:
+        chosen = [c for c, mine in zip(chosen, opens)
+                  if mine is not False or (listing.matricula and listing.matricula in c[1])]
     if not chosen or len(set().union(*(own for _, own in chosen))) > 1:
         return None, True
     return " ".join(block for block, _ in chosen), True
@@ -421,23 +435,25 @@ def accepts(folded: str, what: str) -> bool | None:
 
 
 def appraisal(folded: str) -> float | None:
-    values, updated = [], []
+    values, updated, totals = [], [], []
     for m in re.finditer(_MONEY, folded):
         before = folded[max(0, m.start() - 200):m.start()]
-        words = list(re.finditer(r"\b(?:avaliac\w+|avaliad[oa]s?|avalio)\b", before))
+        words = list(re.finditer(r"\b(?:avaliac\w+|avaliad[oa]s?|avalio|atribuo|atribuid[oa] ao (?:bem|imovel))\b", before))
         if not words:
             continue
         gap = before[words[-1].end():]
-        if re.search(r"r\$|venal|debito|iptu|condomin|incendio|execuc|comissao|m2|\bm²|metro|maxim|minim|limitad|ressarc|despesa|%", gap):
+        if re.search(r"r\$|venal|debito|iptu|condomin|incendio|execuc|comissao|m2|\bm²|metro|maxim|minim|limitad|ressarc|despesa|parcelamento|causa\b|%", gap):
             # "R$ 100, atualizado R$ 110" restates the same valuation
             if not re.search(r"atualizad[oa][^$]{0,60}$", gap) or re.search(r"debito|iptu|condomin|execuc", gap):
                 continue
         value = number(m.group(1))
-        if value >= 10_000:
+        if value >= 10_000 and re.search(r"^[^$]{0,20}\btotal\b", gap):
+            totals.append(value)  # "avaliação total" adds up several items
+        elif value >= 10_000:
             values.append(value)
             if re.search(r"atualizad[oa]", gap):
                 updated.append(value)
-    return _only(updated) or _only(values)
+    return _only(updated) or (_only(values) if values else _only(totals))
 
 
 _MONTHS = ("janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro",
@@ -497,16 +513,16 @@ def rounds(folded: str, value: float | None) -> dict:
                 continue
             second.append(number(m.group(1)))
     percent = _only(second)
-    if value and percent and 30 <= percent < 100:
+    explicit = []
+    for m in _SECOND.finditer(folded):
+        found = re.match(rf"[^$]{{0,90}}?{_MONEY}", folded[m.end():])
+        if found and number(found.group(1)) >= 1000:
+            explicit.append(number(found.group(1)))
+    # A minimum the notice states beats one worked out from a percentage, which may only be the legal floor.
+    if price := _only(explicit):
+        out["price_2"] = price
+    elif value and percent and 30 <= percent < 100:
         out["price_2"] = round(value * percent / 100, 2)
-    else:
-        explicit = []
-        for m in _SECOND.finditer(folded):
-            found = re.match(rf"[^$]{{0,90}}?{_MONEY}", folded[m.end():])
-            if found and number(found.group(1)) >= 1000:
-                explicit.append(number(found.group(1)))
-        if price := _only(explicit):
-            out["price_2"] = price
     return {k: v for k, v in out.items() if v}
 
 
@@ -582,6 +598,21 @@ def rights_only(folded: str) -> bool:
     return False
 
 
+_COURT = re.compile(r"\bjuizo de direito\b|\bpoder judiciario\b|\bjustica (?:federal|do trabalho)\b"
+                    r"|\bvara (?:civel|do trabalho|federal|de familia|de orfaos|empresarial|de fazenda)\b")
+
+
+def modality(folded: str) -> str:
+    """Judicial or extrajudicial, from the notice's heading only. The terms further down mention both
+    kinds (debts of a fiduciary sale in a court notice, for instance), so they prove nothing."""
+    head = folded[:700]
+    if _COURT.search(head) and _CASE.search(folded):
+        return "judicial"
+    if re.search(r"\bleilao extrajudicial\b|\b9\.?514\b", head) and not _COURT.search(head):
+        return "extrajudicial"
+    return ""
+
+
 def from_edital(text: str, listing: Listing) -> dict:
     """Candidate fields for this lot from a notice. Keys are Listing attributes."""
     text = clean(text)
@@ -593,6 +624,7 @@ def from_edital(text: str, listing: Listing) -> dict:
     # Terms of sale apply to every lot in the notice.
     out.update(debts(whole))
     out["commission"] = commission(whole)
+    out["modality"] = modality(whole)
     out["financing"] = accepts(whole, "financiamento")
     out["fgts"] = accepts(whole, "fgts")
     if m := _CASE.search(text):
@@ -830,7 +862,7 @@ def fetch(client, url: str, budget: Budget) -> tuple[str, str, dict]:
 
 _FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "parking", "matricula", "cartorio",
            "case_number", "occupancy", "debt_iptu", "debt_condo", "debt_iptu_amount", "debt_condo_amount",
-           "commission", "financing", "fgts", "appraisal", "date_1", "price_1", "date_2", "price_2", "cep", "share")
+           "commission", "financing", "fgts", "appraisal", "date_1", "price_1", "date_2", "price_2", "cep", "share", "modality")
 
 
 def apply(listing: Listing, found: dict, origin: str) -> list[str]:

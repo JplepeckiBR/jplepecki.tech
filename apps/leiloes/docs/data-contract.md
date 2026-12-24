@@ -44,7 +44,8 @@ percentages are plain numbers (5 means 5%), dates are `YYYY-MM-DD` or `YYYY-MM-D
 | `debts` | `{iptu, condo}`, each `comprador`, `vendedor` or `parcial`; plus `iptu_amount`, `condo_amount` |
 | `commission` | Auctioneer's commission, percent |
 | `financing` `fgts` | `true` or `false`; absent when not stated |
-| `matricula` `cartorio` `case_number` | Registry and court references |
+| `matricula` `cartorio` `case_number` | Registry and court references. `cartorio` keeps the source's spelling |
+| `registry_office` | `{office, city}`, `cartorio` normalised: `9º Ofício de Registro de Imóveis`, `2º Ofício de Justiça` (towns where it registers property) or `1ª Circunscrição de Registro de Imóveis`. Only when the ordinal and the town are certain: the ordinal must be an office of that town (the list in `matricula.md`), or 1 to 3 where there is no list. A `cartorio` that names no town takes the listing's only in the capital (offices 1º to 12º) |
 | `photos` | Up to 6 links, Caixa's last. The page writes the source on each one (`src/lib/leiloes/photos.ts`) |
 | `photos_illustrative` | Those of `photos` whose site says they are only illustrative |
 | `edital_url` `registry_url` | Documents |
