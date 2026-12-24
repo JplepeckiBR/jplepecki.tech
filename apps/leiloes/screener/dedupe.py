@@ -816,13 +816,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         flags.append("preco_divergente")
     if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):
         flags.append("area_divergente")
-    # One lawsuit is one warning: only an ad that tells the two apart sends both.
-    if "recurso_pendente" in flags and "acao_judicial" in flags and not any(
-            {"recurso_pendente", "acao_judicial"} <= set(x.flags) for x in best):
-        flags = [f for f in flags if f != "acao_judicial"]
     # A listing must never say "vacant" beside someone else's claim to possess it.
     if "posse_disputada" in flags and record.get("occupancy") != "ocupado":
         record.pop("occupancy", None)
+    if "fracao" in flags:  # a share is on sale, and says so: nothing is left to check
+        flags = [f for f in flags if f != "penhora_parcial"]
     put("flags", sorted(set(flags)))
 
     sources = {}

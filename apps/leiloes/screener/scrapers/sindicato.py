@@ -237,6 +237,12 @@ def parse_notice(html: str, post: dict, today: date | None = None) -> list[Listi
             x.kind = text.kind(x.address, segment[:600])
             x.title = f"{x.kind.title()} - {x.neighbourhood or x.city}".strip(" -")
         x.occupancy = text.occupancy(heading, segment)
+        # "a metade ... 1/2 a R$ 90.000,00": the part on sale is appraised for that, not for the whole.
+        share = fields.share_on_sale(segment)
+        part = appraisal * share / 100 if share and appraisal else None
+        if part and any(abs(text.money(m) - part) < 1 for m in re.findall(
+                r"(?i)(?:1/[2-8]|metade)\s*(?:a|em|=)\s*(R\$\s*[\d.]+,\d\d)", segment)):
+            appraisal = part
         x.appraisal = appraisal
         x.price_1, x.price_2, computed = minimums(body if len(parts) == 1 else segment + " " + body[-6000:], appraisal)
         x.origin |= dict.fromkeys(computed, "calculado")

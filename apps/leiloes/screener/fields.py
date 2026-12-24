@@ -232,6 +232,8 @@ _SHARE_SOLD = re.compile(r"(?:fra[çc][ãa]o|parte)\s+ideal\s+de\s+(?:(1)/(\d{1,
 
 def share_on_sale(text: str) -> float | None:
     """The part on sale in running text; a wrong one is worse than none."""
+    if m := re.search(legal.SHARE_OF_SEIZED, text_norm(text)):
+        return round(100 / int(m.group(1) or 2), 2)
     if m := _SHARE_SOLD.search(text):
         value = 100 / int(m.group(2)) if m.group(2) else number(m.group(3))
         if 0 < value < 100:
@@ -258,7 +260,7 @@ _FLAGS = (
 def flags(text: str) -> list[str]:
     plain = text_norm(text)
     found = [name for name, p in _FLAGS if re.search(p, text, re.I)] + legal.warnings(plain)
-    if "recurso_pendente" in found and "acao_judicial" in found and not legal.two_matters(plain):
+    if "recurso_pendente" in found and "acao_judicial" in found and legal.one_matter(plain):
         found = [f for f in found if f != "acao_judicial"]  # one lawsuit is one warning
     return list(dict.fromkeys(found))
 

@@ -133,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             status[name] = {"ok": False, "count": old["count"], "note": "não executada",
                             "last_ok": old.get("last_ok", ""), "last_ok_count": old.get("last_ok_count", 0)}
 
+    listings, missing_ads = export.confirm_missing(listings, previous)
     unread = set()
     if not args.sem_documentos:
         optional("documents", lambda m: unread.update(m.enrich(listings, client(), CACHE / "documents")))
@@ -140,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     merged = sum(1 for x in listings if dedupe.link(x.url)) - len(opened) - len(finished)
     opened, past = export.assemble(opened, finished, previous, status, now, unread)
     optional("market", lambda m: m.attach(opened))
-    report = export.write(args.saida, previous, opened, past, status, merged, listed_on)
+    report = export.write(args.saida, previous, opened, past, status, merged, listed_on, missing_ads)
     print(table(report))
     print(f"Arquivos em {args.saida}")
     return 0
