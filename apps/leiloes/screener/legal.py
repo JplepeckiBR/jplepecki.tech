@@ -50,8 +50,9 @@ def invaded(t: str) -> bool:
 _LISTED_SUIT = r"\bacao judicial\s*[-–—:](?!\s*(?:recuperacao judicial|falencia))\s*[^;]{0,80}?\bproc\w*\.?\s*(?:n\.?[º°o]?\.?\s*)?\d{7}-"
 # The minimums are stated on an appraisal that is updated up to the auction.
 _UPDATED_TO_THE_DAY = (r"\bvalor d[ae] avaliacao atualizad[oa](?: pelos? indices?[^.;]{0,40}?)? (?:para|ate) a data\b")
-# A freeze on the owner's assets, registered, that the buyer is left to lift.
-_FROZEN = (r"\bindisponibilidade\b[^.;]{0,40}?\baverbad[oa]s? n[ao] matricula\b[^;]{0,60}?"
+# A freeze on the owner's assets, registered, that the buyer is left to lift. Caixa's stock phrase
+# "gravame/penhora/indisponibilidade" lists what there might be and proves none of them.
+_FROZEN = (r"(?<![/])(?<!/ )(?<!\bou )\bindisponibilidade\b(?!\s*/| ou\b)[^.;]{0,40}?\baverbad[oa]s? n[ao] matricula\b[^;]{0,60}?"
            r"\bpor conta d[oe] (?:adquirente|arrematante|comprador)\b")
 
 
@@ -71,7 +72,7 @@ def warnings(t: str, registry: bool = False) -> list[str]:
         found.append("posse_disputada")
     if not registry and _stated_clause(t, _LISTED_SUIT):
         found.append("acao_judicial")
-    if not registry and re.search(_FROZEN, t):
+    if not registry and _stated_clause(t, _FROZEN):
         found.append("indisponibilidade")
     # Nothing that denies it, or that turns to a debt, may stand between the appraisal and its update.
     if re.search(r"\bavali\w+\b(?:(?!\b(?:nao|debito|divida|credito|saldo|condominio|cotas|iptu|execucao)\b)[^;]){0,220}?"

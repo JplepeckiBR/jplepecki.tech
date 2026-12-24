@@ -67,6 +67,8 @@ def test_facts_do_not_raise_a_sources_rank():
     vague = Listing("b", "https://b.example/2", "Casa", address="Rua das Acácias", **common)
     before = dedupe.merge([numbered, vague])[0]["address"]
     vague.bathrooms, vague.floor, vague.condo_fee, vague.iptu, vague.built, vague.apparent_age = 3, "térreo", 900.0, 4000.0, 1990, 20
+    vague.origin["built"] = "edital"
+    assert dedupe._facts(vague) == dedupe._facts(Listing("b", "https://b.example/2", "Casa", address="Rua das Acácias", **common))
     merged = dedupe.merge([numbered, vague])[0]
     assert merged["address"] == before == "Rua das Acácias, 50"
     assert (merged["bathrooms"], merged["built"]) == (3, 1990)

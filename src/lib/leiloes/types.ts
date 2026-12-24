@@ -64,7 +64,7 @@ export interface Listing {
   rounds?: { n: number; date?: string; start?: string; min?: number }[];
   price?: number;
   price_round?: number;
-  price_suggested?: number; // the suggested or buy-now value, when offers are accepted from the lower `price`
+  price_suggested?: number; // the suggested value, when offers are accepted from the lower `price`
   sale?: Sale;
   modality?: 'judicial' | 'extrajudicial';
   seller?: string;

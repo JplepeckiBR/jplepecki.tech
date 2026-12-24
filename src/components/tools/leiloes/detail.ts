@@ -227,9 +227,9 @@ function type(item: Item, c: DetailContext): Value[] {
 /** A flag in words. In a sale in phases the date shown is not always the earliest, so the text does not say which one holds. */
 const warning = (flag: string, item: Item, lang: Lang): string => {
   if (flag === 'sujeito_aprovacao') {
-    const value = item.listing.price_suggested;
-    const label = item.listing.sources?.[0]?.name === 'Sold' ? 'buyNowValue' : 'suggestedValue';
-    return [flagText(flag, lang), value && t(lang, label, { v: fmt.money(value, lang) })].filter(Boolean).join(' ');
+    const { price_suggested: value, price } = item.listing;
+    const above = value && price && value > price ? t(lang, 'suggestedValue', { v: fmt.money(value, lang) }) : '';
+    return [flagText(flag, lang), above].filter(Boolean).join(' ');
   }
   if (flag !== 'data_divergente') return flagText(flag, lang);
   // "The earliest one counts" only makes sense next to a date.
