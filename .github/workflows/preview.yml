@@ -10,14 +10,19 @@ on:
       - main
       - leiloes-data
       - 'tools/**'
+  # Run by hand to preview a branch that does not have this file yet.
   workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to preview
+        required: true
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: preview-${{ github.ref_name }}
+  group: preview-${{ inputs.branch || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -37,6 +42,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -72,7 +79,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name jplepecki-site --branch ${{ github.ref_name }}
+          command: pages deploy dist --project-name jplepecki-site --branch ${{ inputs.branch || github.ref_name }}
 
       - name: Show the address
         env:
@@ -88,9 +95,10 @@ jobs:
         env:
           ALIAS: ${{ steps.deploy.outputs.deployment-alias-url }}
           URL: ${{ steps.deploy.outputs.deployment-url }}
+          BRANCH: ${{ inputs.branch || github.ref_name }}
         with:
           script: |
-            const branch = context.ref.replace('refs/heads/', '');
+            const branch = process.env.BRANCH;
             const { data: prs } = await github.rest.pulls.list({
               owner: context.repo.owner, repo: context.repo.repo,
               head: `${context.repo.owner}:${branch}`, state: 'open',
