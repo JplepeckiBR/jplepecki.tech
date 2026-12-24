@@ -722,7 +722,7 @@ def from_matricula(text: str, listing: Listing) -> dict:
     words = anchor(listing)[0]
     if words and not any(re.search(_stem(w), folded) for w in words):
         return {}
-    out = {"matricula": value, "cartorio": cartorio(folded[:1500])}
+    out = {"matricula": value, "cartorio": cartorio(folded[:1500]), "street_number": house_number(folded, listing)}
     # Of the owners' history only what still binds the property: clauses, a seized part, and rights where no seizure
     # of the property itself stands beside theirs.
     seized = ["direitos"] if re.search(r"\bpenhora\s+(?:em \d\D{0,3}?grau )?(?:sobre os |dos )direitos (?:a compra|aquisitivos)",
@@ -738,6 +738,32 @@ def from_matricula(text: str, listing: Listing) -> dict:
         out.update({k: v for k, v in found.items() if k in ("bedrooms", "parking")})
         out["cep"] = cep(description, listing)
     return {k: v for k, v in out.items() if v not in (None, "")}
+
+
+_HOUSE_NUMBER = r"\b(?:n[o°º.]*\s*)?(\d{1,2}\.?\d{3}|\d{1,5})\b"
+
+
+def house_number(folded: str, listing: Listing) -> str:
+    """The number the document gives the ad's own street, when it gives only one."""
+    words = anchor(listing)[0]
+    if not words:
+        return ""
+    found = (m.group(1).replace(".", "") for m in re.finditer(
+        rf"{_stem(words[-1])}\w*[\s,.\"”]*{_HOUSE_NUMBER[2:]}", folded))
+    return _only(found) or ""
+
+
+def from_report(text: str, listing: Listing) -> dict:
+    """A valuation report: who is there, how big it found the property and its number in the street."""
+    folded = fold(clean(text))
+    words = anchor(listing)[0]
+    if not words or not any(re.search(_stem(w), folded) for w in words):
+        return {}
+    out = {"occupancy": occupancy(folded), "street_number": house_number(folded, listing)}
+    sizes = [number(m.group(1)) for m in re.finditer(r"\bpossui (\d{2,5}(?:,\d+)?) (?:metros quadrados|m2|m²)", folded)]
+    if listing.kind in ("apartamento", "casa", "comercial") and not (listing.area_private or listing.area_total):
+        out["area_total"] = _only(sizes)
+    return {k: v for k, v in out.items() if v not in (None, "", "desconhecido")}
 
 
 # ---------------------------------------------------------------- PDF to text
@@ -923,6 +949,12 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         for key in ("date_1", "date_2", "price_1", "price_2"):
             found.pop(key, None)
     filled = []
+    # "nº 208" in the ad, 1208 in the matrícula or the valuation: the ad lost a digit.
+    if true := found.pop("street_number", ""):
+        shown = re.search(r"(?<![\d.])(\d{1,4})(?![\d.])", listing.address)
+        if shown and len(true) == len(shown[1]) + 1 and true.endswith(shown[1]):
+            listing.address = listing.address[:shown.start(1)] + true + listing.address[shown.end(1):]
+            filled.append("address")
     if "recurso_pendente" in found.get("flags", ()) and "acao_judicial" in listing.flags:
         listing.flags.remove("acao_judicial")  # an appeal and the suit it belongs to are one warning
     for flag in found.get("flags", ()):
@@ -962,7 +994,8 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
     for listing in listings:
         if listing.closed:
             continue
-        for url, origin in ((listing.edital_url, "edital"), (listing.registry_url, "matricula")):
+        for url, origin in ((listing.edital_url, "edital"), (listing.registry_url, "matricula"),
+                            (listing.report_url, "laudo")):
             if url:
                 jobs.setdefault(url, []).append((listing, origin))
 
@@ -1000,7 +1033,7 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
             sha, text, stats = fetch(client, url, budget)
             entry = stored(sha) or {"lots": {}}
             for listing, origin in wanted:
-                reader = from_matricula if origin == "matricula" else from_edital
+                reader = {"matricula": from_matricula, "laudo": from_report}.get(origin, from_edital)
                 found = reader(text, listing)
                 entry["lots"][lot(listing, origin)] = found
                 results[id(listing), origin] = found
@@ -1030,7 +1063,7 @@ def enrich(listings: list[Listing], client, cache_dir: Path, *,
 
     filled: dict[str, int] = {}
     for listing in listings:
-        for origin in ("edital", "matricula"):  # the notice describes the sale, so it goes first
+        for origin in ("edital", "matricula", "laudo"):  # the notice describes the sale, so it goes first
             if (found := results.get((id(listing), origin))) is not None:
                 for name in apply(listing, found, origin):
                     filled[name] = filled.get(name, 0) + 1

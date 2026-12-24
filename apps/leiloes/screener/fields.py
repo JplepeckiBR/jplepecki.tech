@@ -553,8 +553,10 @@ def tidy_cartorio(raw: str, city: str = "") -> str:
 
 
 def case_number(text: str) -> str:
-    if m := re.search(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
-        return m.group(0)
+    for m in re.finditer(r"(?<!\d)\d{4,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)", text):
+        # "Av.17 indisponibilidade, processo ...": the case that froze the owner's assets sells nothing.
+        if not re.search(r"(?i)\b(?:indisponibilidade|arresto|arrolamento)\b[^;]{0,60}$", text[max(0, m.start() - 90):m.start()]):
+            return m.group(0)
     m = re.search(r"processo\s*(?:n[º°o]?\.?\s*)?:?\s*(\d{4}\.\d{3}\.\d{6}-\d)", text, re.I)
     return m.group(1) if m else ""
 
@@ -693,6 +695,8 @@ def fill(x: Listing, *texts: str) -> Listing:
     for flag in flags(joined) + (["fracao"] if x.share else []):
         if flag not in x.flags:
             x.flags.append(flag)
+    x.comprei = x.comprei or x.current_price or bool(
+        re.search(r"(?i)comprei\.pgfn\.gov\.br/anuncio|plataforma comprei|\bno comprei\b", joined))
     x.complement = unit(x.complement or complement(x.address) or complement(x.title), x.kind, *texts)
     x.cep = x.cep or cep(x.address, joined)
     x.furnished = x.furnished or bool(re.search(r"(?<!não )(?<!não está )\bmobiliad[oa]s?\b", joined, re.I))

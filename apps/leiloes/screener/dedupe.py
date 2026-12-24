@@ -666,6 +666,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
                                       not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
     if lead:
         every = [lead] + [x for x in every if x is not lead]
+    # Another court's auction of this matrícula that is over: whether it sold is unknown, and its figures are not ours.
+    mine = next((i for i in ranked if i.x is lead), None)
+    elsewhere = [i.x for i in ranked if mine and i is not mine and not is_open(i.x, now)
+                 and len(mine.case) == len(i.case) == 20 and mine.case != i.case and mine.city == i.city
+                 and mine.matricula and mine.matricula == i.matricula and mine.office and mine.office == i.office]
     record, origin = {}, {}
 
     def first(name: str, value=None):
@@ -765,8 +770,21 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             lead, rounds, opened = open_now, _rounds(open_now), True
             same_sale = [lead] + [x for x in same_sale if x is not lead]
             disputed.add("price")
-        put("rounds", rounds)
         price, n = price_of(rounds, now)
+        if any(x.comprei for x in (lead, *peers)):
+            # The federal platform sells by proposal: its phases and the portals' dates are no auction days. One
+            # price, today's, and the last day any copy gives for proposals.
+            today = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
+            ends = [d for x in (lead, *peers) if not x.current_price for d in (x.date_1, x.date_2) if d]
+            price, n = (today.price_1 if today else price), 1
+            rounds = [{"n": 1} | ({"date": max(ends)} if ends else {}) | {"min": price}] if price else []
+            dates_differ = False
+            if today:
+                lead = today
+                same_sale = [lead] + [x for x in same_sale if x is not lead]
+                every = [lead] + [x for x in every if x is not lead]
+                opened = True
+        put("rounds", rounds)
         put("price", price)
         put("price_round", n)
         # What each dated ad of this sale asks today, against what is shown.
@@ -774,7 +792,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         if price and any(v and not _close(v, price, 0.005) for v in asked):
             disputed.add("price")
 
-    sale = next((x.sale for x in same_sale if x.sale), "")
+    sale = "venda_direta" if any(x.comprei for x in same_sale) else next((x.sale for x in same_sale if x.sale), "")
     put("sale", sale or ("venda_direta" if any(x.direct_sale for x in same_sale) else "leilao"))
     put("modality", terms("modality", lambda values: len(set(values)) > 1))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
@@ -801,6 +819,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             record[key] = True
 
     flags = [f for x in best for f in x.flags]
+    if elsewhere:
+        flags.append("outro_leilao")
     # A day proposals open is no deadline, yet another ad closing on another day still calls for a check.
     opening = {x.opens for x in best if x.opens}
     if dates_differ or (opening and any(
@@ -829,7 +849,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     for x in every:
         url = link(x.url)
         sources.setdefault((x.source, url), {"name": x.source, "url": url} | {
-            k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2") if getattr(x, k)})
+            k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2")
+            if getattr(x, k) and not any(x is old for old in elsewhere)})
     # The first source is the one whose price is shown.
     record["sources"] = list(sources.values())
     if opened:

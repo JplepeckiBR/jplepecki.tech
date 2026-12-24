@@ -179,6 +179,14 @@ def parse_detail(html: str, url: str, source: str, dates: dict[int, str],
         if len(rounds) > 1:
             x.date_2, x.price_2 = rounds[1]
 
+    # "Venda Direta Condicionada": the first bid at the minimum closes it, so it is no auction.
+    if re.search(r"venda direta condicionada", text.norm(description)):
+        x.direct_sale, x.sale = 1, "venda_direta"
+    # The header's figure is kept; a text that asks another minimum calls for a check.
+    stated = {_money(m) for m in re.findall(r"(?i)lance m[íi]nimo\s*:\s*(R\$\s*[\d.]+,\d\d)", description)}
+    if stated and x.price_1 and not x.price_2 and all(abs(v - x.price_1) > x.price_1 * 0.01 for v in stated):
+        x.flags.append("preco_divergente")
+
     if m := re.search(r"avalia[çc][ãa]o(?:[^\nR]{0,30}|\s*:?\s*)R\$\s*([\d.]+(?:,\d\d)?)", description, re.I):
         x.appraisal = _money(f"R$ {m.group(1)}")
     fee = soup.select_one(".lance-comissao-valor")

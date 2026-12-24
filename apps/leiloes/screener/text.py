@@ -92,9 +92,10 @@ _BUSY = re.compile(r"(\b(imovel|apartamento|casa|unidade|bem)\s+(esta |encontra-
 # Someone living in or renting the property. Past tenses, "residente e domiciliado" and addresses do not match.
 _AT = r"(?:n[oa]|neste|nesta|nesse|nessa) (?:(?:referid|mencionad|mesm|dit)[oa] )?"
 _PLACE = r"(?:local|imovel|apartamento|casa|unidade)\b(?!\s*,?\s*(?:n[o°º.]|\d|d[ao] rua|na rua|situad|localizad|vizinh|ao lado))"
-_HOME = r"(?:imovel|apartamento|apto|casa|unidade|sala|loja|bem)"
+_HOME = r"(?:imovel|apartamento|apto|casa|cobertura|unidade|sala|loja|bem)"
 _LIVES = re.compile(
     rf"\b(?:reside|residem|residindo|mora|moram|morando) {_AT}{_PLACE}"
+    rf"|\bmoradores\b[^.;]{{0,40}}?\b(?:viajando|em viagem)\b"  # people who live there, only away
     rf"|\b(?:{_HOME}|local)\b[^.;]{{0,30}}?(?:\be|serve de|serve como|utilizad[oa] como) (?:a )?(?:residencia|moradia) d[eoa]s?\b"
     rf"|\b{_HOME}\b[^.;,]{{0,30}}?\b(?:locad|alugad)[oa] (?:a|ao|para|pelo|pela|por)\b"
     rf"|\b(?:{_HOME}\b[^.;,]{{0,30}}?)?\besta (?:atualmente )?(?:locad|alugad)[oa]\b")
@@ -102,6 +103,9 @@ _ABBREVIATION = re.compile(r"\b(sr|sra|srs|sras|srta|dr|dra|exmo|exma|id|fls|art
 _IF = re.compile(r"\b(?:caso|se|eventual\w*|hipotese|porventura|pode\w*|podera\w*|quando|ainda que|mesmo que|desde que)\b")
 _DENIAL = re.compile(r"\b(?:nao|nem|ninguem|nunca|jamais|tampouco|deix\w+)\b")
 # Somebody else's home, or somebody who only looks after the place.
+# A doorman who is only reporting is no "somebody else's home".
+_INFORMANT = re.compile(r"\b(?:pel[oa]|segundo [oa]) (?:porteir[oa]|zelador\w*|sindic[oa])\b"
+                        r"|\b(?:porteir[oa]|zelador\w*)\b(?=[^.;]{0,30}?\b(?:inform|declar|disse|relat))")
 _OTHERS = re.compile(r"\b(?:vizinh\w+|porteir[oa]|zelador\w*|caseir[oa]|vigia)\b")
 
 
@@ -115,7 +119,7 @@ def residence(text: str) -> str:
     t = re.sub(r"\b(?:se encontra|encontra-se|encontrando-se|acha-se|se acha)\b", "esta", t)
     found = ""
     for s in re.split(r"[.;!?|]", t):
-        conditional, others = _IF.search(s), _OTHERS.search(s)
+        conditional, others = _IF.search(s), _OTHERS.search(_INFORMANT.sub(" ", s))
         for clause in _CLAUSE.split(s):  # "X does not live there, as the flat is let" denies only X's living there
             if m := _LIVES.search(clause):
                 if _DENIAL.search(clause[:m.end()]):

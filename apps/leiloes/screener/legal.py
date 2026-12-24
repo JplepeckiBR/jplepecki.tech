@@ -19,6 +19,12 @@ _PART_SEIZED = (r"\bpenhora (?:em \d\D{0,3}?grau )?d[ae] (?:parte|fracao) ideal 
                 r"(?:1/[2-8]|2/3|3/4|\d{1,2} ?%) d[oe] (?:imovel|bem|apartamento|sala|casa|loja)\b")
 
 
+# Seizures and freezes of a percentage, with none of the whole: what is sold may be that share or all of it.
+_PERCENT_HELD = (r"\b(?:penhora|indisponibilidade)\b[^.;]{0,30}?\b(?:de|sobre) \d{1,2},\d{1,2} ?% (?:\([^)]{0,60}\) )?"
+                 r"d[oe] (?:imovel|bem|apartamento|casa)\b")
+_WHOLE_SEIZED = r"\bpenhora (?:em \d\D{0,3}?grau )?d[oe] (?:imovel|apartamento)\b"
+
+
 def _stated_clause(t: str, pattern: str) -> bool:
     return any(not _NOT_STATED.search(re.split(r"[.;:]", t[max(0, m.start() - 80):m.start()])[-1])
                for m in re.finditer(pattern, t))
@@ -36,7 +42,7 @@ def warnings(t: str, registry: bool = False) -> list[str]:
     if re.search(r"\bavaliacao (?:sera|devera ser) atualizada (?:na|ate a) data d[oa] (?:leilao|praca|hasta)\b", t):
         found.append("avaliacao_atualizada")
     # In a notice such an entry is history as often as this sale; the matrícula is read for what still binds it.
-    if registry and re.search(_PART_SEIZED, t):
+    if registry and (re.search(_PART_SEIZED, t) or (re.search(_PERCENT_HELD, t) and not re.search(_WHOLE_SEIZED, t))):
         found.append("fracao")
     return found
 

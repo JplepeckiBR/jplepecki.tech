@@ -1,6 +1,6 @@
 from datetime import date
 
-from screener import dedupe, documents, fields, legal
+from screener import dedupe, documents, fields, legal, text
 from screener.models import Listing
 from screener.scrapers import paulobotelho, sindicato, suporte_next
 
@@ -108,3 +108,51 @@ def test_gustavos_lot_page_links_its_notice_and_matricula():
     x = Listing(source="Gustavo Lourenço", url="https://x.example/lote/1", title="t")
     suporte_next.detail(x, '<a href="https://files.example/a.pdf">Ver Edital</a><a href="/b.pdf">RGI.pdf</a>')
     assert (x.edital_url, x.registry_url) == ("https://files.example/a.pdf", "https://x.example/b.pdf")
+
+
+def test_a_comprei_offer_is_one_price_and_no_auction():
+    portal = _ad(source="Grupo Lance", price_1=900000.0, price_2=450000.0, date_1="2027-01-07 08:00",
+                 date_2="2027-02-06 08:00", comprei=True)
+    today = _ad(source="Leiloeiro Público", url="https://x.example/2", price_1=450000.0, direct_sale=1,
+                sale="venda_direta", current_price=True, comprei=True)
+    record = _merged(portal, today)
+    assert record["rounds"] == [{"n": 1, "date": "2027-02-06 08:00", "min": 450000.0}]
+    assert record["sale"] == "venda_direta" and record["price"] == 450000.0
+    assert record["sources"][0]["name"] == "Leiloeiro Público"
+
+
+def test_an_older_auction_in_another_case_gives_a_warning_and_no_figures():
+    same = dict(matricula="54815", cartorio="5º Ofício de Registro de Imóveis")
+    now = _ad(case_number="0000001-11.2020.8.19.0001", price_1=900000.0, date_1="2027-02-02 13:00", **same)
+    old = _ad(url="https://x.example/2", case_number="0000002-22.2004.8.19.0001", price_1=800000.0,
+              date_1="2026-11-30 12:00", **same)
+    record = _merged(now, old)
+    assert "outro_leilao" in record["flags"] and "price_1" not in record["sources"][1]
+    other_office = _ad(url="https://x.example/3", case_number="0000002-22.2004.8.19.0001", price_1=800000.0,
+                       date_1="2026-11-30 12:00", matricula="54815", cartorio="2º Ofício de Registro de Imóveis")
+    assert "outro_leilao" not in (_merged(now, other_office).get("flags") or [])
+
+
+def test_residents_only_away_still_live_there():
+    assert text.occupancy("O porteiro informou que os moradores estavam viajando há muito tempo.") == "ocupado"
+    assert text.occupancy("O porteiro informou que o apartamento está fechado.") == "desconhecido"
+    assert text.occupancy("Sendo informado pelo porteiro que a cobertura está alugada.") == "ocupado"
+
+
+def test_a_lost_digit_in_the_house_number():
+    x = _ad()
+    x.address = "Avenida das Amostras, nº 208, cob. 301"
+    found = documents.from_report("Cobertura na Avenida das Amostras nº 1208. O imóvel possui 313 metros quadrados.", x)
+    documents.apply(x, found, "laudo")
+    assert x.address.startswith("Avenida das Amostras, nº 1208") and x.area_total == 313
+
+
+def test_an_asset_freeze_is_not_the_sales_case():
+    assert fields.case_number("Av.17. INDISPONIBILIDADE, processo 0000001-11.2010.5.10.0015.") == ""
+
+
+def test_a_frozen_share_with_no_seizure_of_the_whole():
+    held = "penhora sobre 63,70% do imovel, para garantia da divida"
+    assert legal.warnings(held, registry=True) == ["fracao"]
+    assert legal.warnings(held + " r-20 penhora do imovel", registry=True) == []
+
