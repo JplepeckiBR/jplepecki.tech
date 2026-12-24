@@ -1,6 +1,6 @@
-# Photos: one picture per property
+# Photos: two pictures per property
 
-Items 18 and 21 of the brief. Started 24 Dec 2026.
+Items 18, 21 and 24 of the brief. Started 24 Dec 2026.
 
 **Next step if this stops:** see the first row that is not done.
 
@@ -8,13 +8,17 @@ Items 18 and 21 of the brief. Started 24 Dec 2026.
 |---|---|
 | Page: a label on every photo, aerial view, map pin, "Ver no Street View" | done: PR 41, merged 24 Dec 2026 |
 | Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
-| Street photos (Mapillary) | done: `street.py`; waits for a token |
+| Street photos (Mapillary) | done: `street.py`; the token is set since 24 Dec 2026 |
 | Profile listings, and photos that do not vanish (item 21) | done: PR 61, merged 24 Dec 2026 |
+| Two pictures (item 24): street photo beside the ad's, more addresses placed | done: PR 73 |
+| Two pictures (item 24): card and property screen | done: PR 72 |
+| Two pictures (item 24): coverage measured after the next refresh | to do: fill the table under "At least two pictures" |
 | Photos inside editais and laudos | tested, no usable pictures (below); kept on branch `leiloes/photos-documents` |
 
 ## The stages
 
-`photos.attach` runs them on every refresh, and each property stops at the first that works. The record keeps the stage
+`photos.attach` runs them on every refresh. A property without a photo of its own stops at the first of 1 to 3b that works;
+the street photo and the aerial view are added to every property with a position good enough. The record keeps the stage
 (`photo`, `photo_sources`; see `data-contract.md`), and the picture says it on its label.
 
 | Stage | Label | What it does |
@@ -23,12 +27,45 @@ Items 18 and 21 of the brief. Started 24 Dec 2026.
 | 2. The edital or laudo | edital | Tested and left out: no usable pictures (below) |
 | 3. Another ad | outro site | An open or finished ad of the same matrícula, or of the same address and unit |
 | 3b. The building | prédio | For a flat: Caixa's street photo of another flat at the same street number. Not an auctioneer's photos, which may show that flat's rooms |
-| 6. The street | rua | Mapillary, only with the secret `MAPILLARY_TOKEN`, only for the exact door and a camera that faces it |
+| 6. The street | rua | Mapillary, only with the secret `MAPILLARY_TOKEN`. The exact door, with a camera up to 40 m away that faces it |
+| 6b. The street, nearby | rua (próximo) | The nearest Mapillary photo on the same street, up to 50 m from the position. It may not show the building |
 | 5. From above | vista aérea | Drawn by the page from the coordinates: the city's 2025 orthophoto in Rio, Esri World Imagery elsewhere, credited under the picture |
 | None | map pin | No address, or one that could not be placed |
 
 A site that refuses a photo, or answers with a bot check, is left alone for that run and its links stay. A slow server or
 a web page in the photo's place proves nothing, so the link stays too. Verdicts are kept for about 30 days (dead links: 3), as hashes; no picture is stored.
+
+## At least two pictures (item 24)
+
+Target: a street-level view and an aerial view for every listing, on top of the ad's photos.
+
+Listings by number of pictures, the aerial view included. The profile is the default one of Hoje: R$ 4 to 15 million, 15 high-end
+neighbourhoods, apartments, houses and land.
+
+| Data | Open listings | 2 or more | 1 | None | Profile | Profile, 2 or more |
+|---|---|---|---|---|---|---|
+| Before: refresh of 24 Dec 2026, 15:08 UTC | 5,646 | 3,435 (60.8%) | 2,196 | 15 | 8 | 6 |
+| Trial of this code on the same data, 24 Dec 2026, 22:42 UTC | 5,646 | 3,818 (67.6%) | 1,815 | 13 | 8 | 7 (87.5%) |
+| First refresh with this code | to measure | | | | | |
+
+- 108 of the 3,818 reach two only with a picture the ad marks as illustrative.
+- The street photo reaches 1,087 listings (149 "rua", 938 "rua (próximo)") with 429 pictures, 32 MB. Nearly all of them already
+  had the ad's photo and the aerial view, so it adds a third picture more often than a second one.
+- **1,811 of the 1,815 listings left with one picture have no usable position**: the ad names only the neighbourhood, or a number that no
+  register has. They show the ad's photo and, with an address, the map link. In the profile it is `b6811c509aa4`, Rua Redentor, whose ad and edital give no number.
+
+**The street photo** (`street.py`):
+
+- The camera must stand on the listing's own street: the nearest door to it in the IBGE register is on that street.
+- "rua" needs the exact door in both registers, the IBGE's and the city's (so only in Rio), at most 150 m apart, a camera 4 to 40 m from both, turned to
+  both by at most 28 degrees (45 for a wide lens), and a phone compass that agrees with Mapillary's own reckoning. A car parked in
+  front, or a building set back behind trees, can still hide the property.
+- Night pictures (outside 6 to 18 h, or too dark) and 360-degree ones are left out. The date is shown on the page.
+- The nearest and straightest wins; age counts a little. Most of what Mapillary has here is from 2021 and 2024.
+- The answer for each place is kept 90 days in the cache, the pictures too (960 px at most, about 80 KB each), and they are
+  published on `leiloes-data` with their credits. Raise `RULES` in `street.py` when the choice changes.
+- **Mapillary has nothing near about seven doors in ten.** It covers Rio's main streets well, and São Gonçalo, Nova Iguaçu and
+  Campos hardly at all. For the rest there is the button "Ver no Street View".
 
 ## Coverage after each refresh
 
@@ -115,6 +152,32 @@ index), the city of Rio's map of door numbers, then Nominatim (1 request every 1
   position is given if it is too far.
 - One address that ends up with two positions a walk apart uses neither.
 - A neighbourhood-level position never gets an aerial view or a Street View button.
+- (item 24) An ad often names the wrong neighbourhood of a long street. The number is then looked for along the whole street
+  (`along`), and counts only where it stands among the close numbers: at least two within 300 m, and 80% of all of them.
+- (item 24) In Rio, a name that is one street in the city's own register is that street, also when the ad's neighbourhood is
+  another one up to 2.5 km away. The city's door is refused when the close numbers stand elsewhere. A new street with no doors yet is
+  placed at the middle of its line, if no end is more than 250 m away ("rua").
+- (item 24) "Rua A (antiga Rua B)", "atual", "PAA 12622", "APTO", "QUADRA" are cut from the street's name, and the other name is tried too.
+
+**Item 24 raised the usable positions from 3,302 (58%) to 3,698 (65.5%) of the same 5,646 listings.** Check: for 119 addresses in Rio placed by
+the new rule for long streets from the IBGE register alone, the city's own doors were 15 m away in the middle case and never
+more than 150 m. An independent review
+checked all 72 newly placed addresses, found 6 wrong (20 listings) and one doubtful, and the rules below were added; the 6 are now right or withheld.
+
+- A street that has doors is not placed at its middle when none is near the number.
+- Where the city's own close numbers disagree, or its door is more than 150 m from the IBGE's, a listing gets no position.
+- A piece of a road from Nominatim is refused when the register's doors on it run more than 250 m away. This took positions from 19
+  listings that had them.
+
+What is still not placed, and why:
+
+- No number on a long street ("S/N", common in Itaboraí, Itaguaí and Teresópolis), and names such as "Rua Projetada C".
+- New condominiums whose number neither register has: Estrada de Santa Eugênia 2400 to 3000 (98 listings), Rua Guandu Mirim 1129,
+  Estrada do Moinho 299, Rua Mauro Portugal. The city's nearest doors are hundreds of metres away, so any position would be a guess.
+- Few of the 2,344 unplaced listings came with a CEP (148) or a condominium's name (5), so those two gave next to nothing. The
+  editais add an address only when the ad has no number, which `documents.py` already did.
+- The city's land parcels (GeoPAL) were tried for ads that give a PAL number. One of the first numbers checked, PAL 49488 for Avenida
+  Marlene Cunha 400, is a plot 7 km away, so the ads' numbers cannot be trusted and this was left out.
 
 An independent review of the first version found about 60 listings on the wrong street, nearly all with names of this kind.
 These rules answer it, at a price: 58% of the open listings have a usable position, against 67% before.

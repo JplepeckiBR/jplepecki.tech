@@ -349,6 +349,7 @@ def write(out: Path, previous: Path, opened: list[dict], past: list[dict], statu
     for record in (*opened, *past):
         _check_city(record)
         _check_areas(record)
+        (record.get("geo") or {}).pop("door", None)  # only for the street photos, which drop it unless they failed
         record.pop("registry_office", None)  # always recomputed, so that a changed rule reaches old records
         if office := fields.registry_office(record.get("cartorio", ""), record.get("city", "")):
             record["registry_office"] = office

@@ -6,6 +6,8 @@
     {"cidade": "Campos dos Goytacazes", "bairro": "Parque Pecuária", "endereco": "Avenida Presidente Vargas, 532", "motivo": "a porta 528 fica a 390 m, em outro bairro"},
     {"cidade": "Rio de Janeiro", "bairro": "Recreio dos Bandeirantes", "endereco": "Av. Alfredo Balthazar da Silveira, 520", "motivo": "o anúncio diz Barra World, que fica no 580; a posição caía em outro prédio, a uns 120 m"},
     {"cidade": "Rio de Janeiro", "bairro": "Recreio dos Bandeirantes", "endereco": "Estrada Benvindo de Novaes, 2205", "motivo": "a posição caía na pista; um portal põe o condomínio a uns 330 m"},
-    {"cidade": "Rio de Janeiro", "bairro": "Recreio dos Bandeirantes", "endereco": "Rua Presidente Nereu Ramos, 265", "motivo": "a porta 265 da prefeitura está em outra rua, e as portas 261 e 271 ficam a uns 500 m"}
-  ]
+    {"cidade": "Rio de Janeiro", "bairro": "Recreio dos Bandeirantes", "endereco": "Rua Presidente Nereu Ramos, 265", "motivo": "a porta 265 da prefeitura está em outra rua, e as portas 261 e 271 ficam a uns 500 m"},
+    {"cidade": "Rio de Janeiro", "bairro": "Água Santa", "endereco": "RUA DA PATRIA ANTIGA R PROJETADA A N. 80", "motivo": "as portas no ponto vão de 414 a 505"},
+    {"cidade": "Rio de Janeiro", "bairro": "Água Santa", "endereco": "RUA DA PATRIA, N. 80", "motivo": "as portas no ponto vão de 414 a 505"}
+]
 }
