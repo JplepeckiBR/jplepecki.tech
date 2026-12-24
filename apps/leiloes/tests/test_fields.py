@@ -178,3 +178,44 @@ def test_gaps_reported_by_platform_scrapers():
 def test_located_at_is_not_a_country_property():
     assert text.kind("Imóvel sito à Rua X") == "outro"
     assert geo.outside_state("Casa em Uberaba (MG)")
+
+
+@pytest.mark.parametrize("raw, city, office, town", [
+    ("9º RGI", "Rio de Janeiro", "9º Ofício de Registro de Imóveis", "Rio de Janeiro"),
+    ("6° CRI do Rio de Janeiro/RJ", "Niterói", "6º Ofício de Registro de Imóveis", "Rio de Janeiro"),
+    ("07º Ofício de Registro de Imóveis da Comarca da Capital", "", "7º Ofício de Registro de Imóveis", "Rio de Janeiro"),
+    ("2º CRI de Marica do Rio de Janeiro", "Maricá", "2º Ofício de Registro de Imóveis", "Maricá"),
+    ("1ª Circunscrição do Registro de Imóveis de Duque de Caxias/RJ", "", "1ª Circunscrição de Registro de Imóveis",
+     "Duque de Caxias"),
+    ("2º Ofício de Justiça de Niterói", "", "2º Ofício de Justiça", "Niterói"),
+    ("7º Ofício de Registro de Imóveis de Campos", "", "7º Ofício de Registro de Imóveis", "Campos dos Goytacazes"),
+])
+def test_registry_office(raw, city, office, town):
+    assert fields.registry_office(raw, city) == {"office": office, "city": town}
+
+
+@pytest.mark.parametrize("raw, city", [
+    ("", "Rio de Janeiro"), ("14º RGI", "Rio de Janeiro"), ("2º Ofício", "Niterói"), ("2º Ofício", ""),
+    ("15º Ofício - Registro de Imóveis da 6ª Circunscrição de Niterói", ""),
+    ("2º RGI de Lugarejo/RJ", "Niterói"), ("Serviço Notarial e Registro de Imóveis de Saquarema-RJ", "Saquarema"),
+])
+def test_registry_office_unsure(raw, city):
+    assert fields.registry_office(raw, city) is None
+
+
+@pytest.mark.parametrize("text, found", [
+    ("Imóvel objeto da matrícula nº 75684 do 2° ORI do Rio de Janeiro/RJ.", "2° ORI do Rio de Janeiro/RJ"),
+    ("Matrícula nº 4.731 do 1º Ofício de Justiça de Cachoeiras de Macacu/RJ, Livro 2.",
+     "1º Ofício de Justiça de Cachoeiras de Macacu/RJ"),
+    ("MATRICULADA JUNTO AO 2º OFÍCIO DE JUSTIÇA DE NITERÓI SOB O Nº 15.543", "2º OFÍCIO DE JUSTIÇA DE NITERÓI"),
+    ("Matrícula nº 17.687-A do Registro de Imóveis da 7ª Circunscrição de Niterói/RJ.",
+     "7ª Circunscrição de Niterói/RJ"),
+    ("Escritura lavrada no 8º Ofício de Notas.", ""),
+    ("Certidão do 2º Ofício de Justiça de Niterói.", ""),
+])
+def test_cartorio_wordings(text, found):
+    assert fields.cartorio(text) == found
+
+
+def test_matricula_after_an_abbreviated_number_sign():
+    assert fields.matricula("constantes na matrícula sob o n.º 19.447 do Registro de Imóveis") == "19447"

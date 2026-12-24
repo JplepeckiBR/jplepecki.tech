@@ -11,6 +11,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from . import fields
 from .dedupe import leftovers, over, price_of
 
 OPEN, PAST, COVERAGE = "leiloes.json", "leiloes-passados.json", "cobertura.json"
@@ -242,6 +243,10 @@ def write(out: Path, previous: Path, opened: list[dict], past: list[dict], statu
           caixa_date: str = "") -> dict:
     out = Path(out)
     updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    for record in (*opened, *past):
+        record.pop("registry_office", None)  # always recomputed, so that a changed rule reaches old records
+        if office := fields.registry_office(record.get("cartorio", ""), record.get("city", "")):
+            record["registry_office"] = office
     before = read(previous, COVERAGE)
     caixa_date = caixa_date or read(previous, OPEN).get("caixa_date", "")
     report = coverage(opened, past, status, merged, before, updated)
