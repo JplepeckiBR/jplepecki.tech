@@ -7,7 +7,7 @@ import { counts, facts } from '../../../lib/leiloes/facts';
 import { flagText, reason, STRINGS, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import {
-  APPROXIMATE, PHOTO_LABEL, SEE_MAP, SEE_STREET, aerialUrls, approximate, credits, mapUrl, photoNote, photoSource, spot, streetViewUrl,
+  APPROXIMATE, SEE_MAP, SEE_STREET, approximate, credits, gallery, mapUrl, photoLabel, photoNote, photoSource, spot, streetViewUrl, type Picture,
 } from '../../../lib/leiloes/photos';
 import {
   CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, FRESH_DAYS, freeCopy, orderText, registryRequest,
@@ -17,7 +17,7 @@ import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { firstOf, picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
+import { picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -66,17 +66,13 @@ function round(icon: keyof typeof ICONS, label: string, click: () => void): HTML
   return button;
 }
 
-/** The pictures, one a swipe, each saying where it comes from; then the aerial view; then a pin and the street on a map. */
+/** Every picture, one a swipe, each saying where it comes from, the aerial view last; with none, a pin and the street on a map. */
 function photos(l: Listing, lang: Lang): HTMLElement[] {
   const box = h('div', { class: 'lx-hero-photo' });
   const credit = h('p', { class: 'lx-credit' });
-  let found = safePhotos(l);
-  let aerial = aerialUrls(l);
-  const current = () => (found.length ? found : aerial.slice(0, 1));
-  /** Slow photos that the aerial view stands in for, until they arrive: what is shown there. */
-  const standIns = new Map<string, string>();
+  let shown = gallery(l, safePhotos(l)).all;
   const caption = () => {
-    credit.replaceChildren(...credits([...new Set([...current(), ...standIns.values()])], l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
+    credit.replaceChildren(...credits(shown.map((p) => p.urls[0]), l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
       : h('a', { href: part.href, target: '_blank', rel: 'noopener nofollow' }, part.text))))));
     credit.hidden = !credit.childElementCount;
   };
@@ -88,69 +84,62 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
     strip.setAttribute('aria-label', t(lang, 'photoOf', { n: `1–${n}` }));
     [...strip.children].forEach((slide, i) => {
       const url = slide.getAttribute('href')!;
-      const source = photoSource(url, l);
-      slide.querySelector<HTMLImageElement>(':scope > img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
-      slide.querySelector(':scope > .lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
+      const words = photoLabel(url, l, lang);
+      slide.querySelector<HTMLImageElement>(':scope > img')!.alt = photoSource(url, l) === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
+      slide.querySelector(':scope > .lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: words }) : words;
     });
   };
-  const slide = (url: string, i: number) => {
+  const slide = (pic: Picture, i: number): HTMLAnchorElement => {
+    const url = pic.urls[0];
     const under = h('span', { class: 'lx-under' }, waiting());
-    const aerialPhoto = photoSource(url, l) === 'aerea';
     const label = h('span', { class: 'lx-photo__source', title: photoNote(url, l, lang), hidden: true });
     const link: HTMLAnchorElement = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, under,
       picture({ src: url, loading: i ? 'lazy' : 'eager' }, () => {
         under.remove();
-        if (standIns.delete(url)) caption();
         label.hidden = false;
         const mark = ring(url, l);
         if (mark) link.insertBefore(mark, label);
-      }, () => drop(url, link), aerialPhoto ? undefined : () => standIn(url, under)),
+      }, () => drop(pic, link),
+      // A slow photo is waited for; its count says there are others to swipe to meanwhile.
+      pic.source === 'aerea' ? undefined : () => { label.hidden = shown.length < 2; }),
       label);
     return link;
   };
-  const standIn = (url: string, under: HTMLElement) => {
-    const [first] = aerialUrls(l);
-    firstOf(under, aerialUrls(l), first ? photoNote(first, l, lang) : '', (src) => {
-      if (!under.isConnected) return; // the photo arrived, or failed, first
-      under.querySelector('.lx-wait')?.remove();
-      under.append(...[ring(src, l), h('span', { class: 'lx-photo__source' }, PHOTO_LABEL.aerea[lang])].filter((node) => !!node));
-      standIns.set(url, src);
-      caption();
-    }, () => {}); // the photo may still arrive
-  };
-  /** Takes out a picture that failed, leaving the reader on the one in view. */
-  const drop = (url: string, failed: HTMLElement) => {
+  /** A picture that failed: the aerial view tries its next address, a photo is taken out. The reader stays on the one in view. */
+  const drop = (pic: Picture, failed: HTMLElement) => {
     const strip = box.firstElementChild as HTMLElement;
     if (failed.parentElement !== strip) return;
-    standIns.delete(url);
-    found = found.filter((u) => u !== url);
-    aerial = aerial.filter((u) => u !== url);
     const focused = strip.contains(document.activeElement);
-    if (strip.children.length === 1) {
-      paint();
-      if (focused) box.querySelector('a')?.focus({ preventScroll: true });
-      return;
-    }
-    let at = Math.round(strip.scrollLeft / (strip.clientWidth || 1));
     const held = failed.contains(document.activeElement);
-    if ([...strip.children].indexOf(failed) < at) at -= 1;
-    failed.remove();
-    at = Math.min(at, strip.children.length - 1);
+    const index = [...strip.children].indexOf(failed);
+    let at = Math.round(strip.scrollLeft / (strip.clientWidth || 1));
+    pic.urls.shift();
+    if (pic.urls.length) failed.replaceWith(slide(pic, index));
+    else {
+      shown = shown.filter((p) => p !== pic);
+      if (!shown.length) {
+        paint();
+        if (focused) box.querySelector('a')?.focus({ preventScroll: true });
+        return;
+      }
+      if (index < at) at -= 1;
+      failed.remove();
+      at = Math.min(at, strip.children.length - 1);
+    }
     number(strip);
     caption();
     strip.scrollLeft = at * strip.clientWidth;
     if (held) (strip.children[at] as HTMLElement).focus({ preventScroll: true });
   };
   const paint = () => {
-    const urls = current();
     caption();
-    if (!urls.length) {
+    if (!shown.length) {
       const map = mapUrl(l);
       box.replaceChildren(h('div', { class: 'lx-hero-photo__none' }, pin(), h('p', {}, t(lang, 'noPhoto')),
         map && h('a', { href: map, target: '_blank', rel: 'noopener nofollow' }, SEE_MAP[lang])));
       return;
     }
-    const strip = h('div', { class: 'lx-swipe', role: 'group' }, ...urls.map(slide));
+    const strip = h('div', { class: 'lx-swipe', role: 'group' }, ...shown.map(slide));
     number(strip);
     box.replaceChildren(strip);
   };
