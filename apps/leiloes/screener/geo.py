@@ -98,6 +98,10 @@ def locate(address: str, title: str = "", description: str = "") -> tuple[str, s
     if city:
         return city, ""
     target = text.neighbourhood(*parts)
+    # "Estrada da Gávea, 681, São Conrado": a name found only inside a street's yields to one stated apart from it.
+    if target and not any(re.search(rf"\b{text.norm(target)}\b", t) for t in stripped):
+        if stated := next((m for t in stripped if (m := _BAIRRO_RE.search(t))), None):
+            return RIO, _BAIRROS[stated.group(1)]
     if target:
         return RIO, target
     for t in stripped:
