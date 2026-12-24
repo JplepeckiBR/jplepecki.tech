@@ -13,6 +13,16 @@ export function roundsOf(listing) {
   return complete && now?.min === listing.price ? { rounds, staged: true, now } : null;
 }
 
+/**
+ * The longest time to sell at which the maximum bid still reaches the minimum, when every shorter one does too; else null.
+ * `maximums` is [months, maximum] for each step of the slider, shortest first.
+ */
+export function longestThatFits(maximums, price) {
+  const miss = maximums.findIndex(([, maximum]) => maximum < price);
+  if (miss < 0 || maximums.slice(miss).some(([, maximum]) => maximum >= price)) return null;
+  return miss ? maximums[miss - 1][0] : null;
+}
+
 /** The example's next date is at least three weeks away, so the video does not look old within days. */
 export function farEnough(listing, updated) {
   const dates = (listing.rounds ?? []).map((r) => r.date).filter(Boolean).sort();

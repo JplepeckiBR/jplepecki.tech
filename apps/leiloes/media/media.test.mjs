@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { STRINGS } from '../../../src/lib/leiloes/i18n.ts';
 import { strayNumber, streetName } from './address.mjs';
 import { escape } from './art.mjs';
-import { farEnough, roundsOf } from './rules.mjs';
+import { farEnough, roundsOf, longestThatFits } from './rules.mjs';
 
 test('the price source line is not an address, at any level', () => {
   for (const lang of ['pt', 'en']) {
@@ -57,4 +57,11 @@ test('an example has to outlast the video by three weeks', () => {
 test('an amount stays on one line', () => {
   assert.equal(escape('de R$ 700 mil. Ela'), 'de R$\u00a0700\u00a0mil. Ela');
   assert.equal(escape('R$ 2,43 milhões; na 2ª, R$ 1.000 agora'), 'R$\u00a02,43\u00a0milhões; na 2ª, R$\u00a01.000 agora');
+});
+
+test('the longest time to sell that still fits', () => {
+  assert.equal(longestThatFits([[6, 700], [12, 600], [18, 555], [24, 541]], 555), 18);
+  assert.equal(longestThatFits([[6, 500], [12, 400]], 555), null); // never fits
+  assert.equal(longestThatFits([[6, 700], [12, 600]], 555), null); // always fits
+  assert.equal(longestThatFits([[6, 700], [12, 500], [18, 600]], 555), null); // not "up to" any month
 });

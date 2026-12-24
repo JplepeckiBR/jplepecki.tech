@@ -5,11 +5,13 @@ Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The oth
 **Next step if this stops:** the redesign is live and the recording script is adapted to it (rehearsed on 24 Dec, 87.8 s). Left:
 
 1. Wait for the data refresh that brings the new market values and the accuracy fix (PR 28, other session).
-2. Run `source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs --listing df853eecf536 --appraised 2022` and watch the result frame by frame.
-   That listing (Barra, 60 m²): of the seven Barra and nearby candidates whose court notices were read, it is
-   the only one in Barra with nothing against it. Read its notice again first: the 2022 appraisal is to be updated.
-   Ruled out: `3cb8777d1b85` (seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out),
-   `284ca9c4b6f0` (perhaps occupied). Not in Barra: `59a76ec42717`, `a919811947d3`.
+2. Run `source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs --listing e0e6640b9bae` and watch the result frame by frame.
+   That listing is a 121 m² flat in Flamengo. **The brief asks for Barra; this is a deliberate change:** no Barra listing that
+   fits its maximum bid survived a full reading of its court notice. This one's notice was read on 24 Dec: whole flat, empty
+   according to the doorman, debts paid from the price, appraised in July 2026. The story is that it looks cheap, and the
+   tool shows the most to pay and how fast it would have to sell. Read the notice again if the listing changed.
+   Ruled out: `df853eecf536` (2022 appraisal will be updated; perhaps only rights to the flat are seized), `3cb8777d1b85`
+   (seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out), `284ca9c4b6f0` (perhaps occupied).
 3. Copy `leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into
    `apps/leiloes/media/`; the site does not build without them. Then open the PR.
 

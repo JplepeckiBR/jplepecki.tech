@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { chromium } from '@playwright/test';
 import * as art from './art.mjs';
 import { streetName, strayNumber } from './address.mjs';
-import { farEnough, roundsOf } from './rules.mjs';
+import { farEnough, roundsOf, longestThatFits } from './rules.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = process.env.VIDEO_SITE ?? 'https://jplepecki.tech/tools/leiloes/';
@@ -50,7 +50,7 @@ const PHONE_VIEW = { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2
 const BARRA = 'Barra da Tijuca';
 /** The example listing is preferably in this price range; otherwise the dearest that meets the other rules. */
 const PREFERRED = [4e6, 15e6];
-const LATER = [36, 48]; // months the slider moves to
+const LATER = [36, 48]; // months the slider moves to; when the default period is already too long, 36 and then the longest that fits
 const DRAG = 0.8; // seconds the finger takes between two of them
 const SETTLE = 0.35; // added to the pause for it: the drag starts while the sentence before is ending
 
@@ -275,14 +275,26 @@ async function probe() {
   const slider = await need('months slider', sliderOf(screen));
   const months = Number(await slider.inputValue());
   const maximum = [(await maximumOf(screen)).exact];
-  for (const m of LATER) {
+  let later = LATER;
+  let fitsUntil = null;
+  if (maximum[0] < l.price) {
+    const range = await slider.evaluate((e) => ({ min: Number(e.min), max: Number(e.max), step: Number(e.step) || 1 }));
+    const all = [];
+    for (let m = range.min; m <= range.max; m += range.step) {
+      await setMonths(page, slider, m);
+      all.push([m, (await maximumOf(screen)).exact]);
+    }
+    fitsUntil = longestThatFits(all, l.price);
+    if (fitsUntil) later = [LATER[0], fitsUntil];
+  }
+  for (const m of later) {
     await setMonths(page, slider, m);
     maximum.push((await maximumOf(screen)).exact);
   }
   await browser.close();
   if (!maximum.every((m) => m > 0)) throw new Error(`${l.id}: no bid reaches the target at some period, and the script has no sentence for that`);
   return {
-    high, hood, inHood, query, example: l.id, price: l.price, months: [months, ...LATER], maximum, baseRate, totalRate: total, alerts,
+    high, hood, inHood, query, example: l.id, price: l.price, months: [months, ...later], fitsUntil, maximum, baseRate, totalRate: total, alerts,
     inRange: inRange(l), lasts: lasts(l), fitting: fits.length, updated: data.updated, morning: Number(hour) < 12,
   };
 }
@@ -335,11 +347,11 @@ function script(f) {
   const house = l.kind === 'casa';
   const thing = `${house ? 'uma casa' : 'um apartamento'} de ${br(area)} m²`;
   const spokenThing = `${house ? 'uma casa' : 'um apartamento'} de ${words(area)} metros quadrados`;
-  const sale = l.modality === 'judicial' ? 'É um leilão judicial, ou seja, por ordem de um juiz.'
-    : 'É um leilão extrajudicial, ou seja, sem juiz, a pedido do credor.';
+  const sale = l.modality === 'judicial' ? 'É um leilão judicial: por ordem de um juiz.'
+    : 'É um leilão extrajudicial: sem juiz, a pedido do credor.';
   const court = l.modality === 'judicial' ? 'o valor fixado no processo' : 'o valor dado pelo vendedor';
-  const occupancy = l.occupancy === 'livre' ? 'O anúncio informa que o imóvel está desocupado.'
-    : l.occupancy === 'ocupado' ? 'O anúncio informa que o imóvel está ocupado.'
+  const occupancy = l.occupancy === 'livre' ? 'O anúncio diz que está desocupado.'
+    : l.occupancy === 'ocupado' ? 'O anúncio diz que está ocupado.'
       // More months to sell, for getting someone out, is what lowers the maximum bid.
       : `O anúncio não diz se está ocupado.${f.maximum[1] < f.maximum[0] ? ' Se houver alguém morando, o lance máximo cai.' : ' É preciso confirmar.'}`;
   const hood = `${/^(Barra|Gávea|Lagoa)/.test(f.hood) ? 'Na' : /^(Flamengo|Leblon|Recreio|Joá|Leme|Itanhangá)/.test(f.hood) ? 'No' : 'Em'} ${f.hood}`;
@@ -392,12 +404,14 @@ function script(f) {
     { id: 'months', kicker: 'Lance máximo', cues: [
       cue('s1', `O lance máximo é o teto para render ${f.baseRate} ao mês${alert.text}.`,
         `O lance máximo é o teto para render ${rate(f.baseRate)} ao mês${alert.say}.`),
-      short ? cue('s3', `Atenção: em ${f.months[0]} meses, o teto é de ${max[0].text}${under(0)}. A conta não fecha.`,
-        `Atenção: em ${words(f.months[0])} meses, o teto é de ${max[0].say}${under(0, true)}. A conta não fecha.`)
+      short ? cue('s3', `Parece barato, mas em ${f.months[0]} meses o teto é de ${max[0].text}, abaixo do mínimo.`,
+        `Parece barato, mas em ${words(f.months[0])} meses o teto é de ${max[0].say}, abaixo do mínimo.`)
         : cue('s3', `Vendendo em ${f.months[0]} meses: ${max[0].text}.`, `Vendendo em ${words(f.months[0])} meses: ${max[0].say}.`),
       { ...cue('s4', `Em ${f.months[1]} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].text}${under(1)}.`,
         `Em ${words(f.months[1])} meses, ${trend(f.maximum[0], f.maximum[1])} ${max[1].say}${under(1, true)}.`), arrives: f.months[1] },
-      { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
+      f.fitsUntil ? { ...cue('s5', `A conta só fecha vendendo em até ${f.fitsUntil} meses: ${max[2].text}.`,
+        `A conta só fecha vendendo em até ${words(f.fitsUntil)} meses: ${max[2].say}.`), arrives: f.fitsUntil }
+        : { ...cue('s5', `Em ${f.months[2]} meses, ${max[2].text}${under(2)}.`, `Em ${words(f.months[2])} meses, ${max[2].say}${under(2, true)}.`), arrives: f.months[2] },
     ] },
     { id: 'registry', kicker: 'Matrícula', cues: [
       cue('m1', 'A matrícula é o registro do imóvel no cartório. O número está aqui.'),
@@ -405,7 +419,7 @@ function script(f) {
     ] },
     { id: 'close', drawn: true, cues: [
       cue('e1', 'Estimativas não são garantia.'),
-      cue('e2', 'Leia o edital, que traz as regras do leilão, e a matrícula antes de dar um lance.'),
+      cue('e2', 'Antes do lance, leia a matrícula e o edital, que traz as regras do leilão.'),
     ] },
   ];
 }
