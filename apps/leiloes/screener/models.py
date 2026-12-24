@@ -54,4 +54,5 @@ class Listing:
     furnished: bool = False
     luxury: bool = False
     flags: list[str] = field(default_factory=list)
+    ad_missing: bool = False  # the partner's page it points to answered "not found" this run; never exported
     origin: dict[str, str] = field(default_factory=dict)  # field -> anuncio | edital | matricula | calculado

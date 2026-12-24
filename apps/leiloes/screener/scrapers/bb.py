@@ -81,7 +81,9 @@ def parse_detail(html: str, x: Listing) -> Listing:
     # "Imóvel Urbano Residencial, Prédio nº 582 - casa IV": the bank's card calls any building a "Prédio".
     if x.kind == "comercial" and re.search(r"residencial\W+predio\b.{0,60}\bcasa\b", text.norm(x.description)):
         x.kind = "casa"
-    if re.search(r"usucapiao|acao judicial", text.norm(x.description)):
+    if re.search(r"usucapiao", text.norm(x.description)):
+        x.flags = ["posse_disputada"]  # that suit is the claim to the property: one warning, not two
+    elif re.search(r"acao judicial", text.norm(x.description)):
         x.flags = ["acao_judicial"]
     number = x.url.rsplit("/", 1)[-1]
     x.photos_illustrative = True  # "As imagens dos imóveis são meramente ilustrativas"

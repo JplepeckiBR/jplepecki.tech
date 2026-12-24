@@ -1,13 +1,17 @@
 """Steps every auctioneer scraper shares."""
+import logging
 import re
 from datetime import date, timedelta
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
 from .. import fields, geo, text
+from ..http import Missing
 from ..models import Listing
 
+MAX_AD_CHECKS = 30  # ads on partners' sites opened per source and run
+FEW_DEAD = 3  # more missing ads than this at one partner look like a fault of its site
 PAST_DAYS = 60  # finished lots are kept this long for the "past" view
 CLOSED = re.compile(r"encerrad|cancelad|suspens|sustad|finalizad|arrematad|vendid|retirad")
 _PLACEHOLDER = re.compile(r"placehold|sem[-_]?(?:foto|imagem)|no[-_]?(?:image|photo|foto)|imagem[-_]?indisponivel", re.I)
@@ -127,3 +131,29 @@ def keep(x: Listing, today: date | None = None) -> bool:
 
 def is_closed(status: str) -> bool:
     return bool(CLOSED.search(text.norm(status)))
+
+
+def mark_missing_ads(client, listings: list[Listing]) -> str:
+    """For lots a list links to on another site: open each ad once and mark those answering "not found".
+
+    Only 404 and 410 say so. A refusal, an error or a robots.txt rule says nothing. Many at one partner look like a
+    fault of its site and mark none. A lot is left out only when a second run finds the same (export).
+    """
+    missing: dict[str, list[Listing]] = {}
+    for x in listings[:MAX_AD_CHECKS]:
+        try:
+            client.get(x.url)
+        except Missing:
+            missing.setdefault(urlsplit(x.url).netloc, []).append(x)
+        except Exception as e:  # says nothing about whether the ad is there
+            logging.info("could not check %s: %s", x.url, type(e).__name__)
+    notes = []
+    for host, lots in missing.items():
+        if len(lots) > FEW_DEAD:
+            notes.append(f"{len(lots)} anúncios de {host} dão página inexistente: mantidos")
+            continue
+        notes.append(f"{len(lots)} anúncio(s) de {host} dão página inexistente")
+        for x in lots:
+            x.ad_missing = True
+            logging.warning("ad not found: %s", x.url)
+    return "; ".join(notes)

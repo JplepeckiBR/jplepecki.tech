@@ -398,6 +398,13 @@ def _same_headline(a: Item, b: Item) -> bool:
     return len(p) >= 4 and len(p & q) >= 0.9 * len(p)
 
 
+def _one_building(a: Item, b: Item) -> bool:
+    """A house one site calls a flat or a building: one street number, area and minimum, no unit, no other case."""
+    return bool(a.source != b.source and not (a.case and b.case and a.case != b.case) and a.number and a.number == b.number and _same_street(a, b)
+                and not a.units and not b.units and _same_area(a, b, 0.001) and "garagem" not in (a.x.kind, b.x.kind)
+                and {a.x.price_1, a.x.price_2} & {b.x.price_1, b.x.price_2} - {None})
+
+
 def soft_conflict(a: Item, b: Item) -> bool:
     """Enough to distrust a match made from the address or the case number."""
     if a.areas and b.areas and not _same_area(a, b, 0.08):
@@ -405,7 +412,7 @@ def soft_conflict(a: Item, b: Item) -> bool:
     if a.x.appraisal and b.x.appraisal and not _close(a.x.appraisal, b.x.appraisal, 0.3):
         return True
     known = {a.x.kind, b.x.kind} - {"", "outro"}
-    if len(known) == 2 and known != {"casa", "terreno"}:
+    if len(known) == 2 and known != {"casa", "terreno"} and not _one_building(a, b):
         return True
     # One case number, or one street, number and unit, outweighs how a source guessed the neighbourhood.
     same_place = a.case and a.case == b.case or (
@@ -450,6 +457,13 @@ def match(a: Item, b: Item) -> int:
     appraisal = _same(a.x.appraisal, b.x.appraisal)
     price = _same(a.x.price_1, b.x.price_1) or _same(a.x.price_2, b.x.price_2)
     date = bool(a.dates & b.dates)
+    # A notice that gives no street, and the auctioneer's own page of it: one auctioneer, hour, both prices,
+    # appraisal and share.
+    if (not (a.street and b.street) and a.city == b.city and a.x.kind == b.x.kind and a.x.share == b.x.share
+            and bool(NOTICES.search(a.source)) != bool(NOTICES.search(b.source)) and text.norm(a.x.auctioneer)
+            and text.norm(a.x.auctioneer) == text.norm(b.x.auctioneer) and appraisal and a.x.price_2
+            and a.x.price_1 == b.x.price_1 and a.x.price_2 == b.x.price_2 and a.x.date_1 == b.x.date_1):
+        return 1
     # One lot of one parcelling plan, described by sources that may not give its street.
     if a.pal and a.pal == b.pal and a.city == b.city and area and appraisal and a.source != b.source:
         return 1
@@ -497,6 +511,8 @@ def _keys(a: Item):
         yield "mat", a.matricula, a.city
     if a.pal:
         yield "pal", a.pal
+    if a.x.auctioneer and a.x.date_1 and a.x.price_1:
+        yield "auction", text.norm(a.x.auctioneer), a.x.date_1, a.x.price_1
     if a.street:
         yield "addr", a.street.split()[-1], a.number
         if a.case:
@@ -740,6 +756,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         put(key, first(key))
 
     dates_differ = False
+    opened = False
     if lead:
         rounds = _rounds(lead)
         # Sources that disagree on a date are flagged, so that the buyer checks.
@@ -754,7 +771,7 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         open_now = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
         shown = price_of(rounds, now)[0]
         if open_now and shown and open_now.price_1 < shown and not _close(open_now.price_1, shown, 0.005):
-            lead, rounds = open_now, _rounds(open_now)
+            lead, rounds, opened = open_now, _rounds(open_now), True
             same_sale = [lead] + [x for x in same_sale if x is not lead]
             disputed.add("price")
         put("rounds", rounds)
@@ -808,6 +825,11 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         flags.append("preco_divergente")
     if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):
         flags.append("area_divergente")
+    # A listing must never say "vacant" beside someone else's claim to possess it.
+    if "posse_disputada" in flags and record.get("occupancy") != "ocupado":
+        record.pop("occupancy", None)
+    if "fracao" in flags:  # a share is on sale, and says so: nothing is left to check
+        flags = [f for f in flags if f != "penhora_parcial"]
     put("flags", sorted(set(flags)))
 
     sources = {}
@@ -815,7 +837,10 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         url = link(x.url)
         sources.setdefault((x.source, url), {"name": x.source, "url": url} | {
             k: getattr(x, k) for k in ("price_1", "price_2", "date_1", "date_2") if getattr(x, k)})
+    # The first source is the one whose price is shown.
     record["sources"] = list(sources.values())
+    if opened:
+        record["sources"].sort(key=lambda s: s["url"] != link(lead.url))
     if origin:
         record["origin"] = {{"debt_iptu": "debts", "debt_condo": "debts"}.get(k, k): v for k, v in origin.items()}
     # A suspension at the original source outranks a reprint that still shows the lot.

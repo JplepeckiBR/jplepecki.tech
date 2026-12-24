@@ -194,6 +194,14 @@ def _ended(record: dict, today: str) -> str:
     return max(dates) if dates and max(dates) < today else today
 
 
+def confirm_missing(listings: list, folder: Path) -> tuple[list, list[str]]:
+    """Leave out a lot whose ad was missing in the previous run too. Returns this run's missing ads, to be kept
+    beside the data for the next."""
+    before = set(read(folder, COVERAGE).get("missing_ads", []))
+    missing = sorted({x.url for x in listings if x.ad_missing})
+    return [x for x in listings if not (x.ad_missing and x.url in before)], missing
+
+
 def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dict[str, dict],
              now: str, unread: set[tuple[str, str]] | None = None) -> tuple[list[dict], list[dict]]:
     """Join today's records with the previous run's. status is {source: {ok, count, note}}, already judged."""
@@ -257,6 +265,9 @@ def assemble(opened: list[dict], finished: list[dict], folder: Path, status: dic
     listed = {r["id"] for r in fresh}  # kept while still listed, or it would come back as new
     past = [r for r in past if r.get("ended", today) >= oldest or r["id"] in listed]
     past = sorted(past, key=lambda r: (r.get("ended", ""), r["id"]), reverse=True)[:PAST_MAX]
+    for record in opened + past:  # what an earlier run said must not call a claimed property vacant
+        if "posse_disputada" in record.get("flags", ()) and record.get("occupancy") != "ocupado":
+            record.pop("occupancy", None)
     return opened, past
 
 
@@ -298,7 +309,7 @@ def _replace(path: Path, text: str) -> None:
 
 
 def write(out: Path, previous: Path, opened: list[dict], past: list[dict], status: dict[str, dict], merged: int,
-          caixa_date: str = "") -> dict:
+          caixa_date: str = "", missing_ads: list[str] | None = None) -> dict:
     out = Path(out)
     updated = datetime.now(timezone.utc).isoformat(timespec="minutes")
     for record in (*opened, *past):
@@ -308,6 +319,7 @@ def write(out: Path, previous: Path, opened: list[dict], past: list[dict], statu
     before = read(previous, COVERAGE)
     caixa_date = caixa_date or read(previous, OPEN).get("caixa_date", "")
     report = coverage(opened, past, status, merged, before, updated)
+    report["missing_ads"] = missing_ads or []
     pairs = leftovers(opened)
     catalogue = [p for p in pairs if p[2].startswith("catálogo")]
     others = [p for p in pairs if p not in catalogue]

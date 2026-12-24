@@ -125,12 +125,16 @@ def residence(text: str) -> str:
     return found
 
 
+# "será desocupado assim que vendido" says it is not empty yet.
+_TO_COME = re.compile(r"\b(?:sera|seja|devera ser|devendo ser|a ser|para ser|sendo|serao) (?:livre e )?(?:desocupad|vazi)\w*")
+
+
 def occupancy(*texts: str) -> str:
     lived = {residence(t) for t in texts} - {""}
     if lived == {"ocupado"}:  # against a statement that it is empty, the matter is unknown
-        return "desconhecido" if any(_FREE.search(_CONDITIONAL.sub(" ", norm(t))) for t in texts) else "ocupado"
+        return "desconhecido" if any(_FREE.search(_TO_COME.sub(" ", _CONDITIONAL.sub(" ", norm(t)))) for t in texts) else "ocupado"
     for text in texts:
-        t = _CONDITIONAL.sub(" ", norm(text))
+        t = _TO_COME.sub(" ", _CONDITIONAL.sub(" ", norm(text)))
         if _BUSY.search(t):
             return "ocupado"
         if _FREE.search(t):

@@ -4,6 +4,7 @@
 """
 import re
 
+from . import legal
 from .documents import NOT_CLEARED
 from . import geo
 from .models import Listing
@@ -231,6 +232,8 @@ _SHARE_SOLD = re.compile(r"(?:fra[çc][ãa]o|parte)\s+ideal\s+de\s+(?:(1)/(\d{1,
 
 def share_on_sale(text: str) -> float | None:
     """The part on sale in running text; a wrong one is worse than none."""
+    if m := re.search(legal.SHARE_OF_SEIZED, text_norm(text)):
+        return round(100 / int(m.group(1) or 2), 2)
     if m := _SHARE_SOLD.search(text):
         value = 100 / int(m.group(2)) if m.group(2) else number(m.group(3))
         if 0 < value < 100:
@@ -255,7 +258,11 @@ _FLAGS = (
 
 
 def flags(text: str) -> list[str]:
-    return list(dict.fromkeys(name for name, p in _FLAGS if re.search(p, text, re.I)))
+    plain = text_norm(text)
+    found = [name for name, p in _FLAGS if re.search(p, text, re.I)] + legal.warnings(plain)
+    if "recurso_pendente" in found and "acao_judicial" in found and legal.one_matter(plain):
+        found = [f for f in found if f != "acao_judicial"]  # one lawsuit is one warning
+    return list(dict.fromkeys(found))
 
 
 # ---- money matters ---------------------------------------------------------
@@ -288,11 +295,6 @@ _ALL_CLEARED = re.compile(
     r"isen[çc][ãa]o\s+d[oe]\s+arrematante\s+em\s+rela[çc][ãa]o\s+(?:[àa]s?\s+)?d[ée]bitos\s+anteriores|"
     r"d[ée]bitos\b[^.]{0,200}?\bsub-?rogar[ãa]o\s+no\s+(?:pre[çc]o|valor|produto)|"
     r"livre\s+(?:e\s+)?desembara[çc]ad[oa]\s+de\s+(?:todos\s+e\s+)?quaisquer\s+d[ée]bitos", re.I)
-# The wording of the federal Comprei platform.
-_COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[^.]{0,120}?desembara[çc]ado\s+e\s+livre\s+de\s+"
-                              r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)
-
-
 _TOPIC = {"iptu": r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)",
           "condo": r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom|cotas\s+condom|"
                    r"\bIPTU\b[^.;]{0,30}\be\s+(?:d[eo]\s+|o\s+)?condom[íi]nio\b"}
@@ -344,8 +346,7 @@ def debts(text: str) -> dict:
             if m := re.search(r"(?:total\s+de|valor\s+de|:)\s*R\$\s*([\d.]+,\d{2})", s, re.I):
                 if re.search(r"d[ée]bito|d[íi]vida", s, re.I):
                     out.setdefault(f"debt_{topics[0]}_amount", number(m.group(1)))
-    cleared = any(_COMPREI_CLEARED.search(s) or
-                  (_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I))
+    cleared = any(_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I)
                   for s in re.split(r"(?<=\.)\s+(?=[A-ZÀ-Ü])", text) if not NOT_CLEARED.search(text_norm(s)))
     for k, values in who.items():
         if values:
@@ -675,7 +676,10 @@ def fill(x: Listing, *texts: str) -> Listing:
     if x.share is None:
         headline = share(x.title) or share(x.address)
         x.share = headline or next((v for t in texts if (v := share_on_sale(t))), None)
+    foreign = legal.foreign_amounts(joined)
     for attr, value in debts(joined).items():
+        if attr == "debt_iptu_amount" and value in foreign:
+            continue
         if getattr(x, attr) in (None, ""):
             setattr(x, attr, value)
     for flag in flags(joined) + (["fracao"] if x.share else []):
