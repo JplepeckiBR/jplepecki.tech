@@ -2,6 +2,7 @@
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import type { Item } from '../../../lib/leiloes/filter';
+import { COUNT_ICONS, counts } from '../../../lib/leiloes/facts';
 import { t } from '../../../lib/leiloes/i18n';
 import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
@@ -112,6 +113,21 @@ export function nextNote(item: Item, lang: Lang): string {
     occupied].filter(Boolean).join(' · ');
 }
 
+/** Bedrooms, bathrooms and parking spaces as icons with numbers; false when none is known. */
+export function countsNode(l: Listing, lang: Lang): HTMLElement | false {
+  const known = counts(l, lang);
+  return known.length > 0 && h('span', { class: 'lx-counts', role: 'img', 'aria-label': known.map((c) => c.label).join(', ') }, ...known.map(({ key, n }) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })) svg.setAttribute(k, String(v));
+    for (const d of COUNT_ICONS[key]) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      svg.append(path);
+    }
+    return h('span', { 'data-count-of': key }, svg, n);
+  }));
+}
+
 /** `note` replaces the line under the place, where a list has something of its own to say. */
 export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
   const l = item.listing;
@@ -123,7 +139,8 @@ export function row(item: Item, c: RowContext, note?: string): HTMLLIElement {
     thumb(l, lang),
     h('span', { class: 'lx-row__main' },
       h('strong', {}, headline(item, lang), c.isSaved(l.id) && h('span', { class: 'lx-star', role: 'img', 'aria-label': t(lang, 'saved') }, ' ★')),
-      h('span', { class: 'lx-row__sub' }, note ?? [l.kind !== 'apartamento' && t(lang, `kind_${l.kind}`), how !== t(lang, `kind_${l.kind}`) && how, when(item, lang), l.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · '))),
+      h('span', { class: 'lx-row__sub' }, note ?? [l.kind !== 'apartamento' && t(lang, `kind_${l.kind}`), how !== t(lang, `kind_${l.kind}`) && how, when(item, lang), l.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')),
+      countsNode(l, lang)),
     h('span', { class: 'lx-row__deal' },
       h('strong', {}, l.price ? fmt.short(l.price, lang) : t(lang, 'noPrice')),
       !item.past && verdictNode(verdict(l, est), lang)),
