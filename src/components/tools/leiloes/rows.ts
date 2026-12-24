@@ -63,9 +63,10 @@ export function picture(attrs: Record<string, string | number>, loaded: () => vo
   const watch = new IntersectionObserver((entries) => {
     clearTimeout(clock);
     const { isIntersecting, intersectionRatio } = entries[entries.length - 1];
-    // A slide that only touches the edge of the strip counts as intersecting, with nothing of it in view.
+    // A slide that only touches the edge of the strip counts as intersecting, with nothing of it in view;
+    // the second threshold tells when it really comes in.
     if (isIntersecting && intersectionRatio > 0) clock = window.setTimeout(late, LIMIT);
-  }, { rootMargin: '200px' });
+  }, { rootMargin: '200px', threshold: [0, 0.01] });
   watch.observe(img);
   return img;
 }
@@ -79,32 +80,46 @@ export function firstOf(box: HTMLElement, [src, ...others]: string[], alt: strin
 
 /**
  * The first photo that loads, with its source written on it. The aerial view comes after every photo, or stands in for one
- * that is slow until it arrives. A pin only when nothing is left to show.
+ * that is slow until it arrives; with no aerial view, the next photo is tried beside it. A pin only when all have failed.
  */
 export function thumb(l: Listing, lang: Lang): HTMLElement {
   const name = l.neighbourhood || l.city;
   const back = h('span', { class: 'lx-thumb__back' }, waiting());
   const box = h('span', { class: 'lx-thumb' }, back);
   const label = (src: string) => h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, thumbLabel(photoSource(src, l), lang));
+  const views = aerialUrls(l);
+  let pending = 0;
+  let placed = false;
   let asked = false;
+  let noAerial = false;
+  const giveUp = () => {
+    if (placed || pending || !noAerial) return;
+    box.classList.add('lx-thumb--pin');
+    back.replaceChildren(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
+  };
   const aerial = () => {
-    if (asked) return;
+    if (asked) return giveUp();
     asked = true;
-    firstOf(back, aerialUrls(l), '', (src) => {
+    firstOf(back, views, '', (src) => {
       back.querySelector('.lx-wait')?.remove();
       back.append(...[ring(src, l), label(src)].filter((node) => !!node));
-    }, () => {
-      box.classList.add('lx-thumb--pin');
-      back.replaceChildren(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
-    });
+    }, () => { noAerial = true; giveUp(); });
   };
   const show = ([src, ...others]: string[]) => {
     if (!src) return aerial();
+    let next = () => show(others);
+    pending += 1;
     const img = picture({ src, alt: '', loading: 'lazy' }, () => {
+      pending -= 1;
+      if (placed) return img.remove();
+      placed = true;
       back.remove();
-      box.classList.remove('lx-thumb--pin');
       box.append(label(src));
-    }, () => { img.remove(); show(others); }, aerial);
+    }, () => { pending -= 1; img.remove(); next(); }, () => {
+      if (views.length) return aerial();
+      next = giveUp;
+      show(others);
+    });
     box.append(img);
   };
   show(safePhotos(l));

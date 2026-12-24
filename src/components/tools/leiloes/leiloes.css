@@ -123,8 +123,6 @@
 @keyframes lx-wait { to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .lx-wait { animation: none; } }
 .lx-thumb__back, .lx-under { position: absolute; inset: 0; display: grid; place-items: center; }
-.lx-under__none { display: grid; width: 100%; height: 100%; place-items: center; background: var(--sheet); color: var(--ink-soft); }
-.lx-under__none svg { width: 40px; height: 40px; }
 .lx-ring { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.6); pointer-events: none; }
 .lx-photo__source { position: absolute; bottom: 0; left: 0; padding: 1px 6px; background: rgba(28, 31, 29, 0.84); color: #fff; font: 11px/1.5 var(--font-mono); }
 .lx-thumb .lx-photo__source { right: 0; padding: 0 2px; font-size: 9px; text-align: center; white-space: nowrap; }

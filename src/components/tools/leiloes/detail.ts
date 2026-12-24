@@ -110,11 +110,12 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
   const standIn = (url: string, under: HTMLElement) => {
     const [first] = aerialUrls(l);
     firstOf(under, aerialUrls(l), first ? photoNote(first, l, lang) : '', (src) => {
+      if (!under.isConnected) return; // the photo arrived, or failed, first
       under.querySelector('.lx-wait')?.remove();
       under.append(...[ring(src, l), h('span', { class: 'lx-photo__source' }, PHOTO_LABEL.aerea[lang])].filter((node) => !!node));
       standIns.set(url, src);
       caption();
-    }, () => under.replaceChildren(h('span', { class: 'lx-under__none', 'aria-hidden': 'true' }, pin())));
+    }, () => {}); // the photo may still arrive
   };
   /** Takes out a picture that failed, leaving the reader on the one in view. */
   const drop = (url: string, failed: HTMLElement) => {

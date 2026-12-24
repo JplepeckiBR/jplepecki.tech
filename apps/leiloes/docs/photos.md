@@ -65,8 +65,9 @@ with only a map pin. The data was right: the refresh of 11:59 UTC had a picture 
 - We cannot tell which of the two happened at 09:35. Both are fixed.
 
 Now a moving beige band says "loading", and the pin only says "no picture". When a photo has not arrived after 12 s on the
-screen, the aerial view stands in for it; the photo goes on loading and takes its place when it arrives. The aerial view was
-already drawn on cards.
+screen, the aerial view stands in for it; the photo goes on loading and takes its place when it arrives. With no exact
+position there is no aerial view: the card tries the ad's next photo and keeps the band until one arrives or all fail. The
+aerial view was already drawn on cards.
 
 | Listing | Address | Picture | Why |
 |---|---|---|---|
