@@ -8,7 +8,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -16,6 +16,13 @@ jobs:
       - run: git fetch --depth=1 origin leiloes-data && git show FETCH_HEAD:leiloes.json > /tmp/leiloes.json
       - uses: actions/cache/restore@v4
         with: { path: apps/leiloes/data/cache/geo/cnefe, key: leiloes-cnefe-v1 }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            apps/leiloes/data/cache/geo/*.json
+            apps/leiloes/data/cache/photos
+          key: leiloes-photos-none
+          restore-keys: leiloes-photos-
       - name: Ask Mapillary what it has near the doors
         working-directory: apps/leiloes
         env:
