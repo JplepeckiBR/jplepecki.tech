@@ -88,6 +88,15 @@ Os juízes foram modelos de IA, com citação da página para cada valor certo d
 Todos os 9 deixam de passar se estiverem ocupados. Em 5, a folga é menor que 3%, bem abaixo do erro da própria estimativa.
 **Passar na conta é um convite para ler o edital, não um sinal para dar lance.** A leitura foi feita por IA e não é parecer jurídico.
 
+**Os 9 imóveis do perfil do comprador** (casas, apartamentos e terrenos nos bairros nobres do Rio, lance mínimo de R$ 4 a 15 milhões), lidos do mesmo jeito em 24/12/2026. Nenhum cabe no lance máximo, e todos tinham algo errado, faltando ou impossível de confirmar:
+
+- 3 são vendas diretas da Fazenda Nacional (Comprei), mostradas com datas que não são de leilão.
+- 1 página se contradiz: R$ 11 milhões no alto e "lance mínimo" de R$ 4,5 milhões no texto.
+- 1 já teve leilão marcado por outra vara, com resultado desconhecido.
+- 1 anúncio não abre mais (erro 404), e era o mais perto de caber.
+- 1 da Caixa pede R$ 4,9 milhões, com avaliação da própria Caixa de R$ 2,8 milhões. O dado está certo: o preço é que é alto.
+- 1 mostra o número de outro processo, e 1 pode ter mínimo de R$ 10 milhões, não 11,5.
+
 **Preço de mercado**, testado em vendas de agosto a outubro de 2026 no Rio:
 
 | Caso | Erro mediano |
@@ -256,6 +265,15 @@ The judges were AI models, with a quote from the page for every correct auctione
 
 All 9 stop passing if occupied. In 5 the margin is under 3%, well below the error of the estimate itself.
 **Passing the sum is a reason to read the notice, not a signal to bid.** The reading was done by AI and is not legal advice.
+
+**The 9 properties in the buyer's range** (homes and land in Rio's prime neighbourhoods, minimum bid of R$4 to 15 million), read the same way on 24 Dec 2026. None fits its maximum bid, and all had something wrong, missing or impossible to confirm:
+
+- 3 are direct sales by the federal treasury (Comprei), shown with dates that are not auction days.
+- 1 page contradicts itself: R$11 million at the top and a "minimum bid" of R$4.5 million in the text.
+- 1 had already been set for auction by another court, with an unknown result.
+- 1 ad no longer opens (error 404), and it was the closest to fitting.
+- 1 from Caixa asks R$4.9 million against Caixa's own appraisal of R$2.8 million. The data is right; the price is high.
+- 1 shows another case's number, and 1 may have a minimum of R$10 million, not 11.5.
 
 **Market price**, tested on sales from August to October 2026 in Rio:
 
