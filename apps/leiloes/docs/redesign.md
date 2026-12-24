@@ -39,6 +39,8 @@
 - A ordem padrão é "Melhores primeiro", nunca o maior preço.
 - O preço da lista e a data ao lado são da mesma rodada. A tela do imóvel mostra também a outra data e o preço dela.
 - Campo vazio não aparece. Exceção: dívida que o anúncio não informa, porque muda o risco.
+- Um imóvel com alerta diz isso em vermelho na própria linha da lista ("atenção: …"): os dois piores e quantos mais há.
+  Estimativa fraca sozinha é comum (4 em cada 10 imóveis), então aparece em cinza, sem "atenção".
 - Tudo no Resumo é do perfil. Nada conta como
   novo antes de 24/12/2026, o dia seguinte ao começo dos dados.
 

@@ -24,6 +24,7 @@ export const RED_FLAGS = {
   occupied: 'Imóvel ocupado',
   debts: 'Dívidas por conta do comprador ou não informadas',
   dispute: 'Há ação judicial sobre o imóvel',
+  elsewhere: 'Outra vara já levou este imóvel a leilão: confira o resultado',
   appeal: 'Há recurso pendente no processo',
   clause: 'A matrícula tem cláusula de inalienabilidade, sem baixa encontrada',
   possession: 'Outra pessoa diz ter a posse do imóvel',
@@ -215,6 +216,7 @@ function work(listing: Listing, settings: Settings): Estimate | null {
   if (occupied) redFlags.push(RED_FLAGS.occupied);
   if (debtRisk) redFlags.push(RED_FLAGS.debts);
   if (flags.has('acao_judicial')) redFlags.push(RED_FLAGS.dispute);
+  if (flags.has('outro_leilao')) redFlags.push(RED_FLAGS.elsewhere);
   if (flags.has('recurso_pendente')) redFlags.push(RED_FLAGS.appeal);
   if (flags.has('inalienabilidade')) redFlags.push(RED_FLAGS.clause);
   if (flags.has('posse_disputada')) redFlags.push(RED_FLAGS.possession);
