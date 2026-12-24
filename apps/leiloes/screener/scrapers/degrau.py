@@ -168,7 +168,11 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
     x.direct_sale = int(bool(state["IsVendaDireta"]))
     if state["IsJudicial"]:
         x.modality = "judicial"
-    elif state["IsExtraJudicial"] or re.search(r"9\.?514|\bextrajudicial\b", full, re.I):
+    elif state["IsExtraJudicial"]:
+        x.modality = "extrajudicial"
+    elif re.search(r"\bVara:\s*\S", plain(soup.select_one(".dg-lote-descricao-info"))):  # the lot names its court
+        x.modality = "judicial"
+    elif re.search(r"9\.?514|\bextrajudicial\b", full, re.I):
         x.modality = "extrajudicial"
     x.closed = is_closed(f"{state['StatusLote']} {state['Lote_SubStatus']}")
 

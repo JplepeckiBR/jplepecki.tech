@@ -15,6 +15,10 @@ from .common import company, finish, keep, photos
 NAME = "Portal Zuk"
 PAGES = [f"https://www.portalzuk.com.br/leilao-de-imoveis/u/{kind}/rj"
          for kind in ("apartamentos", "casas")]
+OBSERVATIONS = r"\nObserva[çc][õo]es\n(.*?)(?:\nVisita[çc][ãa]o|\nDocumentos|\Z)"
+# The seller took the property back from a borrower: Lei 9.514, never a court sale.
+_FIDUCIARY_SALE = re.compile(r"art\w*\.? 30\b[^.;]{0,40}9\.?514|propriedade decorrente de aliena[çc][ãa]o fiduci[áa]ria|"
+                             r"consolida[çc][ãa]o da propriedade", re.I)
 
 
 def _text(node) -> str:
@@ -80,8 +84,13 @@ def add_detail(x: Listing, html: str) -> None:
     stated = re.search(r"Este im[óo]vel (?:encontra-se|est[áa]) (ocupado|desocupado)", body)
     x.occupancy = (text.occupancy(f"imovel {stated.group(1)}") if stated
                    else text.occupancy(x.description))
+    # Only this lot's own text: the page's menu names every way of selling.
+    own = f"{x.description} {(o := re.search(OBSERVATIONS, body, re.S)) and o.group(1) or ''}"
+    own = " ".join(own.split())
+    if not x.modality and _FIDUCIARY_SALE.search(own) and not re.search(r"penhora|direitos (?:aquisitivos|sobre)", own, re.I):
+        x.modality = "extrajudicial"
     registry = re.search(r"Matr[íi]cula do im[óo]vel:\n([^\n]+)", body)
-    notes = re.search(r"\nObserva[çc][õo]es\n(.*?)(?:\nVisita[çc][ãa]o|\nDocumentos|\Z)", body, re.S)
+    notes = re.search(OBSERVATIONS, body, re.S)
     payment = re.search(r"\nFormas de pagamento[^\n]*\n(.*?)(?:\nDocumentos|\Z)", body, re.S)
     flat = " ".join(body.split())
     deadline = re.search(r"Encerra em (\d\d)/(\d\d)/(\d\d) [àa]s (\d\d)h(\d\d)", flat)

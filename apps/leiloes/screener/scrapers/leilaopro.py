@@ -197,7 +197,13 @@ def parse_detail(html: str, url: str, source: str, dates: dict[int, str],
         x.modality = "extrajudicial"
     elif x.case_number or re.search(r"leil[ãa]o judicial", f"{title} {description}", re.I):
         x.modality = "judicial"
-    if m := re.search(r"(?:condicionada|comitente:?)\s+(banco \w+)", title, re.I):
+    attached = [text.norm(plain(d)).replace("_", " ") for d in soup.select(".documento-item")]
+    if not x.modality:
+        if any("penhora" in d for d in attached):  # property is only attached by a court, to be sold by it
+            x.modality = "judicial"
+        elif any(d.startswith("edital vdc instituicoes financeiras") for d in attached):
+            x.modality = "extrajudicial"  # the direct-sale notice for banks' own stock
+    if m := re.search(r"(?:condicionada|comitente:?|venda direta)\s+(banco \w+)", title, re.I):
         x.seller = company(m.group(1))
 
     for doc in soup.select(".documento-item"):

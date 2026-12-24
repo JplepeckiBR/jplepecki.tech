@@ -588,6 +588,21 @@ def rights_only(folded: str) -> bool:
     return False
 
 
+_COURT = re.compile(r"\bjuizo de direito\b|\bpoder judiciario\b|\bjustica (?:federal|do trabalho)\b"
+                    r"|\bvara (?:civel|do trabalho|federal|de familia|de orfaos|empresarial|de fazenda)\b")
+
+
+def modality(folded: str) -> str:
+    """Judicial or extrajudicial, from the notice's heading only. The terms further down mention both
+    kinds (debts of a fiduciary sale in a court notice, for instance), so they prove nothing."""
+    head = folded[:700]
+    if _COURT.search(head) and _CASE.search(folded):
+        return "judicial"
+    if re.search(r"\bleilao extrajudicial\b|\b9\.?514\b", head) and not _COURT.search(head):
+        return "extrajudicial"
+    return ""
+
+
 def from_edital(text: str, listing: Listing) -> dict:
     """Candidate fields for this lot from a notice. Keys are Listing attributes."""
     text = clean(text)
@@ -599,6 +614,7 @@ def from_edital(text: str, listing: Listing) -> dict:
     # Terms of sale apply to every lot in the notice.
     out.update(debts(whole))
     out["commission"] = commission(whole)
+    out["modality"] = modality(whole)
     out["financing"] = accepts(whole, "financiamento")
     out["fgts"] = accepts(whole, "fgts")
     if m := _CASE.search(text):
@@ -836,7 +852,7 @@ def fetch(client, url: str, budget: Budget) -> tuple[str, str, dict]:
 
 _FIELDS = ("area_private", "area_total", "area_land", "bedrooms", "suites", "parking", "matricula", "cartorio",
            "case_number", "occupancy", "debt_iptu", "debt_condo", "debt_iptu_amount", "debt_condo_amount",
-           "commission", "financing", "fgts", "appraisal", "date_1", "price_1", "date_2", "price_2", "cep", "share")
+           "commission", "financing", "fgts", "appraisal", "date_1", "price_1", "date_2", "price_2", "cep", "share", "modality")
 
 
 def apply(listing: Listing, found: dict, origin: str) -> list[str]:
