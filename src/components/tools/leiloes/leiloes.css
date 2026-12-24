@@ -291,6 +291,8 @@
 .lx legend, .lx-field { padding: 0; font: 600 12px/1.6 var(--font-mono); }
 .lx legend { margin-bottom: 6px; }
 .lx-field { display: grid; gap: 4px; }
+.lx-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lx-profile { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink-soft); font: 12px/1.6 var(--font-mono); text-align: left; cursor: pointer; }
 .lx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .lx-pair label { display: grid; gap: 4px; font: 12px var(--font-mono); }
 .lx-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }

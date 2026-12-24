@@ -48,12 +48,14 @@ const data = (listings) => JSON.stringify({ updated: new Date().toISOString(), c
 const browser = await chromium.launch();
 const problems = [];
 
-async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-list] > li', listings = open, changes, hint = false } = {}) {
+async function visit({ width = 390, url = PAGE, status = 200, ready = '[data-list] > li', listings = open, changes, hint = false, budget = { min: 0, max: 1e9 } } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: width < 700 });
   context.setDefaultTimeout(10000);
   const page = await context.newPage();
   page.on('pageerror', (error) => problems.push(error.message));
   if (!hint) await context.addInitScript(() => localStorage.setItem('leiloes.v2.dica', 'true'));
+  // The fixtures are cheap: without a wide range the profile would leave them all out.
+  if (budget) await context.addInitScript((b) => { if (!localStorage.getItem('leiloes.v2.perfil')) localStorage.setItem('leiloes.v2.perfil', JSON.stringify(b)); }, budget);
   await page.route('**/data/leiloes/*.json', (route) => route.request().url().includes('mudancas') ? route.fulfill(changes ? { contentType: 'application/json', body: JSON.stringify(changes) } : { status: 404 }) : route.fulfill(status !== 200 ? { status } : {
     contentType: 'application/json',
     body: data(route.request().url().includes('passados') ? [flat('gggggggggggg', { rounds: [{ n: 1, date: '2020-05-05', min: 1500000 }] })] : listings),
@@ -178,7 +180,7 @@ step('Hoje: how many fit, the best of them, the next auction, and a hint shown o
   await page.reload();
   await page.locator('[data-hoje] h1').waitFor();
   assert.equal(await page.locator('.lx-hint').count(), 0, 'dismissed for good');
-  await page.locator('[data-hoje] [data-preset="top"]').click();
+  await page.locator('[data-hoje] [data-all]').click();
   await cards(page).first().waitFor();
   assert.equal(await count(page), 1);
   await page.context().close();
@@ -186,8 +188,60 @@ step('Hoje: how many fit, the best of them, the next auction, and a hint shown o
 
 step('Hoje without a deal says so and shows the closest ones', async () => {
   const page = await visit({ ...HOME, listings: [one({ price: 2900000, rounds: undefined })] });
-  assert.match(await page.locator('[data-hoje]').innerText(), /nenhum imóvel cabe[\s\S]*Mais perto de caber/);
+  assert.match(await page.locator('[data-hoje]').innerText(), /nenhum imóvel do seu perfil cabe[\s\S]*Mais perto de caber/);
   await page.context().close();
+});
+
+step('the profile: Hoje keeps to the default range, and Ajustes changes it live and for good', async () => {
+  const dear = one({ price: 5000000, rounds: [{ n: 1, date: '2099-01-10 11:00', min: 5000000 }] });
+  const cheap = flat('cheap0000000', { area_private: 140, market: market(60), occupancy: 'livre' });
+  const page = await visit({ ...HOME, budget: null, listings: [dear, cheap] });
+  const ids = () => page.locator('[data-hoje] .lx-list > li').evaluateAll((all) => all.map((li) => li.dataset.id));
+  assert.match(await page.locator('[data-hoje]').innerText(), /R\$\s?4,0 mi a R\$\s?15,0 mi/);
+  assert.deepEqual(await ids(), ['aaaaaaaaaaaa'], 'the cheap one that fits is outside the range');
+  assert.equal(await page.locator('[data-statewide]').getAttribute('data-statewide'), '1');
+  await page.locator('[data-profile-line]').click();
+  await page.locator('[name="budget_max"]').fill('1');
+  await page.locator('[name="budget_min"]').fill('3,5');
+  await page.waitForFunction(() => /"min":1000000,"max":3500000/.test(localStorage.getItem('leiloes.v2.perfil')));
+  await page.locator('[name="budget_min"]').blur();
+  assert.deepEqual([await page.locator('[name="budget_min"]').inputValue(), await page.locator('[name="budget_max"]').inputValue()], ['1', '3,5'], 'the fields show what is in force');
+  const range = () => page.evaluate(() => JSON.parse(localStorage.getItem('leiloes.v2.perfil')));
+  for (const wrong of ['', 'abc', '-3']) {
+    await page.locator('[name="budget_min"]').fill(wrong);
+    await page.locator('[name="budget_min"]').blur();
+    assert.deepEqual(await range(), { min: 1000000, max: 3500000 }, `"${wrong}" keeps the last value`);
+    assert.equal(await page.locator('[name="budget_min"]').inputValue(), '1');
+  }
+  await page.locator('[name="budget_max"]').fill('3');
+  await page.waitForFunction(() => /"max":3000000/.test(localStorage.getItem('leiloes.v2.perfil')));
+  await page.locator('[name="budget_max"]').fill('');
+  await page.locator('[name="budget_max"]').blur();
+  assert.deepEqual(await range(), { min: 1000000, max: 3500000 }, 'a half-deleted number is not the last value');
+  await page.evaluate(() => { const el = document.querySelector('[name="budget_max"]'); el.value = '3,250'; el.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-lang="en"]').click(); });
+  assert.deepEqual(await range(), { min: 1000000, max: 3250000 }, 'read in the language it was typed in');
+  assert.equal(await page.locator('[name="budget_max"]').inputValue(), '3.25');
+  await page.evaluate(() => { const el = document.querySelector('[name="registry"]'); el.value = '1.125'; el.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-lang="pt"]').click(); });
+  assert.equal(await page.locator('[name="registry"]').inputValue(), '1,125', 'the other settings too');
+  await page.locator('[data-nav="hoje"]').click();
+  assert.deepEqual(await ids(), ['cheap0000000'], 'swapped ends are put in order');
+  await page.locator('[data-hoje] [data-all]').click();
+  await cards(page).first().waitFor();
+  assert.equal(await count(page), 1, 'see all keeps the range');
+  await page.locator('[data-nav="ajustes"]').click();
+  await page.locator('[data-reset]').click();
+  assert.equal(await page.locator('[name="budget_min"]').inputValue(), '4');
+  await page.locator('[data-nav="hoje"]').click();
+  assert.deepEqual(await ids(), ['aaaaaaaaaaaa']);
+  await page.context().close();
+  const blind = await visit({ ...HOME, budget: null, listings: [one({ price: 14000000, rounds: undefined }), flat('blind0000000', { price: 6000000, rounds: undefined })] });
+  assert.equal(await blind.locator('[data-hoje] .lx-list > li').count(), 1, 'nothing to rank the other by');
+  assert.equal(await blind.locator('[data-unpriced]').getAttribute('data-unpriced'), '1');
+  await blind.context().close();
+  const empty = await visit({ ...HOME, budget: null, listings: [cheap] });
+  assert.match(await empty.locator('[data-hoje] h1').innerText(), /não há nenhum imóvel aberto no seu perfil/);
+  await healthy(empty, 'Hoje with an empty profile');
+  await empty.context().close();
 });
 
 step('Explorar opens on the high-end search, best first, and any other is two taps away', async () => {
@@ -385,11 +439,11 @@ step('every setting shows its default, is kept, and moves the lists', async () =
   await setting(page, 'renovationPerM2', '9000');
   assert.equal(await page.locator('[data-reno][aria-pressed="true"]').count(), 0);
   await go(page, 'hoje');
-  assert.match(await page.locator('[data-hoje] h1').innerText(), /nenhum imóvel cabe/);
+  assert.match(await page.locator('[data-hoje] h1').innerText(), /nenhum imóvel/);
   assert.equal(await page.locator('[data-custom]').isVisible(), true);
   await page.reload();
   await page.locator('[data-hoje] h1').waitFor();
-  assert.match(await page.locator('[data-hoje] h1').innerText(), /nenhum imóvel cabe/);
+  assert.match(await page.locator('[data-hoje] h1').innerText(), /nenhum imóvel/);
   await go(page, 'ajustes');
   assert.equal(await page.locator('[data-settings] .lx-field').count(), 13);
   assert.equal(await page.locator('[data-settings] .lx-field small').filter({ hasText: /^padrão \S/ }).count(), 13);

@@ -31,13 +31,15 @@
   9 imóveis que cabiam em 24/12/2026 não confirmou nenhum: 3 errados e 6 duvidosos (ocupação, recursos, parte ideal,
   cláusulas, avaliação que muda). Por isso: folga menor que o erro comum do valor (`valuation.err`) não é verde; todo imóvel
   que cabe traz a lista do que conferir; e Hoje diz que é só a primeira conta. O título pedido no plano ficou como estava.
-- **"Hoje há N imóveis"** conta o estado todo, com confiança média ou alta: é a busca "Melhores negócios". Se nenhum
-  cabe, a tela diz isso e mostra os mais perto de caber.
+- **Hoje e Resumo seguem um perfil de busca**: por padrão, lance mínimo de R$ 4 a 15 milhões, nos 15 bairros de alto padrão,
+  apartamentos, casas e terrenos. A faixa muda em Ajustes e fica no aparelho. Entre os que cabem, com confiança média ou alta,
+  vêm primeiro os desocupados, depois os que não dizem, depois os ocupados. Se nenhum cabe, a tela diz isso e mostra os mais
+  perto de caber, só entre os que têm estimativa, e quantos ficaram sem. O que cabe no estado todo vira só um link. A busca "Melhores negócios" continua no estado todo.
 - "Top picks" virou "Melhores negócios" e "Flip rápido", "Revenda rápida". Os endereços (`?p=top`, `?p=flip`) não mudaram.
 - A ordem padrão é "Melhores primeiro", nunca o maior preço.
 - O preço da lista e a data ao lado são da mesma rodada. A tela do imóvel mostra também a outra data e o preço dela.
 - Campo vazio não aparece. Exceção: dívida que o anúncio não informa, porque muda o risco.
-- Novos, quedas e datas do Resumo são dos 15 bairros de alto padrão; os melhores são do estado todo. Nada conta como
+- Tudo no Resumo é do perfil. Nada conta como
   novo antes de 24/12/2026, o dia seguinte ao começo dos dados.
 
 ## Conferir
