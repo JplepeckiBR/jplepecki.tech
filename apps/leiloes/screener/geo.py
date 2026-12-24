@@ -56,7 +56,7 @@ def _pattern(table: dict) -> re.Pattern:
 CITIES = frozenset(_CIDADES.values()) | {RIO}
 _BAIRRO_RE, _CIDADE_RE = _pattern(_BAIRROS), _pattern(_CIDADES)
 # A street name often contains a place name ("Rua Barão de Ipanema"): drop it up to the next separator.
-_STREET = re.compile(r"\b(rua|r\.|avenida|av\b\.?|estrada|estr\.|travessa|praca|alameda|rodovia)\s+[^,;()/–-]*")
+_STREET = re.compile(r"\b(rua|r\.|avenida|av\b\.?|estrada|estr\.|est\.|travessa|praca|alameda|rodovia)\s+[^,;()/–-]*")
 _OTHER_STATE = re.compile(r"(?:/|\s-\s|,\s*|\()(AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RN|RO|RR|RS|SC|SE|SP|TO)\b")
 
 
