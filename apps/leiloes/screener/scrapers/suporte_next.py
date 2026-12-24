@@ -3,6 +3,8 @@ import json
 import re
 from urllib.parse import urljoin
 
+from bs4 import BeautifulSoup
+
 from .. import fields, geo, text
 from ..http import Blocked, Missing
 from ..models import Listing
@@ -45,7 +47,13 @@ def parse(card: dict, base: str, source: str, auctioneer: str) -> Listing:
 
 
 def detail(x: Listing, html: str) -> None:
-    """What only the lot page's table and notes say: valuation, matrícula, registry and who pays the debts."""
+    """What only the lot page adds: valuation, matrícula, registry office, who pays the debts and its documents."""
+    for a in BeautifulSoup(html, "html.parser").select('a[href*=".pdf"]'):
+        label = text.norm(a.get_text(" ", strip=True))
+        if "edital" in label and not x.edital_url:
+            x.edital_url = urljoin(x.url, a["href"])
+        elif re.search(r"\brgi\b|matricula|onus reais", label) and not x.registry_url:
+            x.registry_url = urljoin(x.url, a["href"])
     page = plain(re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", html))
     if m := re.search(r"\bAvalia[çc][ãa]o R\$\s*([\d.]+,\d{2})", page):
         x.appraisal = x.appraisal or fields.number(m.group(1))
