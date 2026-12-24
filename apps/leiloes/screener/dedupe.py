@@ -457,6 +457,13 @@ def match(a: Item, b: Item) -> int:
     appraisal = _same(a.x.appraisal, b.x.appraisal)
     price = _same(a.x.price_1, b.x.price_1) or _same(a.x.price_2, b.x.price_2)
     date = bool(a.dates & b.dates)
+    # A notice that gives no street, and the auctioneer's own page of it: one auctioneer, hour, both prices,
+    # appraisal and share.
+    if (not (a.street and b.street) and a.city == b.city and a.x.kind == b.x.kind and a.x.share == b.x.share
+            and bool(NOTICES.search(a.source)) != bool(NOTICES.search(b.source)) and text.norm(a.x.auctioneer)
+            and text.norm(a.x.auctioneer) == text.norm(b.x.auctioneer) and appraisal and a.x.price_2
+            and a.x.price_1 == b.x.price_1 and a.x.price_2 == b.x.price_2 and a.x.date_1 == b.x.date_1):
+        return 1
     # One lot of one parcelling plan, described by sources that may not give its street.
     if a.pal and a.pal == b.pal and a.city == b.city and area and appraisal and a.source != b.source:
         return 1
@@ -504,6 +511,8 @@ def _keys(a: Item):
         yield "mat", a.matricula, a.city
     if a.pal:
         yield "pal", a.pal
+    if a.x.auctioneer and a.x.date_1 and a.x.price_1:
+        yield "auction", text.norm(a.x.auctioneer), a.x.date_1, a.x.price_1
     if a.street:
         yield "addr", a.street.split()[-1], a.number
         if a.case:

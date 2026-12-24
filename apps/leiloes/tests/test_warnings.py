@@ -126,3 +126,15 @@ def test_a_kept_vacant_is_dropped_beside_a_claim(tmp_path):
     record = {"id": "a", "flags": ["posse_disputada"], "occupancy": "livre", "sources": [{"name": "s", "url": "u"}]}
     opened, _ = export.assemble([record], [], tmp_path, {}, NOW)
     assert "occupancy" not in opened[0]
+
+
+def test_a_notice_with_no_street_is_the_auctioneers_own_lot():
+    same = dict(auctioneer="Leiloeiro Exemplo", appraisal=90000.0, price_1=90000.0, price_2=72000.0, share=50.0,
+                date_1="2027-02-02 12:00")
+    notice = _ad(source="Sindicato dos Leiloeiros RJ", url="https://x.example/2", **same)
+    notice.address = ""
+    own = _ad(source="Portella Leilões", **same)
+    assert len(dedupe.groups([own, notice])) == 1
+    other = _ad(source="Portella Leilões", url="https://x.example/3", **same)
+    other.address = ""
+    assert len(dedupe.groups([own, other])) == 2
