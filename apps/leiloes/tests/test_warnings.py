@@ -268,13 +268,32 @@ def test_an_ended_phase_the_platform_contradicts_is_not_published():
     assert record["price"] == 900000.0 and len(record["rounds"]) == 1
 
 
-def test_a_two_phase_sale_is_over_when_its_last_phase_ends():
+def test_a_listed_sale_stays_open_after_its_dated_phases():
     copy, today = _comprei(date_1="2026-11-01 08:00", date_2="2026-12-01 08:00")
-    record, still = dedupe.merge([copy, today], NOW)
-    assert not still and [r["min"] for r in record["rounds"]] == [900000.0, 450000.0] and record["price_round"] == 2
-    later, _ = _comprei(date_1="2027-03-16 10:00")
-    later.url, later.price_1, later.price_2 = "https://x.example/4", 450000.0, None
-    assert dedupe.merge([copy, today, later], NOW)[1]
+    assert dedupe.merge([copy, today], NOW)[1]
+
+
+def test_the_higher_price_stands_while_sources_disagree_on_the_phase():
+    portal, today = _comprei(date_1="2026-12-28 08:00", date_2="2027-01-27 08:00", start_1="2026-12-27 12:00")
+    other = _ad(source="Rafael Coutinho", url="https://x.example/3", price_1=900000.0, price_2=450000.0,
+                date_1="2026-12-14 08:00", date_2="2027-01-14 08:00")
+    record = _merged(portal, today, other)
+    assert (record["price"], record["price_round"]) == (900000.0, 1)
+    assert [r["date"] for r in record["rounds"]] == ["2026-12-28 08:00", "2027-01-14 08:00"]
+
+
+def test_no_drop_below_the_floor_is_promised():
+    portal, today = _comprei(date_1="2027-01-07 08:00", date_2="2027-02-06 08:00")
+    today.price_1 = 600000.0
+    record = _merged(portal, today)
+    assert [r["min"] for r in record["rounds"]] == [900000.0, 600000.0] and "preco_divergente" in record["flags"]
+
+
+def test_an_appraisal_above_a_direct_sales_opening_is_no_phase():
+    x = _ad(source="Paulo Botelho", appraisal=800000.0, price_1=800000.0, price_2=400000.0, direct_sale=1,
+            sale="venda_direta", date_1="2027-02-17 14:00", date_2="2027-02-18 14:00")
+    record = _merged(x)
+    assert record["rounds"] == [{"n": 1, "date": "2027-02-18 14:00", "min": 400000.0}] and record["price"] == 400000.0
 
 
 def test_burdens_on_the_registry_are_not_debts():
