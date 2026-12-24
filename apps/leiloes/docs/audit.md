@@ -21,22 +21,29 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 
 | Falha | Como foi achada | Situação |
 |---|---|---|
-| Imóvel em dois sites misturava preço e datas de dois leilões, uma vez de processos diferentes | Conferência de 151 anúncios com a página de origem | em correção |
-| Fases de proposta (Rymer) viravam rodadas erradas; uma 2ª rodada que não existe (Grupo Lance) | Mesma conferência | em correção |
-| Área do terreno, de servidão ou de parte alugada publicada como área total | Mesma conferência | em correção |
-| Matrícula "47069-A" virava "47069", que é outro registro | Mesma conferência | em correção |
-| Avaliação de uma unidade usada para um lote de várias | Mesma conferência | em correção |
-| Logotipo ou capa no lugar da foto | Mesma conferência | em correção |
+| Imóvel em dois sites misturava preço e datas de dois leilões, uma vez de processos diferentes | Conferência de 151 anúncios com a página de origem | corrigido |
+| Fases de proposta (Rymer) viravam rodadas erradas; uma 2ª rodada que não existe (Grupo Lance) | Mesma conferência | corrigido |
+| Área do terreno, de servidão ou de parte alugada publicada como área total | Mesma conferência | corrigido |
+| Matrícula "47069-A" virava "47069", que é outro registro | Mesma conferência | corrigido |
+| Avaliação de uma unidade usada para um lote de várias | Mesma conferência | corrigido |
+| Logotipo ou capa no lugar da foto | Mesma conferência | corrigido em parte: 9 fotos conhecidas ainda erradas |
 | Avaliações escritas no edital e não lidas (18 só no Rio Leilões) | Busca nos anúncios sem avaliação | corrigido |
 | Dados de um edital com várias unidades se perdiam | Revisor independente | corrigido |
 | 29 imóveis do Itaú com o vendedor errado | Revisor independente | corrigido |
 | Um lançamento ditava o preço da rua inteira | Conferência manual da Prudente de Morais | corrigido |
 | O preço do próprio prédio era ignorado quando baixo; a regra previa 2,18 vezes o valor pago | Revisor independente e teste com vendas reais | corrigido |
-| Duas unidades do mesmo prédio poderiam ser juntadas pela correção de repetidos; não aconteceu nos dados | Revisor independente, com casos inventados | em correção |
-| Uma correção nossa trocou um mínimo certo de R$ 450 mil por R$ 300 mil; barrada antes de ir ao ar | Revisor independente, na página oficial | em correção |
-| Cartório de Minas Gerais numa casa da Barra; o erro está na página de origem | Conferência manual | em correção |
-| Fatos já conhecidos sumiam quando faltava tempo para reler documentos (27 valores) | Comparação antes e depois da atualização | em correção |
+| Duas unidades do mesmo prédio poderiam ser juntadas pela correção de repetidos; não aconteceu nos dados | Revisor independente, com casos inventados | corrigido |
+| Uma correção nossa trocou um mínimo certo de R$ 450 mil por R$ 300 mil; barrada antes de ir ao ar | Revisor independente, na página oficial | corrigido |
+| Cartório de Minas Gerais numa casa da Barra; o erro está na página de origem | Conferência manual | corrigido |
+| Fatos já conhecidos sumiam quando faltava tempo para reler documentos (27 valores) | Comparação antes e depois da atualização | corrigido |
 | Ao juntar repetidos, o favorito e o link da cópia removida deixam de funcionar (até 12 imóveis) | Revisor independente | aberto |
+| Venda direta em duas fases mostrava o preço menor antes da hora, ou só um dos dois | Leitura dos 9 imóveis do perfil e revisor independente | corrigido |
+| O valor mínimo final de uma venda aparecia como preço de hoje (R$ 337,5 mil no lugar de R$ 450 mil) | Revisor independente, depois de termos publicado | corrigido |
+| "Residem no local" e "alugado" não contavam como ocupado | Leitura do edital de um imóvel escolhido para o vídeo | corrigido |
+| Um apartamento de São Conrado aparecia na Gávea por causa do nome da rua | Mesma leitura | corrigido |
+| Penhora de uma parte e venda de uma parte eram confundidas | Revisor independente | corrigido |
+| O filtro de bairro ignorava a cidade: um "Flamengo" de Maricá contava como Rio | Revisão do vídeo | corrigido |
+| A atualização diária de 24/12 não rodou: o GitHub pula horários | Registro da atualização | corrigido com quatro horários por dia; falta ver funcionar |
 | Nove sites recusam os servidores do GitHub. Seus imóveis somem depois de 14 dias | Registro da atualização | aberto |
 | Dois imóveis repetidos: Av. Rio Branco 142 e Praia de Botafogo 384 (e talvez Rua Equador 43)† | Busca por endereço, área e preço iguais | aberto |
 
@@ -97,19 +104,21 @@ Todos os 9 deixam de passar se estiverem ocupados. Em 5, a folga é menor que 3%
 - 1 da Caixa pede R$ 4,9 milhões, com avaliação da própria Caixa de R$ 2,8 milhões. O dado está certo: o preço é que é alto.
 - 1 mostra o número de outro processo, e 1 pode ter mínimo de R$ 10 milhões, não 11,5.
 
-**Preço de mercado**, testado em vendas de agosto a outubro de 2026 no Rio:
+**Preço de mercado**, com o método novo, testado em 11.521 vendas de agosto a outubro de 2026 no Rio que ele não tinha visto:
 
-| Caso | Erro mediano |
-|---|---|
-| Prédio com 5 vendas ou mais | 12,6% |
-| Prédio com menos de 5 vendas | 20,2% |
-| Prédio sem nenhuma venda anterior | 23,8% |
-| Casas | cerca de 30% |
+| Caso | Erro mediano | Método anterior |
+|---|---|---|
+| Todas as vendas | 14,0% | 15,9% |
+| Prédio com menos de 5 vendas | 17,9% | 20,2% |
+| Prédio sem nenhuma venda anterior | 22,3% | 23,8% |
+| 15 bairros nobres, prédio sem venda anterior | 17,1% | 20,8% |
+| Casas | 24,9% | 29,8% |
 
-Nos dois casos mais parecidos com um leilão, metade das estimativas erra mais de 20%.
+Metade das estimativas erra mais que isso. O detalhe por bairro está em [market-value.md](market-value.md).
 
-**Onde a estimativa é mais fraca:** casas; imóveis de luxo com poucos vizinhos vendidos; terrenos e lojas; fora da capital, onde o preço vem de anúncios.
-A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, os Top picks vão de 5 para 24; com R$ 600, para 58.†
+**Onde a estimativa é mais fraca:** casas (a Barra erra 27%, com 82 vendas testadas; Joá, Itanhangá e Lagoa têm vendas de menos para medir); apartamentos grandes nas ruas mais caras (26% a 37%); terrenos (37%); fora da capital, onde o preço vem de anúncios e não há vendas para testar.
+São justamente os imóveis que o comprador procura.
+A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, "Melhores negócios" vai de 5 para 24; com R$ 600, para 58.†
 
 ### 3. O que falta, por valor para o comprador
 
@@ -120,16 +129,15 @@ A reforma (R$ 1.200/m²) é um chute nosso e muda tudo: com R$ 800, os Top picks
 5. **As vendas usadas como comparação**, uma por uma, para o comprador julgar.
 6. **Andamento do processo judicial**, com recursos que podem anular o leilão.
 7. **Resultado dos leilões passados:** por quanto vendeu, ou se ninguém comprou.
-8. **Mapa.**
+8. **Mapa.** As coordenadas já são calculadas; falta a tela.
 9. **Financiamento na conta.** Hoje a conta supõe pagamento à vista.
 10. **Anotações e favoritos em mais de um aparelho.** Hoje ficam só no navegador.
 
 ### 4. O que confunde ou sobra
 
-O redesenho de 24/12/2026 já resolveu várias queixas: um veredito por imóvel, as duas datas com os dois preços, nomes em português e filtros num só lugar. Continua:
+O redesenho de 24/12/2026 já resolveu várias queixas: um veredito por imóvel, as duas datas com os dois preços, nomes em português, filtros num só lugar e folga pequena em amarelo. Continua:
 
-- **"Cabem no seu lance máximo" promete demais**, pelo que mostra a seção 2. Dizer "passam na primeira conta". (Pedido feito.)
-- **Folga pequena não é folga.** Abaixo do erro da estimativa, devia aparecer como "perto". (Pedido feito.)
+- **"Cabem no seu lance máximo" promete demais**, pelo que mostra a seção 2. A página já avisa logo abaixo que é só a primeira conta, mas o título continua. Dizer "passam na primeira conta".
 - **Hoje e Resumo já seguem o perfil do comprador** (faixa de preço, bairros e tipos). Mas o filtro "Alto padrão" do Explorar ainda é só por bairro e traz apartamentos de R$ 325 mil.
 - **"Mais perto de caber" pode destacar imóveis ruins.** Em 24/12, os três primeiros eram um que talvez já tenha sido vendido, um com o anúncio fora do ar e um com penhora sobre 63,7%.
 - **"Revenda rápida" traz centenas de imóveis**, quase todos acima do lance máximo.†
@@ -200,22 +208,29 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 
 | Flaw | How it was found | Status |
 |---|---|---|
-| A property on two sites mixed the price and dates of two auctions, once from different court cases | Comparing 151 listings with their source pages | being fixed |
-| Proposal phases (Rymer) became wrong rounds; a second round that does not exist (Grupo Lance) | Same check | being fixed |
-| Area of the land, an easement or a leased part published as the total area | Same check | being fixed |
-| Matrícula "47069-A" became "47069", which is a different record | Same check | being fixed |
-| One unit's appraisal used for a lot of several units | Same check | being fixed |
-| Logo or cover art in place of the photo | Same check | being fixed |
+| A property on two sites mixed the price and dates of two auctions, once from different court cases | Comparing 151 listings with their source pages | fixed |
+| Proposal phases (Rymer) became wrong rounds; a second round that does not exist (Grupo Lance) | Same check | fixed |
+| Area of the land, an easement or a leased part published as the total area | Same check | fixed |
+| Matrícula "47069-A" became "47069", which is a different record | Same check | fixed |
+| One unit's appraisal used for a lot of several units | Same check | fixed |
+| Logo or cover art in place of the photo | Same check | partly fixed: 9 known photos still wrong |
 | Appraisals written in the notice but not read (18 at Rio Leilões alone) | Searching listings without an appraisal | fixed |
 | Facts lost from notices covering several units | Independent reviewer | fixed |
 | 29 Itaú properties with the wrong seller type | Independent reviewer | fixed |
 | One new development set the price for its whole street | Manual check of Prudente de Morais | fixed |
 | A building's own low price was ignored; the rule predicted 2.18 times what was paid | Independent reviewer, then a test on real sales | fixed |
-| Two units in one building could be merged by the fix for repeats; it did not happen in the data | Independent reviewer, with made-up cases | being fixed |
-| One of our fixes changed a correct minimum of R$450,000 to R$300,000; stopped before going live | Independent reviewer, on the official page | being fixed |
-| A registry office in Minas Gerais for a house in Barra; the error is on the source page | Manual check | being fixed |
-| Known facts vanished when there was no time to re-read documents (27 values) | Comparing the data before and after a refresh | being fixed |
+| Two units in one building could be merged by the fix for repeats; it did not happen in the data | Independent reviewer, with made-up cases | fixed |
+| One of our fixes changed a correct minimum of R$450,000 to R$300,000; stopped before going live | Independent reviewer, on the official page | fixed |
+| A registry office in Minas Gerais for a house in Barra; the error is on the source page | Manual check | fixed |
+| Known facts vanished when there was no time to re-read documents (27 values) | Comparing the data before and after a refresh | fixed |
 | When repeats are merged, a favourite or link to the removed copy stops working (up to 12 listings) | Independent reviewer | open |
+| Direct sales in two phases showed the lower price too early, or only one of the two | Reading the 9 profile listings, and an independent reviewer | fixed |
+| The lowest price a sale can reach was shown as today's (R$337,500 instead of R$450,000) | Independent reviewer, after we had published it | fixed |
+| "Residem no local" (people live there) and "alugado" (rented) did not count as occupied | Reading the notice of a listing picked for the video | fixed |
+| A São Conrado flat was filed under Gávea because of its street's name | Same reading | fixed |
+| Seizing a share and selling a share were confused | Independent reviewer | fixed |
+| The neighbourhood filter ignored the city: a "Flamengo" in Maricá counted as Rio | Review of the video | fixed |
+| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | fixed with four times a day; not yet seen working |
 | Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
 | Two repeated properties: Av. Rio Branco 142 and Praia de Botafogo 384 (and perhaps Rua Equador 43)† | Searching for equal address, area and price | open |
 
@@ -276,19 +291,21 @@ All 9 stop passing if occupied. In 5 the margin is under 3%, well below the erro
 - 1 from Caixa asks R$4.9 million against Caixa's own appraisal of R$2.8 million. The data is right; the price is high.
 - 1 shows another case's number, and 1 may have a minimum of R$10 million, not 11.5.
 
-**Market price**, tested on sales from August to October 2026 in Rio:
+**Market price**, with the new method, tested on 11,521 sales from August to October 2026 in Rio that it had not seen:
 
-| Case | Median error |
-|---|---|
-| Building with 5 or more sales | 12.6% |
-| Building with fewer than 5 sales | 20.2% |
-| Building with no earlier sale | 23.8% |
-| Houses | about 30% |
+| Case | Median error | Previous method |
+|---|---|---|
+| All sales | 14.0% | 15.9% |
+| Building with fewer than 5 sales | 17.9% | 20.2% |
+| Building with no earlier sale | 22.3% | 23.8% |
+| 15 prime neighbourhoods, building with no earlier sale | 17.1% | 20.8% |
+| Houses | 24.9% | 29.8% |
 
-In the two cases closest to an auction, half of the estimates are off by more than 20%.
+Half of the estimates are off by more than this. Details by neighbourhood are in [market-value.md](market-value.md).
 
-**Where the estimate is weakest:** houses; luxury properties with few sold neighbours; land and shops; outside the capital, where prices come from adverts.
-Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, Top picks goes from 5 to 24; at R$600, to 58.†
+**Where the estimate is weakest:** houses (Barra is off by 27%, on 82 tested sales; Joá, Itanhangá and Lagoa have too few sales to measure); large flats on the most expensive streets (26% to 37%); land (37%); outside the capital, where prices come from adverts and there are no sales to test against.
+These are exactly the properties the buyer is looking for.
+Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, "Melhores negócios" (best deals) goes from 5 to 24; at R$600, to 58.†
 
 ### 3. What is missing, by value to a buyer
 
@@ -299,16 +316,15 @@ Renovation (R$1,200/m²) is our own guess and changes everything: at R$800, Top 
 5. **The comparable sales themselves**, one by one, so the buyer can judge.
 6. **Progress of the court case**, including appeals that could void the auction.
 7. **Results of past auctions:** the sale price, or that nobody bought.
-8. **A map.**
+8. **A map.** Coordinates are now worked out; the screen is missing.
 9. **Financing in the sum.** Today it assumes cash.
 10. **Notes and favourites on more than one device.** Today they stay in the browser.
 
 ### 4. What confuses or could go
 
-The redesign of 24 Dec 2026 already solved several complaints: one verdict per listing, both dates with both prices, names in Portuguese and filters in one place. Still open:
+The redesign of 24 Dec 2026 already solved several complaints: one verdict per listing, both dates with both prices, names in Portuguese, filters in one place and small margins in amber. Still open:
 
-- **"Fit your maximum bid" promises too much**, given section 2. Say "pass a first calculation". (Requested.)
-- **A small margin is not a margin.** Below the estimate's own error it should read "close". (Requested.)
+- **"Fit your maximum bid" promises too much**, given section 2. The page now warns right below that it is only a first calculation, but the headline stays. Say "pass a first calculation".
 - **Hoje and Resumo now follow the buyer's profile** (price range, neighbourhoods and types). But the "Alto padrão" filter in Explorar still goes by neighbourhood only and includes flats at R$325,000.
 - **"Mais perto de caber" (closest to fitting) can highlight poor properties.** On 24 Dec the first three were one that may already be sold, one whose ad is offline and one with seizures over 63.7% of it.
 - **"Revenda rápida" returns hundreds of listings**, nearly all above the maximum bid.†
