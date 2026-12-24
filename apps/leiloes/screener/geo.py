@@ -74,9 +74,12 @@ _NOT_CENTRO = re.compile(r"\bcentro (?:esportivo|comercial|empresarial|m[ée]dic
                          r"administrativo|log[íi]stico)", re.I)
 
 
+_STATE_MARK = re.compile(r"(?:\s*[/,–-]\s*rj|\s*\(rj\))$")
+
+
 def canonical_city(name: str) -> str:
     """One of the state's 92 municipalities, or ""; a Rio neighbourhood given as a city is in Rio."""
-    n = text.norm(name)
+    n = _STATE_MARK.sub("", text.norm(name))  # "Niterói (RJ)"; another state's marker is left, and matches nothing
     if n == "rio de janeiro" or (n not in _CIDADES and n in _BAIRROS):
         return RIO
     return _CIDADES.get(n, "")
