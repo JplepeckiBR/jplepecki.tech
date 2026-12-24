@@ -244,11 +244,25 @@ def _offer(x: Listing, case: str) -> dict:
     return {"appraisal": x.appraisal, "case": case, "price": x.price_1}
 
 
+def _twins(a: Item, b: Item) -> bool:
+    """Two sites selling one property at one price to the cent, on one street, with a single detail mistyped:
+    the house number or the area (same matrícula), or the matrícula (same number, unit and area)."""
+    if a.source == b.source or a.catalogue or b.catalogue or _unit_clash(a, b) or not _same_street(a, b):
+        return False
+    if not a.city or a.city != b.city or not a.x.price_1 or a.x.price_1 != b.x.price_1:
+        return False
+    if a.matricula and a.matricula == b.matricula:
+        return not (a.office and b.office and a.office != b.office)
+    return _same_address_unit(a, b) and _same_area(a, b, 0.001)
+
+
 def hard_conflict(a: Item, b: Item) -> bool:
     """These cannot be one property."""
     # The bank numbers each property once, which settles it whatever the two ads say.
     if a.ref and b.ref:
         return a.ref != b.ref
+    if _twins(a, b):
+        return False
     # Notices and aggregators republish one lot with corrections, so this is only for a seller's own pages.
     if not a.rank and not b.rank and a.source == b.source and a.x.url.split("#")[0] != b.x.url.split("#")[0]:
         if _two_offers(_offer(a.x, a.case), _offer(b.x, b.case)):
@@ -332,6 +346,8 @@ def match(a: Item, b: Item) -> int:
         return 0
     if a.ref and a.ref == b.ref:
         return 4
+    if _twins(a, b):
+        return 3
     if a.x.url == b.x.url:
         if a.source != b.source:
             return 4

@@ -23,6 +23,8 @@ One module per platform, in `screener/scrapers/`. Each exposes `SOURCES`.
 | `mega` | [Mega Leilões](https://www.megaleiloes.com.br) | State search plus lot pages |
 | `zuk` | [Portal Zuk](https://www.portalzuk.com.br) | Apartment and house pages for the state |
 | `sindicato` | [Sindicato dos Leiloeiros RJ](https://sindicatodosleiloeirosrj.com.br/editais/) | Full notices from the last 100 days; free text, one listing per property |
+| `leilaovip`* | LeilãoVip (HastaVip redirects there) | The site's own search form for RJ, plus lot pages. Its file host refused us (HTTP 403), so editais there may stay unread |
+| `d1lance`* | D1Lance | The property map page, plus lot pages with embedded JSON |
 | `caixa` | [Caixa official list](https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_RJ.csv) | CSV downloaded by hand: the site answers scripts with a CAPTCHA |
 
 ## Skipped

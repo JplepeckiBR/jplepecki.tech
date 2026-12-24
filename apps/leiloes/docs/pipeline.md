@@ -23,7 +23,10 @@ Caixa's own property number (`bank_ref`, the `hdnimovel` of the CSV's link) sett
 merges and two numbers never do. Auctioneers selling Caixa's flats print it on the lot page (PW) or in the
 "Leilão SFI" notice (`sfi.py`, which also gives Nakakogue lots their address, areas and second round).
 
-Without a number, two listings are one property when they share:
+Two sites with the same price to the cent on the same street are one property even if one detail is mistyped: the
+house number or area (same matrícula), or the matrícula (same number, unit and area).
+
+Otherwise, without a number, two listings are one property when they share:
 
 1. the same link, or the same matrícula in the same city (and registry office, when both say it);
 2. the same case number, street and unit, area, appraisal or price;
