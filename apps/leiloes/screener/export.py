@@ -329,7 +329,7 @@ def _check_city(record: dict) -> None:
 def _check_areas(record: dict) -> None:
     """A "private area" that is the land's and exceeds everything built is the land's, wherever it was read."""
     private, land, total = (record.get(k) for k in ("area_private", "area_land", "area_total"))
-    if private and land and total and record.get("kind") != "apartamento" and abs(private - land) < 1 and private > total * 1.05:
+    if private and land and total and record.get("kind") not in ("apartamento", "casa") and abs(private - land) < 1 and private > total * 2:
         del record["area_private"]
         record.get("origin", {}).pop("area_private", None)
 
