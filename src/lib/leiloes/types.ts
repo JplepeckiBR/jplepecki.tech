@@ -79,14 +79,18 @@ export interface Listing {
   case_number?: string;
   photos?: string[];
   photos_illustrative?: string[];
-  /** Photo URL to stage ('edital', 'outro_site', 'predio', 'rua') for those not from the ad. Newer data may name others. */
+  /** Photo URL to stage ('edital', 'outro_site', 'predio', 'rua', 'rua_proxima') for those not from the ad. Newer data may name others. */
   photo_sources?: Record<string, string>;
   /** Photo URL to the name of who took it, for street photos. */
   photo_authors?: Record<string, string>;
+  /** 'YYYY-MM' a street photo was taken. */
+  photo_dates?: Record<string, string>;
   /** 'numero': that door. 'proximo': a nearby one. 'rua': the middle of a short street. 'bairro': too rough to show. */
   geo?: { lat: number; lon: number; precision: 'numero' | 'proximo' | 'rua' | 'bairro'; source: string };
   edital_url?: string;
-  registry_url?: string;
+  registry_url?: string; // a copy the seller publishes: its own file, or the edital at the page where the copy starts
+  registry_issued?: string; // the day that copy was issued
+  registry_acts?: { act: string; kind: string }[]; // burdens the edital cites
   furnished?: boolean;
   luxury?: boolean;
   flags?: Flag[];

@@ -11,7 +11,7 @@ import { byId } from '../../../lib/leiloes/glossary';
 import { STRINGS } from '../../../lib/leiloes/i18n';
 import { DEFAULT_PRESET, PRESET_IDS } from '../../../lib/leiloes/presets';
 import {
-  CERTIFICATE_COST, CERTIFICATE_URL, CHECKED, MAP_URL, OFFICES_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, VIEW_URL,
+  CERTIFICATE_COST, CERTIFICATE_URL, CHECKED, FRESH_DAYS, MAP_URL, OFFICES_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, VIEW_URL,
 } from '../../../lib/leiloes/registry';
 import taxes from '../../../lib/leiloes/taxes.json';
 import type { Listing } from '../../../lib/leiloes/types';
@@ -60,7 +60,7 @@ const legends: Record<keyof typeof shots, Record<string, string>> = {
     months: 'Meses até vender. Arraste e a conta muda na hora.',
     tiles: 'A avaliação do vendedor ou do juiz (não é o valor de mercado) e o retorno no lance mínimo.',
     sections: 'Toque para abrir: custos e dívidas, edital e datas, dados do imóvel e o que é este tipo de venda.',
-    actions: 'Abre o edital, ou leva ao número da matrícula e ao cartório.',
+    actions: 'Abre o edital, e a matrícula: a cópia grátis quando existe, ou o portal dos cartórios.',
   },
   ajustes: {
     reno: 'Quanto gastar com reforma por m². É o que mais muda a conta em imóvel barato.',
@@ -121,7 +121,7 @@ const steps = [
     from: r.marketValue - all.slice(0, i + 1).reduce((sum, [, v]) => sum + (v as number), 0),
     kind: 'cost',
   })),
-  { label: r.profit >= 0 ? 'Lucro estimado' : 'Prejuízo estimado', value: Math.abs(r.profit), from: Math.min(0, r.profit), kind: 'profit' },
+  { label: r.profit >= 0 ? 'Lucro estimado' : 'Prejuízo estimado', value: Math.abs(r.profit), from: Math.min(0, r.profit), kind: r.profit >= 0 ? 'profit' : 'loss' },
 ];
 const low = Math.min(0, r.profit);
 const scale = 296 / (Math.max(r.marketValue, r.totalCost) - low);
@@ -222,7 +222,7 @@ const toc = [
           <source src={video} type="video/mp4" />
           <track kind="captions" src={videoCaptions} srclang="pt-BR" label="Português" />
         </video>
-        <p class="lx-meta">Os números são do dia da gravação e mudam. Estimativa não é garantia.</p>
+        <p class="lx-meta">Os números são do dia da gravação e mudam. O vídeo usa reforma de R$ 1.200 por m², o padrão daquele dia. Hoje o padrão é {brl(DEFAULTS.renovationPerM2)}, então os lances máximos na tela são menores. Estimativa não é garantia.</p>
         <p><a class="lx-link" href={videoWide}>Ver na horizontal, para computador ou TV</a></p>
       </section>
 
@@ -304,9 +304,12 @@ const toc = [
       </section>
 
       <section class="lx-sheet" id="matricula">
-        <h2>Pedir a matrícula</h2>
+        <h2>A matrícula, grátis ou no cartório</h2>
         <p>A matrícula é a ficha do imóvel no cartório: dono, área, dívidas e penhoras. O pedido é feito no <b>RI Digital</b>, o portal oficial dos cartórios de imóveis. É preciso ter <b>o número da matrícula</b> e saber <b>o cartório</b>.</p>
-        <h3>Visualização ou certidão</h3>
+        <h3>Primeiro, a cópia grátis</h3>
+        <p>Muitos vendedores e leiloeiros publicam uma cópia. Quando há uma, o botão do imóvel vira <b>“Ver matrícula”</b> e abre o arquivo deles. Em “Edital e rodadas” aparece a data de emissão, quando conseguimos ler. Com mais de {FRESH_DAYS} dias, a cópia pode não mostrar uma penhora ou venda recente: serve para estudar, não para dar o lance.</p>
+        <p>Quando o edital cita ônus (por exemplo, “R-5 hipoteca”), eles também aparecem ali. O edital não garante que ainda valem.</p>
+        <h3>Sem cópia: visualização ou certidão</h3>
         <dl class="cf-dl">
           <div><dt>Visualização</dt><dd>Imagem da matrícula. <b>Não é certidão.</b> Cerca de {brl(VIEW_COST.rio)} na cidade do Rio ({brl(VIEW_COST.min)} a {brl(VIEW_COST.max)} nas cidades conferidas). Sai na hora e fica aberta por {TIMES.viewAvailableHours.value} horas. Pode não mostrar o que foi registrado nos últimos {TIMES.viewLagBusinessDays.value} dias úteis.</dd></div>
           <div><dt>Certidão digital (inteiro teor)</dt><dd>Documento assinado pelo cartório. Cerca de {brl(CERTIFICATE_COST.rio)} na cidade do Rio ({brl(CERTIFICATE_COST.min)} a {brl(CERTIFICATE_COST.max)} nas cidades conferidas). Prazo de {TIMES.certificateBusinessHours.value} horas úteis, ou {TIMES.certificateOldRecordBusinessDays.value} dias úteis se a matrícula for manuscrita. Vale {TIMES.certificateValidDays.value} dias para atos em cartório.</dd></div>
@@ -314,8 +317,8 @@ const toc = [
         <p>Preço de {CHECKED.slice(0, 4)}, pode mudar em janeiro: <a href={PRICES_URL} target="_blank" rel="noopener">confira os valores ↗</a>. Antes de dar um lance, confira a situação atual com a certidão.</p>
         <h3>Passo a passo</h3>
         <ol>
-          <li>No imóvel, toque em “Pedir matrícula” e copie o número da matrícula e o cartório.</li>
-          <li>Abra a <a href={VIEW_URL} target="_blank" rel="noopener">Visualização de Matrícula ↗</a> ou a <a href={CERTIFICATE_URL} target="_blank" rel="noopener">Certidão Digital ↗</a>.</li>
+          <li>No imóvel, toque em “Pedir matrícula”. O portal abre, e o número e o cartório já ficam copiados.</li>
+          <li>Se preferir ir direto, abra a <a href={VIEW_URL} target="_blank" rel="noopener">Visualização de Matrícula ↗</a> ou a <a href={CERTIFICATE_URL} target="_blank" rel="noopener">Certidão Digital ↗</a>.</li>
           <li>Entre na sua conta (e-mail e senha, certificado digital ou Gov.br). Para ativar um cadastro novo, o manual pede certificado digital, Gov.br ou IdRC.</li>
           <li>Escolha o estado, aceite as condições, escolha a cidade e o cartório. O site não preenche nada sozinho.</li>
           <li>Digite o número da matrícula. Na certidão, escolha “Matrícula, Inteiro Teor”.</li>
@@ -380,7 +383,7 @@ const toc = [
           {steps.map((s, i) => (
             <g transform={`translate(0 ${i * 46})`}>
               <text x="2" y="15" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.label}</text>
-              <text x="298" y="15" text-anchor="end" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.kind === 'cost' ? '− ' : ''}{brl(s.value)}</text>
+              <text x="298" y="15" text-anchor="end" class={s.kind === 'cost' ? '' : 'cf-strong'}>{s.kind === 'cost' || s.kind === 'loss' ? '− ' : ''}{brl(s.value)}</text>
               <rect x={bar(s).x} y="22" width={bar(s).width} height="16" class={`cf-bar cf-bar--${s.kind}`} />
             </g>
           ))}
@@ -497,6 +500,7 @@ const toc = [
   .cf-bar--total { fill: var(--text-on-paper); }
   .cf-bar--cost { fill: #a5653a; }
   .cf-bar--profit { fill: #1d5a3c; }
+  .cf-bar--loss { fill: #a3261c; }
 
   .cf-video { display: block; width: 100%; max-width: 360px; height: auto; border: 1px solid var(--dnp); background: var(--ink); }
 

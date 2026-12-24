@@ -1,4 +1,73 @@
-# Como pedir a matrícula
+# A matrícula: grátis primeiro, cartório depois
+
+**Ordem na tela do imóvel** (24/12/2026):
+
+1. **Cópia grátis.** Se quem vende publica a matrícula, o botão vira "Ver matrícula" e abre o arquivo deles, com a data de
+   emissão quando conseguimos ler e um aviso se ela tem mais de 30 dias. Se a cópia está dentro do edital, o link abre
+   na página certa.
+2. **O que o edital cita.** Número, cartório e ônus ("R-5 hipoteca"), sem dizer que ainda valem.
+3. **Sem cópia,** "Pedir matrícula" abre o portal oficial com o número e o cartório já copiados.
+
+Nunca republicamos a cópia: ela traz nome e CPF de donos e devedores. Só saem daqui o link, a página, a data e o tipo
+de cada ônus. Não há WhatsApp, pagamento nem senha de cartório em nenhum passo.
+
+## Quantos têm cópia grátis
+
+Dados de 24/12/2026, 15:08 UTC (5.646 imóveis abertos).
+
+| | Com cópia grátis antes | Com a cópia da Caixa |
+|---|---|---|
+| Todos | 500 (9%) | 5.230 (93%) |
+| Só leiloeiros (sem os que só a Caixa anuncia) | 500 de 916 (55%) | igual |
+| **Perfil do comprador** | **4 de 8** | **5 de 8** |
+
+A última coluna é a esperada: vira medida na primeira atualização com este código. A Caixa publica a cópia de cada imóvel
+num endereço com o número dele. A lista dela não traz esse link; montamos a partir do número. Conferência: os 118 links
+que leiloeiros já davam seguem essa forma, e em 36 imóveis sorteados as 36 cópias abriram e são do imóvel anunciado (pela rua
+ou pela área exata). O programa só lê as cópias da Caixa nos 15 bairros de `documents.PRIORITY` (Barra e arredores, orla da Zona Sul, Tijuca, Icaraí); nas outras, o
+botão abre a cópia e a página diz que não lemos a data.
+
+Dos 8 imóveis do perfil, os 3 sem cópia: dois têm número e cartório, então o portal abre com eles copiados; o terceiro
+(Ipanema, Rafael Coutinho) não diz o número na página, e o site não deixa programas lerem os documentos.
+
+## Os caminhos pagos, comparados
+
+Pesquisa de 24/12/2026, só em páginas públicas, sem login nem pedido. "Visto" está na página; o resto está marcado.
+
+| Caminho | Link já preenchido? | Pedido por API? | Preço no Rio | Observação |
+|---|---|---|---|---|
+| [RI Digital](https://ridigital.org.br/VisualizarMatricula/DefaultVM.aspx?from=menu) (ONR, oficial) | Não | Só com convênio (abaixo) | R$ 52,18 ver; R$ 193,54 certidão | **É o que usamos** |
+| [Site do Registro de Imóveis](https://www.registrodeimoveis.org.br/servicos/certidao) | Não | Não | igual | Leva ao RI Digital |
+| Sites dos ofícios do Rio ([1º](https://www.1sri-rj.com.br/), [2º](https://cartorio.2rgi-rj.com.br/), [6º](https://6ri-rj.com.br/), [7º](https://www.7ri-rj.com.br/), [8º](https://8ri-rj.com.br/), [10º](https://10ri-rj.com.br/), [11º](https://www.11rirj.com.br/)) | Não | Não | igual | Encaminham ao portal do ONR |
+| [Infosimples](https://infosimples.com/consultas/registradores-matric-pedido/) | Não se aplica | Sim | taxa da consulta **mais** o preço oficial | Pede a senha do portal ou um certificado digital |
+| [Cartório Fácil](https://cartoriofacil.com/product/matricula-atualizada-do-imovel?attribute_pa_uf-matricula=rio-de-janeiro) | Só o estado | Não vista | R$ 69,90 ver; R$ 259,90 certidão | Privado, cerca de 34% mais caro; CNPJ não encontrado |
+| [E-Cartório](https://e-cartoriodobrasil.com/pedido/imoveis/certidao-de-inteiro-teor-do-imovel), [Central das Certidões](https://www.centraldascertidoes.com.br/servicos/registro-de-imoveis/certidao-de-matricula), [Docket](https://docket.com.br/) | Não vista | Não vista | não visto | Empresas privadas |
+| [Cartório em Casa](https://www.cartorioemcasa.com.br/) | n/a | n/a | n/a | Só vimos registro civil |
+
+### O que uma integração paga exigiria (não feita)
+
+- **Oficial:** o ONR tem um [Web Service](https://ridigital.org.br/Suporte/frmIntegracaoViaWebService.aspx) com
+  [especificação pública](https://ridigital.org.br/downloads/Especificacao_wssaec_dev.pdf), que pede certidão e visualização.
+  É para "usuário corporativo" com convênio, pedido por e-mail ao ONR. Os
+  [termos](https://ridigital.org.br/Auth/frmTermosAcessoUnico.aspx) citam o Poder Público e o Judiciário; achamos difícil
+  uma empresa privada conseguir, mas isso só o ONR responde.
+- **Infosimples:** conta própria no portal com créditos, mais a [tabela deles](https://infosimples.com/consultas/precos/)
+  (consumo mínimo de R$ 100 por mês; consultas a partir de R$ 0,22).
+- **O problema das duas:** alguém teria de pagar por cada usuário, cobrar dele e guardar o documento. Os termos do ONR
+  dizem que a senha é "de uso pessoal e intransferível", então usar a do visitante não é opção.
+
+### Regras que valem aqui
+
+- Qualquer pessoa pode pedir certidão sem dizer o motivo ([Lei 6.015, art. 17](https://www.planalto.gov.br/ccivil_03/leis/l6015compilada.htm)),
+  mas precisa se identificar ([Provimento CNJ 149/2023, art. 123](https://atos.cnj.jus.br/atos/detalhar/5243)).
+- Dado público continua protegido: o uso deve respeitar a finalidade da publicação
+  ([LGPD, art. 7º, § 3º](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm)). Por isso só linkamos.
+- Isto é leitura nossa, não parecer jurídico.
+
+**Não verificado:** parâmetros de endereço no aplicativo e no mapa do ONR; os sites do 4º, 5º, 9º e 12º ofícios (os endereços
+tentados não abriram); se a Infosimples atende os cartórios do RJ; os termos de revenda dos intermediários.
+
+# Como pedir no portal
 
 Conferido em **23/12/2026**, no RI Digital (o portal nacional dos Registros de Imóveis, do ONR).
 O endereço antigo, `registradores.onr.org.br`, redireciona para `ridigital.org.br`.
@@ -23,7 +92,7 @@ Não sabe o cartório?
 4. Digite o número da matrícula. Na certidão, escolha **Matrícula - Inteiro Teor**, pedida por **Matrícula**.
 5. Pague e acompanhe o pedido no próprio portal.
 
-O portal **não preenche nada pelo link**: copie o número e o cartório do anúncio.
+O portal **não preenche nada pelo link**. Ao abrir por aqui, o número e o cartório já vão copiados.
 
 Em Niterói e Nova Iguaçu, cada cartório aparece como uma "cidade" separada na lista (por exemplo,
 "NITERÓI - 9º REGISTRO DE IMÓVEIS DA 3º CIRCUNSCRIÇÃO").

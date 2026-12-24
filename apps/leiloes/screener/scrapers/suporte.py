@@ -23,6 +23,7 @@ SITES = {
     "Leilões JÁ": "https://www.leiloesja.com.br",
     "Sevidanes Leiloeira": "https://www.sevidanesleiloeira.com.br",
     "Edgar Carvalho": "https://www.edgarcarvalholeiloeiro.com.br",
+    "Camila Leilões": "https://www.camilaleiloes.com.br",
 }
 MAX_PAGES = 30
 _LOT = re.compile(r'href="([^"]*/oferta/leilao/imoveis/[^"#?]+)')

@@ -27,6 +27,8 @@ const PAGE = `http://127.0.0.1:${server.address().port}/tools/leiloes/`;
 
 // A drawing instead of a photo of anybody's home.
 const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#cfd9d6"/><rect y="150" width="200" height="50" fill="#8fa596"/><rect x="42" y="50" width="116" height="112" fill="#e9e3d4" stroke="#55524a" stroke-width="3"/><g fill="#6d8791"><path d="M58 66h24v22H58zM118 66h24v22h-24zM58 102h24v22H58zM118 102h24v22h-24z"/></g><rect x="90" y="124" width="20" height="38" fill="#7a5c42"/></svg>`;
+// The same, seen from above: the real place at these coordinates belongs to somebody.
+const ABOVE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#9aab8f"/><path d="M0 150h320v26H0zM214 0h26v200h-26z" fill="#b9b7ae"/><g fill="#d8cdb8" stroke="#6f6a5e" stroke-width="2"><path d="M118 58h84v74h-84zM22 30h70v44H22zM22 92h70v44H22zM256 24h48v50h-48zM256 90h48v44h-48z"/></g></svg>`;
 
 const id = 'exemplo00001';
 // Dates move with the day of the run: the first round is over, the second is a month ahead.
@@ -56,7 +58,7 @@ const listing = {
   matricula: '000.000',
   cartorio: 'Cartório de exemplo',
   edital_url: 'https://example.invalid/edital.pdf',
-  // Only this one: without a photo, a place on the map would show an aerial picture of a real home.
+  // Only this one has a place; its aerial view is a drawing too.
   geo: { lat: -22.95, lon: -43.18, precision: 'numero', source: 'cnefe' },
   photos: ['https://example.invalid/foto.svg'],
   market: { ppm2: 12500, n: 140, level: 'bairro', source: 'Preço inventado', ref: '2026-11', basis: 'transaction', err: 14, err80: 30 },
@@ -96,6 +98,7 @@ async function open(url, height, ready) {
     ? route.fulfill({ contentType: 'application/json', body: data }) : route.fulfill({ status: 404 })));
   await page.route('https://example.invalid/**', (route) =>
     route.request().url().endsWith('.svg') ? route.fulfill({ contentType: 'image/svg+xml', body: PHOTO }) : route.abort());
+  await page.route(/\/exportImage\?|\/World_Imagery\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: ABOVE }));
   await page.goto(url);
   await page.locator(ready).first().waitFor();
   await page.evaluate(() => document.fonts.ready);

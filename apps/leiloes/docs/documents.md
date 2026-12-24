@@ -135,6 +135,29 @@ or read correctly; that is not a fresh measurement. Expect some errors like thes
 On the two hand-labelled samples, version 3 scores 280 right, 0 wrong, 73 missed and 165 right, 0 wrong, 42 missed
 (sharing flags, which were not labelled, are not counted).
 
+## Copies of the matrícula (extractor version 11)
+
+`screener/registry_copy.py`. Never published again and never stored: only the page number, the day it was issued and the
+kind of each burden leave this step. A copy names owners and debtors, so the page links to the seller's own file.
+
+- **Issue date:** only in words a registry uses for the copy itself ("Data da Certidão", the ONR stamp "Solicitado por … Data",
+  "certidão emitida em"). If anything on the copy is dated later, the day is left out. It is also left out when the copy
+  shows neither the ad's street nor its matrícula number.
+- **Copy inside a notice:** pages after the first with a registry header, closing words and no word of a sale's terms; one
+  matrícula only. In a notice of several lots, the notice must give this lot the same number.
+- **Burdens in the notice:** an entry number followed at once by its kind ("R-5 – Hipoteca"). Left out when any sentence about it
+  speaks of lifting or absence.
+
+Measured on 24 Dec 2026 on every document we may read: 320 separate copies, 184 PDF notices.
+**No notice had the matrícula attached inside it** (0 of 184), so that path is tested on invented text only. 44 of 184
+cite burdens with an entry number that we show; 133 mention burdens otherwise, or in words too doubtful to show. An issue date was found on 216 of 317 copies that
+match their listing (68%); 202 of the 216 were over 30 days old.
+
+A scan that a registry stamped has a little real text on each page. It used to pass for a readable page; now a page
+mostly covered by a picture and with few words is read by OCR too, and the stamp's text is kept.
+
+**Laudos** (`report_url`, only on Suporte Leilões) are not exported and were not searched for copies.
+
 ## Limits
 
 - Area, bedrooms and occupancy are often only in the appraiser's report in free prose, or not stated at all.

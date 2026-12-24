@@ -39,3 +39,10 @@ def test_the_photo_is_named_after_the_property_number():
     for x in caixa.parse(FIXTURE.read_text(encoding="latin-1")):
         number = x.url.partition("hdnimovel=")[2].strip().zfill(13)
         assert x.photos == [f"https://venda-imoveis.caixa.gov.br/fotos/F{number}21.jpg"]
+
+
+def test_the_matricula_copy_is_named_after_the_property_number():
+    x = caixa.parse(FIXTURE.read_text(encoding="latin-1"))[0]
+    assert x.registry_url == "https://venda-imoveis.caixa.gov.br/editais/matricula/RJ/8444403497923.pdf"
+    short = caixa.REGISTRY.format("12345".zfill(13))
+    assert short.endswith("/RJ/0000000012345.pdf")

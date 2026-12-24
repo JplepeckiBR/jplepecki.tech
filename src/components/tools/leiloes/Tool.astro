@@ -1,6 +1,7 @@
 ---
 // Four screens and the property screen. app.ts draws what is inside them; this is the frame.
 import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
+import { REGISTER_URL, UNREAD, type Group } from '../../../lib/leiloes/unread';
 import FilterDialog from './FilterDialog.astro';
 import Legend from './Legend.astro';
 import T from './T.astro';
@@ -96,7 +97,18 @@ const dialogs = [['legend', 'legend'], ['glossary', 'glossary'], ['presets', 'ch
           <details data-sources hidden>
             <summary><T k="sourceList" /></summary>
             <p class="lx-meta" data-updated></p>
-            <ul></ul>
+            <ul data-read></ul>
+          </details>
+          <details data-unread>
+            <summary><T k="unreadList" /></summary>
+            <p><T k="unreadWhy" /></p>
+            {(Object.keys(UNREAD) as Group[]).map((group) => (
+              <p class="lx-unread">
+                <strong><T k={`unread_${group}`} />:</strong>{' '}
+                {UNREAD[group].map((s, i) => <>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener nofollow">{s.name}</a></>)}
+              </p>
+            ))}
+            <p class="lx-meta"><T k="unreadFake" /> <a href={REGISTER_URL} target="_blank" rel="noopener nofollow"><T k="unreadRegister" /></a></p>
           </details>
         </div>
         <p><T k="disclaimer" /></p>
@@ -105,6 +117,12 @@ const dialogs = [['legend', 'legend'], ['glossary', 'glossary'], ['presets', 'ch
     </section>
 
     <article data-detail hidden></article>
+
+    <p class="lx-meta lx-pictures-from">
+      <T k="picturesStreet" />{' '}<a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary</a>,{' '}
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.{' '}
+      <T k="picturesAerial" />
+    </p>
   </div>
 
   <FilterDialog />

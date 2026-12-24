@@ -598,7 +598,15 @@ class CityMap:
             groupByFieldsForStatistics="cl", outStatistics=json.dumps(count))}
 
     def second(self, records: list[dict], expired) -> dict[int, list | None]:
-        """{position in records: the city's own point for that very number, or None}, to compare with the register's."""
+        """{position in records: the city's own point for that very number, or None}, to compare with the register's.
+        What could not be asked is left out."""
+        if not records:
+            return {}
+        try:
+            self.names(expired)
+        except Exception as e:
+            print(f"geocode: portas do Rio: {type(e).__name__}", flush=True)
+            return {}
         wanted = [(i, self.code(r)[0], int(streets.number_of(r["address"]))) for i, r in enumerate(records)]
         found: dict[int, list | None] = {i: None for i, code, _ in wanted if not code}
         wanted = [w for w in wanted if w[1] and w[2] < 32000]
@@ -606,7 +614,11 @@ class CityMap:
             if expired():
                 break
             batch = wanted[start:start + 60]
-            doors = self._doors([(code, n) for _, code, n in batch], 0)
+            try:
+                doors = self._doors([(code, n) for _, code, n in batch], 0)
+            except Exception as e:  # what was answered so far counts; the rest waits for the next run
+                print(f"geocode: portas do Rio: {type(e).__name__}", flush=True)
+                break
             for i, code, n in batch:
                 spots = doors.get(code, [])
                 exact = [d for d in spots if d[0] == n]

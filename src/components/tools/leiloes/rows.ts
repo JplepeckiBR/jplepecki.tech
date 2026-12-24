@@ -4,7 +4,7 @@ import type { Lang } from '../../../lib/leiloes/format';
 import type { Item } from '../../../lib/leiloes/filter';
 import { COUNT_ICONS, counts } from '../../../lib/leiloes/facts';
 import { t } from '../../../lib/leiloes/i18n';
-import { aerialUrls, fitsPin, photoNote, photoSource, spot, thumbLabel } from '../../../lib/leiloes/photos';
+import { fitsPin, gallery, photoLabel, photoNote, photoSource, spot, type Picture } from '../../../lib/leiloes/photos';
 import { headline } from '../../../lib/leiloes/recap';
 import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import type { Estimate, Listing } from '../../../lib/leiloes/types';
@@ -71,58 +71,63 @@ export function picture(attrs: Record<string, string | number>, loaded: () => vo
   return img;
 }
 
-/** Puts the first of `urls` that loads in `box`, where `alt` describes it. */
-export function firstOf(box: HTMLElement, [src, ...others]: string[], alt: string, loaded: (src: string) => void, none: () => void): void {
-  if (!src) return none();
-  const img = picture({ src, alt, loading: 'lazy' }, () => loaded(src), () => { img.remove(); firstOf(box, others, alt, loaded, none); });
-  box.append(img);
+/**
+ * One of the card's two pictures. A failed one gives its place to `next`; a slow photo also asks for it, to stand in until
+ * it arrives, and the aerial view, which has other addresses to try, is given up on. With nothing left, the cell goes.
+ */
+function cell(el: HTMLElement, first: Picture, next: () => Picture | undefined, l: Listing, lang: Lang, gone: () => void): void {
+  let pending = 0;
+  let taken = 0;
+  let shown: { rank: number; nodes: HTMLElement[] | Element[] } | undefined;
+  const take = (pic: Picture | undefined) => {
+    if (!pic) {
+      if (!pending && !shown) { el.remove(); gone(); }
+      return;
+    }
+    pending += 1;
+    taken += 1;
+    const rank = taken; // what was asked for first is preferred, however late it arrives
+    let stoodIn = false;
+    const load = ([src, ...others]: string[]) => {
+      const img: HTMLImageElement = picture({ src, alt: '', loading: 'lazy' }, () => {
+        pending -= 1;
+        if (shown && shown.rank < rank) return img.remove();
+        shown?.nodes.forEach((node) => node.remove());
+        el.querySelector(':scope > .lx-wait')?.remove();
+        const nodes = [ring(src, l), h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, photoLabel(src, l, lang, true))]
+          .filter((node) => !!node);
+        el.append(...nodes);
+        shown = { rank, nodes: [img, ...nodes] };
+      }, () => {
+        img.remove();
+        if (others.length) return load(others);
+        pending -= 1;
+        take(stoodIn ? undefined : next()); // one that already stood in for it is the replacement
+      }, pic.source === 'aerea' ? undefined : () => { stoodIn = true; take(next()); });
+      el.append(img);
+    };
+    load(pic.urls);
+  };
+  take(first);
 }
 
 /**
- * The first photo that loads, with its source written on it. The aerial view comes after every photo, or stands in for one
- * that is slow until it arrives; with no aerial view, the next photo is tried beside it. A pin only when all have failed.
+ * The card's pictures, side by side, each with its source written on it: the ad's and the street, or the best two there
+ * are (see `gallery`). A pin only when there is nothing to show at all.
  */
 export function thumb(l: Listing, lang: Lang): HTMLElement {
   const name = l.neighbourhood || l.city;
-  const back = h('span', { class: 'lx-thumb__back' }, waiting());
-  const box = h('span', { class: 'lx-thumb' }, back);
-  const label = (src: string) => h('span', { class: 'lx-photo__source', title: photoNote(src, l, lang) }, thumbLabel(photoSource(src, l), lang));
-  const views = aerialUrls(l);
-  let pending = 0;
-  let placed = false;
-  let asked = false;
-  let noAerial = false;
-  const giveUp = () => {
-    if (placed || pending || !noAerial) return;
+  const { card, spare } = gallery(l, safePhotos(l));
+  const box = h('span', { class: 'lx-thumb' });
+  const pinned = () => {
+    if (box.childElementCount) return;
     box.classList.add('lx-thumb--pin');
-    back.replaceChildren(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
+    box.append(h('span', { class: 'lx-pin', 'aria-hidden': 'true' }, pin(), !!name && fitsPin(name) && h('span', {}, name)));
   };
-  const aerial = () => {
-    if (asked) return giveUp();
-    asked = true;
-    firstOf(back, views, '', (src) => {
-      back.querySelector('.lx-wait')?.remove();
-      back.append(...[ring(src, l), label(src)].filter((node) => !!node));
-    }, () => { noAerial = true; giveUp(); });
-  };
-  const show = ([src, ...others]: string[]) => {
-    if (!src) return aerial();
-    let next = () => show(others);
-    pending += 1;
-    const img = picture({ src, alt: '', loading: 'lazy' }, () => {
-      pending -= 1;
-      if (placed) return img.remove();
-      placed = true;
-      back.remove();
-      box.append(label(src));
-    }, () => { pending -= 1; img.remove(); next(); }, () => {
-      if (views.length) return aerial();
-      next = giveUp;
-      show(others);
-    });
-    box.append(img);
-  };
-  show(safePhotos(l));
+  const cells = card.map(() => h('span', { class: 'lx-thumb__cell' }, waiting()));
+  box.append(...cells);
+  cells.forEach((el, i) => cell(el, card[i], () => spare.shift(), l, lang, pinned));
+  pinned();
   return box;
 }
 

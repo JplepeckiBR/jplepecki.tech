@@ -90,6 +90,27 @@ def test_needs_ocr():
     assert not d.needs_ocr("O imóvel de que trata o presente edital do leilão na forma da lei. " * 8)
 
 
+def test_a_scan_under_a_stamp_is_read_too():
+    stamp = "O presente documento é a cópia da matrícula que foi solicitada por meio do portal, na forma da lei. " * 4
+    typed = stamp * 8
+    assert d.ocr_plan([stamp, typed]) == []
+    assert d.ocr_plan([stamp, typed], {1, 2}) == [1]
+
+
+def test_which_pages_are_scans(monkeypatch):
+    listed = """page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio
+--------------------------------------------------------------------------------------------
+   1     0 image    1653  2338  gray    1   8  jpeg   no        12  0   200   200  210K 5.6%
+   2     1 image     120   120  rgb     3   8  image  no        15  0   200   200 1.2K 2.8%
+   3     2 smask    1653  2338  gray    1   8  jpeg   no        12  0   200   200  210K 5.6%
+   4     3 image     652   793  rgb     3   8  image  no   [inline]      96    96    0B 0.0%
+   5     4 image    1653   800  gray    1   8  jpeg   no        13  0   200   200  210K 5.6%
+   5     5 image    1653   800  gray    1   8  jpeg   no        14  0   200   200  210K 5.6%
+"""
+    monkeypatch.setattr(d, "_run", lambda *a: listed)
+    assert d.scans("x.pdf") == {1, 4, 5}
+
+
 def test_apply_fills_only_empty_fields():
     x = listing(appraisal=1.0, price_1=100.0)
     filled = d.apply(x, {"appraisal": 2.0, "bedrooms": 2, "occupancy": "livre", "price_1": 999.0, "price_2": 50.0}, "edital")
@@ -308,3 +329,18 @@ def test_debts_paid_out_of_the_price_are_not_the_buyers():
     s = d.fold("Ou seja, na arrematação, o preço tem o condão de satisfazer o crédito tributário e os demais débitos "
                "relativos ao bem (IPTU e Condomínio).")
     assert d.debts(s) == {"debt_iptu": "vendedor", "debt_condo": "vendedor"}
+
+
+def test_caixas_thousands_of_copies_are_read_only_where_it_matters_and_last(tmp_path):
+    asked = []
+
+    class Client(Fake):
+        def get_bytes(self, url):
+            asked.append(url)
+            return super().get_bytes(url)
+
+    caixa = [Listing(source="Caixa", url=f"u{i}", title="", neighbourhood=n, registry_url=f"https://c.br/{i}.pdf")
+             for i, n in enumerate(("Bangu", "Leblon"))]
+    other = listing(edital_url="https://a.br/e", neighbourhood="Bangu")
+    d.enrich([*caixa, other], Client("<p>nada</p>"), tmp_path)
+    assert asked == ["https://a.br/e", "https://c.br/1.pdf"]

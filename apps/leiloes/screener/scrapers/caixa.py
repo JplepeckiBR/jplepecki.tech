@@ -17,6 +17,8 @@ NAME = "Caixa"
 FILE = Path("data/caixa/Lista_imoveis_RJ.csv")
 URL = "https://venda-imoveis.caixa.gov.br/listaweb/Lista_imoveis_RJ.csv"
 PHOTO = "https://venda-imoveis.caixa.gov.br/fotos/F{}21.jpg"  # named after the property number; linked, not fetched
+# Caixa's own copy of the matrícula. The CSV does not give it; auctioneers' links to it all have this shape (118 of 118).
+REGISTRY = "https://venda-imoveis.caixa.gov.br/editais/matricula/RJ/{}.pdf"
 _SALES = {"licitacao aberta": "licitacao_aberta", "venda online": "venda_online",
           "venda direta online": "venda_direta", "venda direta": "venda_direta"}
 
@@ -74,6 +76,7 @@ def parse(data: str) -> list[Listing]:
                     bank_ref=sfi.ref(r["link de acesso"].partition("hdnimovel=")[2]))
         if x.bank_ref:
             x.photos = [PHOTO.format(x.bank_ref.zfill(13))]
+            x.registry_url = REGISTRY.format(x.bank_ref.zfill(13))
         x.city = geo.canonical_city(r["cidade"])
         x.neighbourhood = geo.canonical_bairro(r["bairro"])
         x.kind = bank_fields.kind(x.title)

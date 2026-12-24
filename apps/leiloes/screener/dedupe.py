@@ -672,9 +672,10 @@ def _photo_rank(url: str) -> int:
 def _facts(x: Listing) -> int:
     """How much an ad states, for ranking. What the seller may refuse, and the value beside it, are no facts;
     nor does what facts.py reads decide whose address or terms are shown."""
-    beside = {"flags": {"sujeito_aprovacao"}, "origin": set(facts.NAMES)}
+    copies = {"registry_page", "registry_issued", "registry_acts"}  # nor does a copy of the matrícula
+    beside = {"flags": {"sujeito_aprovacao"}, "origin": {*facts.NAMES, *copies}}
     return sum(bool(set(v) - beside[k] if k in beside else v)
-               for k, v in vars(x).items() if k != "price_suggested" and k not in facts.NAMES)
+               for k, v in vars(x).items() if k != "price_suggested" and k not in facts.NAMES and k not in copies)
 
 
 def _at_minimum(members: list[Listing], now: str) -> tuple[list[Listing], dict[int, Listing]]:
@@ -927,7 +928,16 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     illustrative = {u for x in best if x.photos_illustrative for p in x.photos if (u := link(p))}
     put("photos_illustrative", [u for u in record.get("photos", []) if u in illustrative])
     put("edital_url", of_sale("edital_url", lambda x: link(x.edital_url)))
-    put("registry_url", first("registry_url", lambda x: link(x.registry_url)))
+    # A file of its own first; else the page of the notice where the copy starts. The day is that same file's.
+    if copy := min((x for x in best if link(x.registry_url)), key=lambda x: not x.registry_issued, default=None):
+        put("registry_url", link(copy.registry_url))
+    elif copy := next((x for x in best if x.registry_page and link(x.edital_url)), None):
+        put("registry_url", f"{link(copy.edital_url).split('#')[0]}#page={copy.registry_page}")
+        origin["registry_url"] = "edital"
+    if copy and copy.registry_issued and copy.origin.get("registry_issued") == origin.get("registry_url", "matricula"):
+        put("registry_issued", copy.registry_issued)
+        origin["registry_issued"] = copy.origin["registry_issued"]
+    put("registry_acts", of_sale("registry_acts"))
     for key in ("furnished", "luxury"):
         if any(getattr(x, key) for x in best):
             record[key] = True

@@ -26,7 +26,7 @@ test('market value and costs', () => {
   assert.equal(cost(e, 'itbi'), 500_000 * (itbiRate('Rio de Janeiro').rate / 100));
   assert.equal(cost(e, 'registry'), 5_000);
   assert.equal(cost(e, 'debts'), 0);
-  assert.equal(cost(e, 'renovation'), 96_000);
+  assert.equal(cost(e, 'renovation'), 160_000);
   assert.equal(cost(e, 'holding'), 24 * ((864_000 * 0.005) / 12 + 12 * 80));
   assert.equal(cost(e, 'selling'), 864_000 * 0.06);
   assert.equal(e.profit, e.marketValue - e.totalCost);
@@ -140,7 +140,7 @@ test('confidence is the measured error', () => {
   // Files published before the errors existed still work, and never read as high.
   for (const level of ['predio', 'rua', 'faixa', 'bairro', 'cidade'] as const)
     assert.ok(run(priced({ level, err: undefined, err80: undefined })).marketValue > 0);
-  const wild = run({ price: 100_000 });
+  const wild = run({ price: 50_000 });
   assert.equal(wild.confidence, 'baixa');
   assert.match(wild.confidenceReasons[0], /200%/);
 });

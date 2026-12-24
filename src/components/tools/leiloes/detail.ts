@@ -2,22 +2,22 @@
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
-import { estimate, HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
+import { estimate, HOLD_RANGE, noEstimate, renovationLevel } from '../../../lib/leiloes/estimate';
 import { counts, facts } from '../../../lib/leiloes/facts';
-import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
+import { flagText, reason, STRINGS, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
 import {
-  APPROXIMATE, PHOTO_LABEL, SEE_MAP, SEE_STREET, aerialUrls, approximate, credits, mapUrl, photoNote, photoSource, spot, streetViewUrl,
+  APPROXIMATE, SEE_MAP, SEE_STREET, approximate, credits, gallery, mapUrl, photoLabel, photoNote, photoSource, spot, streetViewUrl, type Picture,
 } from '../../../lib/leiloes/photos';
 import {
-  CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
+  CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, FRESH_DAYS, freeCopy, orderText, registryRequest,
 } from '../../../lib/leiloes/registry';
 import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { firstOf, picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
+import { picture, pin, ring, safePhotos, verdictNode, waiting } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -32,7 +32,8 @@ export interface DetailContext {
   onShare(): void;
   onSettings(): void;
   onMonths(n: number): void;
-  onCopy(text: string): void;
+  /** `done` replaces the usual "copied". */
+  onCopy(text: string, done?: string): void;
 }
 
 const CC_BY: Record<Lang, string> = {
@@ -65,17 +66,13 @@ function round(icon: keyof typeof ICONS, label: string, click: () => void): HTML
   return button;
 }
 
-/** The pictures, one a swipe, each saying where it comes from; then the aerial view; then a pin and the street on a map. */
+/** Every picture, one a swipe, each saying where it comes from, the aerial view last; with none, a pin and the street on a map. */
 function photos(l: Listing, lang: Lang): HTMLElement[] {
   const box = h('div', { class: 'lx-hero-photo' });
   const credit = h('p', { class: 'lx-credit' });
-  let found = safePhotos(l);
-  let aerial = aerialUrls(l);
-  const current = () => (found.length ? found : aerial.slice(0, 1));
-  /** Slow photos that the aerial view stands in for, until they arrive: what is shown there. */
-  const standIns = new Map<string, string>();
+  let shown = gallery(l, safePhotos(l)).all;
   const caption = () => {
-    credit.replaceChildren(...credits([...new Set([...current(), ...standIns.values()])], l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
+    credit.replaceChildren(...credits(shown.map((p) => p.urls[0]), l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
       : h('a', { href: part.href, target: '_blank', rel: 'noopener nofollow' }, part.text))))));
     credit.hidden = !credit.childElementCount;
   };
@@ -87,69 +84,62 @@ function photos(l: Listing, lang: Lang): HTMLElement[] {
     strip.setAttribute('aria-label', t(lang, 'photoOf', { n: `1–${n}` }));
     [...strip.children].forEach((slide, i) => {
       const url = slide.getAttribute('href')!;
-      const source = photoSource(url, l);
-      slide.querySelector<HTMLImageElement>(':scope > img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
-      slide.querySelector(':scope > .lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
+      const words = photoLabel(url, l, lang);
+      slide.querySelector<HTMLImageElement>(':scope > img')!.alt = photoSource(url, l) === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
+      slide.querySelector(':scope > .lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: words }) : words;
     });
   };
-  const slide = (url: string, i: number) => {
+  const slide = (pic: Picture, i: number): HTMLAnchorElement => {
+    const url = pic.urls[0];
     const under = h('span', { class: 'lx-under' }, waiting());
-    const aerialPhoto = photoSource(url, l) === 'aerea';
     const label = h('span', { class: 'lx-photo__source', title: photoNote(url, l, lang), hidden: true });
     const link: HTMLAnchorElement = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, under,
       picture({ src: url, loading: i ? 'lazy' : 'eager' }, () => {
         under.remove();
-        if (standIns.delete(url)) caption();
         label.hidden = false;
         const mark = ring(url, l);
         if (mark) link.insertBefore(mark, label);
-      }, () => drop(url, link), aerialPhoto ? undefined : () => standIn(url, under)),
+      }, () => drop(pic, link),
+      // A slow photo is waited for; its count says there are others to swipe to meanwhile.
+      pic.source === 'aerea' ? undefined : () => { label.hidden = shown.length < 2; }),
       label);
     return link;
   };
-  const standIn = (url: string, under: HTMLElement) => {
-    const [first] = aerialUrls(l);
-    firstOf(under, aerialUrls(l), first ? photoNote(first, l, lang) : '', (src) => {
-      if (!under.isConnected) return; // the photo arrived, or failed, first
-      under.querySelector('.lx-wait')?.remove();
-      under.append(...[ring(src, l), h('span', { class: 'lx-photo__source' }, PHOTO_LABEL.aerea[lang])].filter((node) => !!node));
-      standIns.set(url, src);
-      caption();
-    }, () => {}); // the photo may still arrive
-  };
-  /** Takes out a picture that failed, leaving the reader on the one in view. */
-  const drop = (url: string, failed: HTMLElement) => {
+  /** A picture that failed: the aerial view tries its next address, a photo is taken out. The reader stays on the one in view. */
+  const drop = (pic: Picture, failed: HTMLElement) => {
     const strip = box.firstElementChild as HTMLElement;
     if (failed.parentElement !== strip) return;
-    standIns.delete(url);
-    found = found.filter((u) => u !== url);
-    aerial = aerial.filter((u) => u !== url);
     const focused = strip.contains(document.activeElement);
-    if (strip.children.length === 1) {
-      paint();
-      if (focused) box.querySelector('a')?.focus({ preventScroll: true });
-      return;
-    }
-    let at = Math.round(strip.scrollLeft / (strip.clientWidth || 1));
     const held = failed.contains(document.activeElement);
-    if ([...strip.children].indexOf(failed) < at) at -= 1;
-    failed.remove();
-    at = Math.min(at, strip.children.length - 1);
+    const index = [...strip.children].indexOf(failed);
+    let at = Math.round(strip.scrollLeft / (strip.clientWidth || 1));
+    pic.urls.shift();
+    if (pic.urls.length) failed.replaceWith(slide(pic, index));
+    else {
+      shown = shown.filter((p) => p !== pic);
+      if (!shown.length) {
+        paint();
+        if (focused) box.querySelector('a')?.focus({ preventScroll: true });
+        return;
+      }
+      if (index < at) at -= 1;
+      failed.remove();
+      at = Math.min(at, strip.children.length - 1);
+    }
     number(strip);
     caption();
     strip.scrollLeft = at * strip.clientWidth;
     if (held) (strip.children[at] as HTMLElement).focus({ preventScroll: true });
   };
   const paint = () => {
-    const urls = current();
     caption();
-    if (!urls.length) {
+    if (!shown.length) {
       const map = mapUrl(l);
       box.replaceChildren(h('div', { class: 'lx-hero-photo__none' }, pin(), h('p', {}, t(lang, 'noPhoto')),
         map && h('a', { href: map, target: '_blank', rel: 'noopener nofollow' }, SEE_MAP[lang])));
       return;
     }
-    const strip = h('div', { class: 'lx-swipe', role: 'group' }, ...urls.map(slide));
+    const strip = h('div', { class: 'lx-swipe', role: 'group' }, ...shown.map(slide));
     number(strip);
     box.replaceChildren(strip);
   };
@@ -193,7 +183,7 @@ function property(item: Item, c: DetailContext): Value[] {
   const m2 = (v?: number) => (v ? fmt.area(v, lang) : undefined);
   const num = (v?: number) => (v === undefined ? undefined : fmt.number(v, lang));
   const map = mapUrl(l);
-  const sources = [...new Set(safePhotos(l).map((u) => photoNote(u, l, lang)))].join(' ');
+  const sources = [...new Set(gallery(l, safePhotos(l)).all.filter((p) => p.source !== 'aerea').map((p) => photoNote(p.urls[0], l, lang)))].join(' ');
   return [
     rows(l, lang, [
       ['address', l.address], ['complement', l.complement], ['condo', l.condo], ['neighbourhood', l.neighbourhood],
@@ -271,8 +261,7 @@ function auction(item: Item, c: DetailContext): Value[] {
       ['matricula', copyable(l.matricula, t(lang, 'matricula'))],
       ['cartorio', copyable(l.cartorio, t(lang, 'cartorio')), term('cartorio', lang, t(lang, 'cartorio'))],
     ]),
-    order(l, lang),
-    link(l.registry_url, t(lang, 'registryLink')),
+    ...matricula(l, c),
     h('h3', {}, t(lang, 'sourcesTitle')),
     h('ul', { class: 'lx-sources' }, ...(l.sources ?? []).map((s) => {
       const prices = [1, 2].map((n) => {
@@ -427,9 +416,38 @@ function debts(item: Item, c: DetailContext): Value[] {
 const outside = (href: string, cls: string, label: string) =>
   h('a', { class: cls, href, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, `${label} ↗`);
 
+/** The portal's page, opened with what it asks for already on the clipboard. */
+function portal(l: Listing, c: DetailContext, cls: string, label: Key): HTMLElement {
+  const link = outside(registryRequest(l).url, cls, t(c.lang, label));
+  link.addEventListener('click', () => c.onCopy(orderText(l), t(c.lang, 'reg_copied', { v: orderText(l) })));
+  return link;
+}
+
+/** Free first: the copy the seller publishes and its age, the burdens the notice cites, then the paid order. */
+function matricula(l: Listing, c: DetailContext): Value[] {
+  const { lang } = c;
+  const copy = freeCopy(l, fmt.nowSaoPaulo().slice(0, 10));
+  const acts = (l.registry_acts ?? []).filter((a) => /^(R|AV)-\d+$/.test(a.act) && Object.hasOwn(STRINGS.pt, `act_${a.kind}`));
+  const burdens = acts.length > 0 && h('div', { class: 'lx-order', 'data-acts': acts.length },
+    h('p', {}, h('strong', {}, `${t(lang, 'reg_acts')}: `), acts.map((a) => `${a.act} ${t(lang, `act_${a.kind}` as Key)}`).join(' · ')),
+    h('p', { class: 'lx-meta' }, t(lang, 'reg_actsNote')));
+  if (!copy) return [order(l, c), burdens];
+  const date = copy.issued && fmt.day(copy.issued, lang);
+  return [
+    h('div', { class: 'lx-order', 'data-order': 'free' },
+      outside(copy.url, 'lx-btn lx-btn--solid', t(lang, 'reg_free')),
+      h('p', {}, t(lang, copy.inEdital ? 'reg_freeEdital' : 'reg_freeFile'), ' ',
+        date ? t(lang, copy.days! > 1 ? 'reg_issued' : 'reg_issuedToday', { date, n: copy.days! }) : t(lang, 'reg_noDate')),
+      copy.old && h('p', { class: 'lx-order__warn', 'data-old': copy.days! }, t(lang, 'reg_old', { n: FRESH_DAYS }))),
+    burdens,
+    h('details', { class: 'lx-math' }, h('summary', {}, t(lang, 'reg_new')), order(l, c)),
+  ];
+}
+
 /** Ordering the matrícula: the button when the listing says which one, otherwise what is missing and where to look. */
-function order(l: Listing, lang: Lang): HTMLElement {
-  const { url, missing } = registryRequest(l);
+function order(l: Listing, c: DetailContext): HTMLElement {
+  const { lang } = c;
+  const { missing } = registryRequest(l);
   if (missing.length) {
     const edital = fmt.safeUrl(l.edital_url);
     const listing = edital ?? (l.sources ?? []).map((s) => fmt.safeUrl(s.url)).find(Boolean);
@@ -446,7 +464,7 @@ function order(l: Listing, lang: Lang): HTMLElement {
     ? t(lang, 'reg_costRio', { view: money(VIEW_COST.rio), cert: money(CERTIFICATE_COST.rio) })
     : t(lang, 'reg_costRange', { viewMin: money(VIEW_COST.min), viewMax: money(VIEW_COST.max), certMin: money(CERTIFICATE_COST.min), certMax: money(CERTIFICATE_COST.max) });
   return h('div', { class: 'lx-order', 'data-order': 'ready' },
-    outside(url, 'lx-btn lx-btn--solid', t(lang, 'reg_order')),
+    portal(l, c, 'lx-btn lx-btn--solid', 'reg_order'),
     h('p', {}, cost, ' ', h('span', {}, t(lang, 'reg_priceYear', { year: VIEW_COST.checked.slice(0, 4) })), ' ',
       h('a', { href: PRICES_URL, target: '_blank', rel: 'noopener nofollow' }, `${t(lang, 'reg_prices')} ↗`)),
     h('p', {}, t(lang, 'reg_time', {
@@ -476,6 +494,13 @@ function phases(item: Item, c: DetailContext): HTMLElement {
     later && t(lang, later.from ? 'heroDrops' : later.after ? 'heroDropsAfter' : 'heroDropsNoDay', { v: fmt.short(later.min, lang, 2), date: date(later.from ?? later.after ?? '') }),
   ].filter(Boolean).join(' '),
   !!v && h('span', { 'data-later': v.mark }, ` ${t(lang, !fits(v) ? 'laterNot' : v.mark === 'room' && !v.weak ? 'laterFits' : 'laterMaybe', { n: later!.n, v: verdictText(v, lang) })}`));
+}
+
+/** Which renovation the maximum bid pays for. */
+function renovationUsed({ lang, settings }: DetailContext): string {
+  const level = renovationLevel(settings.renovationPerM2);
+  const name = t(lang, level ? `reno_${level}` : 'reno_own');
+  return t(lang, 'reno_used', { level: name.toLowerCase(), v: fmt.money(settings.renovationPerM2, lang) });
 }
 
 /** The dark block: the minimum (a fact) beside the most it is worth paying (an estimate). */
@@ -509,6 +534,7 @@ function hero(item: Item, c: DetailContext): Node[] {
     h('p', {}, t(lang, 'heroGoal', { h: fmt.percent(p.hurdleMonthPct, lang, 2), n: p.months }), p.evictionMonths > 0 && ` ${t(lang, 'heroEvict', { n: p.evictionMonths })}`),
     ...(est.maxBidOccupied !== undefined ? [h('p', { 'data-occupied': Math.round(est.maxBidOccupied) },
       est.maxBidOccupied > 0 ? t(lang, 'heroOccupied', { v: fmt.short(est.maxBidOccupied, lang, 2) }) : t(lang, 'heroOccupiedZero'))] : []),
+    ...(p.renovation > 0 ? [h('p', { 'data-reno-used': c.settings.renovationPerM2 }, renovationUsed(c))] : []),
     h('p', { class: 'lx-hero__conf' }, t(lang, `heroConf_${est.confidence}`, { e: est.valuation.err })),
   ];
 }
@@ -597,6 +623,16 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     section.node.querySelector('#lx-matricula')?.scrollIntoView({ block: 'start' });
   };
 
+  // One tap: the free copy, else the portal with the number and the office copied, else where to find them.
+  const registryButton = () => {
+    const copy = freeCopy(l, fmt.nowSaoPaulo().slice(0, 10));
+    const button = copy ? outside(copy.url, 'lx-btn lx-btn--solid', t(lang, 'reg_freeShort'))
+      : registryRequest(l).missing.length ? h('button', { type: 'button', class: 'lx-btn lx-btn--solid', click: goToRegistry }, t(lang, 'reg_order'))
+        : portal(l, c, 'lx-btn lx-btn--solid', 'reg_order');
+    button.dataset.registry = copy ? 'free' : button.tagName === 'A' ? 'portal' : 'missing';
+    return button;
+  };
+
   const paint = () => {
     numbers.replaceChildren(...hero(item, c));
     control.hidden = !c.estimate;
@@ -625,7 +661,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     h('div', { class: 'lx-sections' }, ...sections.map((s) => s.node)),
     h('div', { class: 'lx-detail__foot' },
       !!main && h('a', { class: 'lx-btn', href: main, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, t(lang, edital ? 'openEdital' : 'openListing')),
-      h('button', { type: 'button', class: 'lx-btn lx-btn--solid', 'data-registry': true, click: goToRegistry }, t(lang, 'reg_order'))),
+      registryButton()),
   );
   return {
     node,

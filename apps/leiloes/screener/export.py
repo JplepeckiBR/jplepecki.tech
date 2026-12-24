@@ -171,7 +171,10 @@ _DOCUMENT = {"edital": "edital_url", "matricula": "registry_url"}
 def _keep_unread(record: dict, old: dict, unread: set[tuple[str, str]], last: str, today: str, outdated: bool) -> None:
     """A document that could not be read today says nothing new: keep what it said before, if it is still the
     same file, this run got nothing for the field and it was read not too long ago. `kept` records when."""
-    for name, origin in old.get("origin", {}).items():
+    # The link first: the day of a copy is only kept beside the same link.
+    for name, origin in sorted(old.get("origin", {}).items(), key=lambda kv: kv[0] != "registry_url"):
+        if name == "registry_issued" and record.get("registry_url") != old.get("registry_url"):
+            continue
         if outdated and name == "debts":
             continue  # read under other rules, which may have said the opposite: who pays is never guessed
         link = _DOCUMENT.get(origin)
@@ -346,6 +349,7 @@ def write(out: Path, previous: Path, opened: list[dict], past: list[dict], statu
     for record in (*opened, *past):
         _check_city(record)
         _check_areas(record)
+        (record.get("geo") or {}).pop("door", None)  # only for the street photos, which drop it unless they failed
         record.pop("registry_office", None)  # always recomputed, so that a changed rule reaches old records
         if office := fields.registry_office(record.get("cartorio", ""), record.get("city", "")):
             record["registry_office"] = office

@@ -463,3 +463,17 @@ def test_the_two_registers_of_rio_are_compared(register):
 def test_bras_and_braz_are_one_name():
     assert geocode._spellings("rua braz cubas") == ["rua braz cubas", "rua bras cubas"]
     assert geocode._spellings("rua bras pina") == ["rua bras pina", "rua braz pina"]
+
+
+def test_a_failing_city_service_does_not_bring_back_a_known_contradiction(register, tmp_path):
+    def down(url):
+        raise ConnectionError
+    known, new = (at(f"Rua Gêmea, {n}", "Paciência", geo={"lat": -22.9029, "lon": -43.64, "precision": "numero", "source": "cnefe"})
+                  for n in (290, 280))
+    kept = {"porta" + geocode._address_key(known): {"asked": 0, "v": geocode.RIO_RULES, "door": [-22.92, -43.64]}}
+    for streets_known in (False, True):  # the list of streets fails, then only the doors do
+        city = geocode.CityMap(Json(down), tmp_path)
+        city._names = {"rua gemea": [["000001", "paciencia"]]} if streets_known else None
+        one = [dict(known), dict(new)]
+        geocode._compare(one, register, city, kept, 0, lambda: False)
+        assert [r["geo"]["precision"] for r in one] == ["bairro", "numero"] and len(kept) == 1

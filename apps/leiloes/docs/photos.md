@@ -10,8 +10,8 @@ Items 18, 21 and 24 of the brief. Started 24 Dec 2026.
 | Coordinates, photo checks, photos from other ads | done: PR 45, merged 24 Dec 2026 |
 | Street photos (Mapillary) | done: `street.py`; the token is set since 24 Dec 2026 |
 | Profile listings, and photos that do not vanish (item 21) | done: PR 61, merged 24 Dec 2026 |
-| Two pictures (item 24): street photo beside the ad's, more addresses placed | STATE_A |
-| Two pictures (item 24): card and property screen | STATE_B |
+| Two pictures (item 24): street photo beside the ad's, more addresses placed | done: PR 73 |
+| Two pictures (item 24): card and property screen | done: PR 72 |
 | Two pictures (item 24): coverage measured after the next refresh | to do: fill the table under "At least two pictures" |
 | Photos inside editais and laudos | tested, no usable pictures (below); kept on branch `leiloes/photos-documents` |
 
@@ -39,13 +39,26 @@ a web page in the photo's place proves nothing, so the link stays too. Verdicts 
 
 Target: a street-level view and an aerial view for every listing, on top of the ad's photos.
 
-COVERAGE_TABLE
+Listings by number of pictures, the aerial view included. The profile is the default one of Hoje: R$ 4 to 15 million, 15 high-end
+neighbourhoods, apartments, houses and land.
+
+| Data | Open listings | 2 or more | 1 | None | Profile | Profile, 2 or more |
+|---|---|---|---|---|---|---|
+| Before: refresh of 24 Dec 2026, 15:08 UTC | 5,646 | 3,435 (60.8%) | 2,196 | 15 | 8 | 6 |
+| Trial of this code on the same data, 24 Dec 2026, 22:20 UTC | 5,646 | 3,819 (67.6%) | 1,814 | 13 | 8 | 7 (87.5%) |
+| First refresh with this code | to measure | | | | | |
+
+- 108 of the 3,819 reach two only with a picture the ad marks as illustrative.
+- The street photo reaches 1,087 listings (175 "rua", 912 "rua (próximo)") with 429 pictures, 32 MB. Nearly all of them already
+  had the ad's photo and the aerial view, so it adds a third picture more often than a second one.
+- **1,810 of the 1,814 listings left with one picture have no usable position**: the ad names only the neighbourhood, or a number that no
+  register has. They show the ad's photo and, with an address, the map link. In the profile it is `b6811c509aa4`, Rua Redentor, whose ad and edital give no number.
 
 **The street photo** (`street.py`):
 
 - The camera must stand on the listing's own street: the nearest door to it in the IBGE register is on that street.
-- "rua" needs the exact door (not a position from Nominatim, which may be the road), a camera 4 to 40 m away, turned to the
-  door by at most 28 degrees (45 for a wide lens), and a phone compass that agrees with Mapillary's own reckoning. A car parked in
+- "rua" needs the exact door in both registers, the IBGE's and the city's (so only in Rio), at most 150 m apart, a camera 4 to 40 m away, turned to
+  both by at most 28 degrees (45 for a wide lens), and a phone compass that agrees with Mapillary's own reckoning. A car parked in
   front, or a building set back behind trees, can still hide the property.
 - Night pictures (outside 6 to 18 h, or too dark) and 360-degree ones are left out. The date is shown on the page.
 - The nearest and straightest wins; age counts a little. Most of what Mapillary has here is from 2021 and 2024.
@@ -146,9 +159,15 @@ index), the city of Rio's map of door numbers, then Nominatim (1 request every 1
   placed at the middle of its line, if no end is more than 250 m away ("rua").
 - (item 24) "Rua A (antiga Rua B)", "atual", "PAA 12622", "APTO", "QUADRA" are cut from the street's name, and the other name is tried too.
 
-**Item 24 raised the usable positions from 3,302 (58%) to GEO_NOW of the same 5,646 listings.** Check: for 119 addresses in Rio placed by
+**Item 24 raised the usable positions from 3,302 (58%) to 3,698 (65.5%) of the same 5,646 listings.** Check: for 119 addresses in Rio placed by
 the new rule for long streets from the IBGE register alone, the city's own doors were 15 m away in the middle case and never
-more than 150 m. REVIEW_LINE
+more than 150 m. An independent review
+checked all 72 newly placed addresses, found 6 wrong (20 listings) and one doubtful, and the rules below were added; the 6 are now right or withheld.
+
+- A street that has doors is not placed at its middle when none is near the number.
+- Where the city's own close numbers disagree, or its door is more than 150 m from the IBGE's, a listing gets no position.
+- A piece of a road from Nominatim is refused when the register's doors on it run more than 250 m away. This took positions from 19
+  listings that had them.
 
 What is still not placed, and why:
 
