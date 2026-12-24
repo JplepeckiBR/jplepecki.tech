@@ -9,7 +9,8 @@
 | | Accuracy fixes, legal warnings, two-phase sales | live since 24 Dec, 15:08 UTC (PRs 28, 47, 50, 52, 65) | this one |
 | 14 | Market value | live (PR 30) | redesign |
 | 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51, 58) | redesign |
-| 18, 21 | Photos and coordinates; photos on the profile listings | live (PRs 45, 57, 61); Mapillary waits for a token | photos |
+| 18, 21 | Photos and coordinates; photos on the profile listings | live (PRs 45, 57, 61) | photos |
+| 24 | At least two pictures per listing: Mapillary street photos, aerial view on the card, more addresses placed | merged 24 Dec (PRs 72, 73); shows after the next refresh, whose coverage is still to be recorded in `apps/leiloes/docs/photos.md` | photos |
 | 19 | Property facts (bathrooms, floor, year, fees) | live (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
 | 20 | Demo video filmed again on a profile listing | live at `/tools/leiloes/como-funciona/#video` (PR 67), filmed on the 15:08 UTC data; voice not judged by ear | facts |
 | 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
@@ -78,7 +79,6 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 - May we write to the sites that refuse us? Who and what to ask is in `apps/leiloes/docs/sources.md`; six of the nine that block GitHub share one platform.
 - Renovation now follows the buyer's answer (default R$ 2,000/m², item 22). A full, furnished renovation should also raise the resale price or the rent; the sum ignores that. By how much?
 - The page says "cabem no seu lance máximo", as the brief asks. After the check above, would "passam na primeira conta" be more honest?
-- Do you want street photos from Mapillary? It needs a free token saved as the secret `MAPILLARY_TOKEN`.
 - Please listen to the video before sharing it: the voice is synthetic and nobody has judged it by ear.
 - Do you have an RI Digital account to test one real order? Nothing after the login was tested.
 - There is no reference price for some cities and neighbourhoods, so those listings show no estimate. Do you know a source?
