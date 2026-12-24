@@ -1,23 +1,36 @@
-# Leilões Screener: addendum (started 23 Dec 2026, 19:25, unattended)
+# Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** merge the open `leiloes/add-*` branches in the order of the table, then continue with the first row that is not "live".
+**Next step if this stops:** merge the open `leiloes/add-*` pull requests in the order of the table, then continue with the first row that is not live.
 
-| # | Item | Before this run | State |
-|---|---|---|---|
-| 1 | Appraisal on every card | discount shown, appraisal only inside; 237 of 471 non-Caixa have one | in progress (`leiloes/add-data`) |
-| 2 | Matrícula: copy and one-tap request | number and cartório shown, no button | in progress (`leiloes/add-matricula`) |
-| 3 | Top picks and Flip rápido, with reasons | a flip preset existed, no Top picks, no reasons | in progress (`leiloes/add-engine`) |
-| 4 | Maximum bid | computed and shown inside, with a different formula; not on the card | in progress (`leiloes/add-engine`) |
-| 5, 9 | Sale-type icons, filters, legend | text and form filters only | in progress (`leiloes/add-icons`) |
-| 6 | Demo video | none | after 1–5 are live |
-| 7 | Everything on GitHub | v2 is merged | continuous |
-| 8 | Audit in PT and EN | none | last |
+| # | Item | State |
+|---|---|---|
+| 1 | Appraisal on every card | page in PR 21; more appraisals from the sources in `leiloes/add-data` |
+| 2 | Matrícula: copy buttons and one-tap request | PR 21 |
+| 3 | Top picks and Flip rápido, with reasons | PR 21 |
+| 4 | Maximum bid on the card, with the sum line by line | PR 21; street-level prices next, in `leiloes/add-estimate2` |
+| 5, 9 | Sale-type icons, icon filters, legend | PR 21 |
+| 6 | Demo video | next, once 1–5 are live |
+| 7 | Everything on GitHub | continuous |
+| 8 | Audit in Portuguese and English | last |
 
-## Decisions (addendum)
+## Decisions
 
-- The two return formulas are unified on the one asked for: the red-flag premium is now added to the monthly hurdle, not to the total.
-- An auction whose page does not say judicial or extrajudicial gets the "?" icon. It is not guessed.
-- The refresh of 23 Dec was started by hand in another session. The first scheduled run is due at 08:40 UTC on 24 Dec.
+- The red-flag premium is added to the monthly hurdle (0.2 points per flag), not to the total.
+- Top picks is strict: the minimum bid must fit under the maximum bid, with medium or high confidence. Few properties pass (5 on 23 Dec). The assumptions were not loosened to make the list longer.
+- Flip rápido asks for a 30% margin to market value and an estimate that does not lose money. It can still be above the maximum bid, and the card says so.
+- "Alto padrão" stays the first view.
+- An auction whose page does not say judicial or extrajudicial gets the "?" icon.
+- Closed cards never write the sale type, so rounds read "1ª data" and a court's appraisal reads "Avaliação do processo".
+
+## Corrections to what we assumed
+
+- Viewing a matrícula costs about R$ 52 in Rio city in 2026, not R$ 20–30. A certificate costs about R$ 194. The table changes on 1 January.
+- The registries' portal cannot be pre-filled by a link and needs an account, so the page offers copy buttons first.
+
+## Questions for JP
+
+- Renovation at R$ 1,200/m² decides most results: at R$ 800 Top picks goes from 5 to 24, at R$ 600 to 59. What do a simple and a full renovation really cost?
+- Do you have an RI Digital account to test one real order? Nothing after the login was tested.
 
 ---
 
