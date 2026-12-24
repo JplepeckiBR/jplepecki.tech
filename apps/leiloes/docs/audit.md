@@ -258,7 +258,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | A São Conrado flat was filed under Gávea because of its street's name | Same reading | fixed |
 | Seizing a share and selling a share were confused | Independent reviewer | fixed |
 | The neighbourhood filter ignored the city: a "Flamengo" in Maricá counted as Rio | Review of the screens | fixed |
-| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | fixed with four times a day; not yet seen working |
+| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | four times a day, and the hourly site build asks too; not yet seen working |
 | Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
 | One property that looks repeated (Av. Rio Branco 142, same price to the cent) and 3 pairs with the same matrícula, still to be checked | Searching for equal address, price and matrícula | open |
 

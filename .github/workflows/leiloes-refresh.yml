@@ -3,14 +3,20 @@ name: Refresh leilões data
 # Scrapes every source, commits the data files to the branch `leiloes-data` and redeploys the site.
 on:
   schedule:
-    # GitHub starts scheduled runs late or drops them (24 Dec 2026: 08:40 never ran), so there are four chances
-    # a day. The job "due" skips a run when the data is less than 12 hours old, or when a run failed in the last
-    # 5 hours: a failure that lasts must not read every source again and again.
+    # GitHub starts scheduled runs late or drops them (24 Dec 2026: none of these had run by itself), so
+    # deploy.yml also asks for a refresh on each of its scheduled runs, with only_if_due. For those and for the
+    # times below, the job "due" skips the refresh when the data is less than 12 hours old, or when a run failed
+    # in the last 5 hours: a failure that lasts must not read every source again and again.
     - cron: '40 8 * * *' # 05:40 in São Paulo
     - cron: '10 11 * * *'
     - cron: '50 13 * * *'
     - cron: '20 17 * * *'
   workflow_dispatch:
+    inputs:
+      only_if_due:
+        description: Refresh only if due (old data, no recent failure). Leave off to refresh now.
+        type: boolean
+        default: false
 
 permissions:
   contents: write # push to leiloes-data
@@ -31,8 +37,9 @@ jobs:
         id: age
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY_IF_DUE: ${{ inputs.only_if_due }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit; fi
+          if [ "$GITHUB_EVENT_NAME" != schedule ] && [ "$ONLY_IF_DUE" != true ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit; fi
           # If the age can't be read, refresh: an extra run is better than old data.
           last=$(gh api "repos/$GITHUB_REPOSITORY/commits/leiloes-data" --jq .commit.committer.date) || last=1970-01-01
           hours=$(( ($(date +%s) - $(date -d "$last" +%s)) / 3600 ))
