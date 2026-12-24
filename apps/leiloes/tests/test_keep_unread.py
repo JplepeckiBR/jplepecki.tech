@@ -45,3 +45,11 @@ def test_enrich_names_the_documents_it_could_not_read(tmp_path):
     assert documents.enrich([bad, good], client, tmp_path) == {("https://example.com/bad", bad.url)}
     # still unread on the next run, when the failure is remembered and not retried
     assert documents.enrich([bad, good], client, tmp_path) == {("https://example.com/bad", bad.url)}
+
+
+def test_a_record_that_joins_two_keeps_the_older_id():
+    old = [{"id": "new0", "first_seen": "2027-01-02", "sources": [{"name": "A", "url": "https://a.example/1"}]},
+           {"id": "old0", "first_seen": "2027-01-01", "sources": [{"name": "B", "url": "https://b.example/2"}]}]
+    record = {"sources": old[0]["sources"] + old[1]["sources"]}
+    export.identify([record], old, "2027-01-03")
+    assert record["id"] == "old0"

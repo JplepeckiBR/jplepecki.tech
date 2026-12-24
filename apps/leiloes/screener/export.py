@@ -91,13 +91,15 @@ def identify(records: list[dict], previous: list[dict], today: str) -> dict[str,
     for old in previous:
         for key in _keys(old, shared):
             index.setdefault(key, []).append(old)
+    by_first_seen = {old["id"]: old.get("first_seen", today) for old in previous}
     scores = []
     for i, record in enumerate(records):
         hits = Counter(old["id"] for key in _keys(record, shared) for old in index.get(key, []))
-        scores += [(-n, i, old_id) for old_id, n in hits.items()]
+        # Where two earlier records are now one, the older id stays: it is the one people have saved.
+        scores += [(by_first_seen[old_id], -n, i, old_id) for old_id, n in hits.items()]
     by_id = {old["id"]: old for old in previous}
     found, taken, done = {}, set(by_id), set()
-    for _, i, old_id in sorted(scores):
+    for _, _, i, old_id in sorted(scores):
         if i not in done and old_id not in found:
             done.add(i)
             old = by_id[old_id]

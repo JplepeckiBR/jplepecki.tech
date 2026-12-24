@@ -260,12 +260,55 @@ def _twins(a: Item, b: Item) -> bool:
     return _same_address_unit(a, b) and a.units == b.units and _same_area(a, b, 0.001)
 
 
+def _letters(x: Listing) -> dict[str, str]:
+    """"Loja B", "Sala A": the units that a letter alone names."""
+    where = _plain(f"{x.address} | {x.complement}")
+    return dict(re.findall(r"\b(loja|sala|apto|apartamento|casa|bloco)\s+([a-h])\b(?!\s*\d)", where))
+
+
+def _units_agree(a: Item, b: Item) -> bool:
+    """No unit both name differently; "207-B" at one broker is "207" at another."""
+    for k in a.units.keys() & b.units.keys():
+        p, q = sorted((a.units[k], b.units[k]), key=len)
+        if p != q and not re.fullmatch(rf"{re.escape(p)}[a-z]", q):
+            return False
+    p, q = _letters(a.x), _letters(b.x)
+    return all(p[k] == q[k] for k in p.keys() & q.keys())
+
+
+def _same_direct_sale(a: Item, b: Item) -> str:
+    """One direct sale offered by two brokers, each with its own closing day: the same city and the same price
+    to the cent, and either the same matrícula ("matricula") or the same street, number and unit ("address")."""
+    if a.source == b.source or not (a.x.direct_sale or b.x.direct_sale) or a.x.share != b.x.share:
+        return ""
+    if not a.city or a.city != b.city or not _units_agree(a, b):
+        return ""
+    if not {a.x.price_1, a.x.price_2} - {None} & {b.x.price_1, b.x.price_2}:
+        return ""
+    if len(a.case) == len(b.case) == 20 and a.case != b.case:
+        return ""
+    if "garagem" in (a.x.kind, b.x.kind) and a.x.kind != b.x.kind:
+        return ""
+    if a.office and b.office and a.office != b.office:
+        return ""
+    if a.street and b.street and (not _same_street(a, b) or a.number and b.number and a.number != b.number):
+        return ""
+    if a.matricula and b.matricula:
+        return "matricula" if a.matricula == b.matricula else ""
+    if not (a.number and a.number == b.number and _same_street(a, b) and a.units == b.units):
+        return ""
+    # A bank's list holds many equal units: there only a price with cents is telling.
+    if (a.catalogue or b.catalogue) and all(p == int(p) for p in (a.x.price_1, b.x.price_1) if p):
+        return ""
+    return "address"
+
+
 def hard_conflict(a: Item, b: Item) -> bool:
     """These cannot be one property."""
     # The bank numbers each property once, which settles it whatever the two ads say.
     if a.ref and b.ref:
         return a.ref != b.ref
-    if _twins(a, b):
+    if _twins(a, b) or _same_direct_sale(a, b) == "matricula":
         return False
     # Notices and aggregators republish one lot with corrections, so this is only for a seller's own pages.
     if not a.rank and not b.rank and a.source == b.source and a.x.url.split("#")[0] != b.x.url.split("#")[0]:
@@ -350,7 +393,7 @@ def match(a: Item, b: Item) -> int:
         return 0
     if a.ref and a.ref == b.ref:
         return 4
-    if _twins(a, b):
+    if _twins(a, b) or _same_direct_sale(a, b) == "matricula":
         return 3
     if a.x.url == b.x.url:
         if a.source != b.source:
@@ -366,6 +409,8 @@ def match(a: Item, b: Item) -> int:
         return 0
     if soft_conflict(a, b):
         return 0
+    if _same_direct_sale(a, b):
+        return 1
     unit_equal = _unit_equal(a, b)
     area = _same_area(a, b)
     appraisal = _same(a.x.appraisal, b.x.appraisal)

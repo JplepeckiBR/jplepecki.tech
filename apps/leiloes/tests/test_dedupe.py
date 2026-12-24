@@ -402,3 +402,45 @@ def test_of_ads_for_the_very_same_sale_the_one_with_the_valuation_is_shown():
     [record], _ = dedupe([listing("Silas e Antunes", "Rua das Amostras, 740", **terms),
                           listing("Sindicato", "Rua das Amostras, 740", appraisal=130_000, **terms)], NOW)
     assert record["appraisal"] == 130_000 and record["sources"][0]["name"] == "Sindicato"
+
+
+def _broker(source, number="1", **kw):
+    return listing(source, "Rua das Amostras, 134", city="Rio de Janeiro", kind="comercial", **kw)
+
+
+def _pgfn(**kw):
+    return _broker("Leiloeiro Público", direct_sale=1, price_1=27_500.5, date_1="2026-12-28", **kw)
+
+
+def _other(**kw):
+    return _broker("Rafael Coutinho", price_1=55_001, price_2=27_500.5, date_1="2027-01-04 08:00",
+                   date_2="2027-02-04 08:00", **kw)
+
+
+def test_one_direct_sale_at_two_brokers_is_one_record_with_both_deadlines():
+    [record], _ = dedupe([_pgfn(complement="Sala 1322"), _other(complement="Sala 1322")], NOW)
+    assert sorted(s["date_1"] for s in record["sources"]) == ["2026-12-28", "2027-01-04 08:00"]
+    assert "data_divergente" in record["flags"]
+
+
+def test_the_matricula_and_price_join_direct_sales_whose_areas_or_unit_letters_differ():
+    a = _pgfn(complement="Loja 207-B", matricula="269064", area_total=480)
+    b = _other(complement="Loja 207", matricula="269064", area_total=841)
+    assert len(dedupe([a, b], NOW)[0]) == 1
+
+
+@pytest.mark.parametrize("one, two", [
+    ({"complement": "Loja 313"}, {"complement": "Loja 314", "matricula": "12814"}),
+    ({"complement": "Loja A"}, {"complement": "Loja B"}),
+    ({"complement": "Sala 1322"}, {}),
+    ({"matricula": "1"}, {"matricula": "2"}),
+    ({"case_number": "0101631-25.2017.5.01.0038"}, {"case_number": "0100513-88.2023.5.01.0010"}),
+])
+def test_direct_sales_stay_apart_without_the_same_unit_matricula_and_case(one, two):
+    assert len(dedupe([_pgfn(**one), _other(**two)], NOW)[0]) == 2
+
+
+def test_a_cent_apart_is_another_sale():
+    a, b = _pgfn(complement="Sala 1"), _other(complement="Sala 1")
+    b.price_2 = 27_500.51
+    assert len(dedupe([a, b], NOW)[0]) == 2
