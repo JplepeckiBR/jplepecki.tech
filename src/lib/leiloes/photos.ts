@@ -114,10 +114,10 @@ export type Part = string | { text: string; href: string };
 const MAPILLARY_LICENCE = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const OSM_COPYRIGHT = 'https://www.openstreetmap.org/copyright';
 
-function streetCredit(url: string, lang: Lang): Part[] {
+function streetCredit(url: string, author: string | undefined, lang: Lang): Part[] {
   const id = /\/mapillary-(\d+)\.jpg$/.exec(url)?.[1];
-  return [lang === 'pt' ? 'Foto da rua: ' : 'Street photo: ',
-    id ? { text: 'Mapillary', href: `https://www.mapillary.com/app/?pKey=${id}` } : 'Mapillary', ', ', { text: 'CC BY-SA 4.0', href: MAPILLARY_LICENCE }];
+  return [lang === 'pt' ? 'Foto da rua: ' : 'Street photo: ', ...(author ? [`${author} / `] : []),
+    id ? { text: 'Mapillary', href: `https://www.mapillary.com/app/?pKey=${id}` } : 'Mapillary', ', ', { text: 'CC BY-SA 4.0', href: MAPILLARY_LICENCE }, lang === 'pt' ? ', reduzida' : ', resized'];
 }
 
 /** The lines to write under the pictures being shown: whose they are, and whose the position is. */
@@ -128,7 +128,7 @@ export function credits(shown: string[], l: Listing, lang: Lang): Part[][] {
     aerial && [host(aerial) === CITY_HOST
       ? { pt: 'Imagem: Prefeitura do Rio / IPP, 2025', en: 'Image: Prefeitura do Rio / IPP, 2025' }[lang]
       : { pt: 'Imagem: Esri, Vantor, Earthstar Geographics e comunidade GIS', en: 'Image: Esri, Vantor, Earthstar Geographics and the GIS community' }[lang]],
-    ...shown.filter((url) => l.photo_sources?.[url] === 'rua').map((url) => streetCredit(url, lang)),
+    ...shown.filter((url) => l.photo_sources?.[url] === 'rua').map((url) => streetCredit(url, l.photo_authors?.[url], lang)),
     l.geo?.source === 'nominatim' && spot(l) && [lang === 'pt' ? 'Posição: ' : 'Position: ', { text: '© OpenStreetMap contributors', href: OSM_COPYRIGHT }],
   ].filter((line): line is Part[] => !!line);
 }

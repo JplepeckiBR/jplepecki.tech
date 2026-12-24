@@ -4,7 +4,7 @@
 3. the same property in another ad, open or finished ("outro_site"), then another unit's ad in the same building ("predio");
 5. an aerial view of the geocoded address ("aerea"): the page draws it from the record's "geo", so there is no link here.
 
-Stages 2 (images inside the edital) and 6 (street photos) are not built yet. Each record gets "photo", the stage of its first picture.
+Stage 6 (Mapillary's street photos) is in street.py. Stage 2, pictures inside editais, was tested and left out (docs/photos.md). Each record gets "photo", the stage of its first picture.
 What was checked is kept between runs in verdicts.json: only hashes, dates and verdicts, never a picture.
 """
 import hashlib
@@ -164,7 +164,8 @@ def _set(record: dict, photos: list[str]) -> None:
     """Write the photos, and drop what is said about photos that are gone."""
     for name, kept in (("photos", photos),
                        ("photos_illustrative", [u for u in record.get("photos_illustrative", []) if u in photos]),
-                       ("photo_sources", {u: s for u, s in record.get("photo_sources", {}).items() if u in photos})):
+                       ("photo_sources", {u: s for u, s in record.get("photo_sources", {}).items() if u in photos}),
+                       ("photo_authors", {u: s for u, s in record.get("photo_authors", {}).items() if u in photos})):
         if kept:
             record[name] = kept
         else:
@@ -245,16 +246,28 @@ def limit(folder: Path) -> float:
     return float(os.getenv("LEILOES_PHOTO_SECONDS") or SECONDS)
 
 
+def _stage(name: str, call) -> None:
+    """One stage failing leaves the others their turn."""
+    try:
+        call()
+    except Exception as e:
+        print(f"photos: {name}: {type(e).__name__}", flush=True)
+
+
 def attach(records: list[dict], past: list[dict], client, folder: Path, seconds: float | None = None) -> dict:
     """Fill photos, photo_sources and photo. Returns the counts for cobertura.json."""
+    from . import street  # it builds on this module
     checker = Checker(client, Path(folder) / "verdicts.json", time.monotonic() + (limit(folder) if seconds is None else seconds))
     for record in (*records, *past):  # a kept record brings what an earlier run lent it; that is worked out again
         lent = record.get("photo_sources", {})
-        _set(record, [u for u in record.get("photos", []) if lent.get(u) in (None, "edital") and link(u)])
+        _set(record, [u for u in record.get("photos", []) if u not in lent and link(u)])
         record.pop("photo", None)
     checker.forget({u for r in (*records, *past) for u in r.get("photos", [])})
     check_ads(records, checker)
+    files, token = Path(folder), os.getenv("MAPILLARY_TOKEN", "").strip()
     borrow(records, past, checker)
+    if token:
+        _stage("rua", lambda: street.from_the_street(records, client, files, checker.deadline, token))
     for record in records:
         record["photo"] = stage(record)
     checker.save()
