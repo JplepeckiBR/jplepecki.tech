@@ -759,7 +759,9 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             record[key] = True
 
     flags = [f for x in best for f in x.flags]
-    if dates_differ:
+    # A day proposals open is no deadline, yet another ad closing on another day still calls for a check.
+    opening = {x.opens for x in best if x.opens}
+    if dates_differ or any(x.date_1 and x.date_1[:10] not in opening for x in best if opening):
         flags.append("data_divergente")
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")

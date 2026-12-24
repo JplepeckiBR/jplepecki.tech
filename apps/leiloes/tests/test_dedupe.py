@@ -478,3 +478,10 @@ def test_modality_and_appraisal_come_from_the_same_sale_only():
                     price_1=100_000, date_1="2027-03-01 10:00", appraisal=200_000, modality="judicial")
     [record], _ = dedupe([lead, other], NOW)
     assert "appraisal" not in record and "modality" not in record
+
+
+def test_an_opening_day_at_one_broker_and_a_deadline_at_another_are_flagged():
+    a = _pgfn(complement="Sala 1")
+    b = _broker("Portella Leilões", complement="Sala 1", direct_sale=1, price_1=27_500.5, opens="2027-01-01")
+    [record], _ = dedupe([a, b], NOW)
+    assert "data_divergente" in record["flags"]
