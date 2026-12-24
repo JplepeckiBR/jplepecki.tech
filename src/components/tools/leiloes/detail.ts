@@ -418,7 +418,7 @@ function checkFirst(item: Item, c: DetailContext): HTMLElement[] {
   const direct = !!l.sale && l.sale !== 'leilao';
   const points = [
     ...(l.occupancy ? [] : ['check_occupancy'] as const), 'check_appeals', 'check_share', 'check_clause', 'check_debts',
-    ...(!direct && item.how === 'judicial' ? ['check_appraisal'] as const : []),
+    ...(!direct && item.how === 'judicial' && !l.flags?.includes('avaliacao_atualizada') ? ['check_appraisal'] as const : []),
   ] as const;
   return [h('h2', {}, t(lang, 'check_title')), h('p', {}, t(lang, 'check_text')), h('ul', {}, ...points.map((key) => h('li', {}, t(lang, key))))];
 }
@@ -441,7 +441,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
-  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...(l.flags ?? []).map((f) => flagText(f, lang))].filter((x): x is string => !!x);
+  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => flagText(f, lang))].filter((x): x is string => !!x);
 
   const save = round('save', t(lang, 'save'), () => paintSave(c.onSave()));
   const paintSave = (on: boolean) => {
