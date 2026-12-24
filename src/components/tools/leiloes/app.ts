@@ -308,8 +308,9 @@ function renderToday() {
         h('button', { type: 'button', class: 'lx-link', 'data-all': true, click: () => choose(n ? { ...search, room: true } : search) }, t(lang, 'seeAllShort'))),
       h('ul', { class: 'lx-list lx-list--cards' }, ...rows(top)),
     ] : []),
-    ...(r.elsewhere ? [h('button', { type: 'button', class: 'lx-link', 'data-elsewhere': r.elsewhere, click: () => choose(PRESETS.top) },
-      t(lang, r.elsewhere === 1 ? 'elsewhere_one' : 'elsewhere', { n: fmt.number(r.elsewhere, lang) }))] : []),
+    ...(r.unpriced ? [h('p', { class: 'lx-meta', 'data-unpriced': r.unpriced }, t(lang, r.unpriced === 1 ? 'unpriced_one' : 'unpriced', { n: r.unpriced }))] : []),
+    ...(r.statewide > n ? [h('button', { type: 'button', class: 'lx-link', 'data-statewide': r.statewide, click: () => choose(PRESETS.top) },
+      t(lang, r.statewide === 1 ? 'statewide_one' : 'statewide', { n: fmt.number(r.statewide, lang) }))] : []),
     ...(read(STORE.hint, false) ? [] : [hint()]),
     ...(next ? [h('a', { class: 'lx-next', href: `#${next.listing.id}`, click: (event) => { event.preventDefault(); openListing(next.listing.id); } },
       h('span', {}, t(lang, 'nextAuction')),
@@ -348,7 +349,7 @@ function renderRecap() {
     h('p', { class: 'lx-lead' }, recapLead(r, lang)),
     ...(r.best.length ? [h('p', { class: 'lx-lead' }, t(lang, 'firstPass'))] : []),
     profileLine(),
-    r.best.length ? part('best', r.best, '') : part('closest', r.closest.slice(0, 3), t(lang, 'recap_noneBest')),
+    r.best.length ? part('best', r.best, '') : part('closest', r.closest.slice(0, 3), t(lang, r.followed ? 'recap_nonePriced' : 'recap_noneBest')),
     part('new', r.fresh ?? [], t(lang, r.fresh ? 'recap_noneNew' : 'recap_noHistory')),
     part('changes', r.changes.map((c) => c.item), t(lang, history_ && history_.since < dataDay() ? 'recap_noneChanges' : 'recap_noHistory'), (item) => change.get(item)),
     part('next', r.next, t(lang, 'recap_noneNext'), (item) => nextNote(item, lang)),
@@ -802,21 +803,30 @@ const SETTING_ORDER: Exclude<keyof Settings, 'renovationPerM2'>[] = [
   'evictionMonths', 'unknownDebts', 'annualIptu', 'condoPerM2Month',
 ];
 const shownNumber = (value: number) => String(value).replace('.', lang === 'pt' ? ',' : '.');
-/** Typed values wait a moment before they count; a button pressed meanwhile cancels them. */
-const typed = new Map<keyof Settings, number>();
-const cancelTyped = (...keys: (keyof Settings)[]) => (keys.length ? keys : [...typed.keys()]).forEach((key) => clearTimeout(typed.get(key)));
+/** Typed values wait a moment before they count. A button pressed meanwhile cancels them; leaving, or changing the language, counts them first. */
+const typed = new Map<string, { timer: number; save: () => void }>();
+function later(key: string, save: () => void) {
+  cancelTyped(key);
+  typed.set(key, { save, timer: window.setTimeout(() => { typed.delete(key); save(); }, 300) });
+}
+function cancelTyped(...keys: string[]) {
+  for (const key of keys.length ? keys : [...typed.keys()]) { clearTimeout(typed.get(key)?.timer); typed.delete(key); }
+}
+function countTyped() {
+  const waiting = [...typed.values()];
+  cancelTyped();
+  waiting.forEach(({ save }) => save());
+}
+addEventListener('pagehide', countTyped);
 
 function settingInput(key: keyof Settings, after?: () => void): HTMLInputElement {
   const value = settings[key];
   const input = h('input', { name: key, inputmode: 'decimal', autocomplete: 'off', placeholder: key === 'itbi' ? t(lang, 'automatic') : shownNumber(DEFAULTS[key]!) });
   input.value = value === null ? '' : shownNumber(value);
-  input.addEventListener('input', () => {
-    cancelTyped(key);
-    typed.set(key, window.setTimeout(() => {
-      applySettings({ ...settings, [key]: parse(input.value) ?? DEFAULTS[key] });
-      after?.();
-    }, 300));
-  });
+  input.addEventListener('input', () => later(key, () => {
+    applySettings({ ...settings, [key]: parse(input.value) ?? DEFAULTS[key] });
+    after?.();
+  }));
   return input;
 }
 
@@ -847,24 +857,28 @@ function renderSettings() {
     }));
 }
 
-/** The range of the profile, typed in millions. Swapped ends are put in order. */
-let budgetTimer = 0;
+/** The range of the profile, typed in millions. An empty or unreadable end keeps its last value; swapped ends are put in order. */
 function renderBudget() {
   const MILLION = 1_000_000;
-  const input = (key: keyof Budget) => {
-    const node = h('input', { name: `budget_${key}`, inputmode: 'decimal', autocomplete: 'off', placeholder: shownNumber(BUDGET[key] / MILLION) });
-    node.value = shownNumber(budget[key] / MILLION);
-    return node;
-  };
+  const input = (key: keyof Budget) => h('input', { name: `budget_${key}`, inputmode: 'decimal', autocomplete: 'off', placeholder: shownNumber(BUDGET[key] / MILLION) });
   const [min, max] = [input('min'), input('max')];
+  const show = () => { min.value = shownNumber(budget.min / MILLION); max.value = shownNumber(budget.max / MILLION); };
   const save = () => {
-    const value = (node: HTMLInputElement, key: keyof Budget) => { const v = parse(node.value); return v === null ? BUDGET[key] : Math.round(v * MILLION); };
+    const value = (node: HTMLInputElement, key: keyof Budget) => { const v = parse(node.value); return v === null ? budget[key] : Math.round(v * MILLION); };
     const [low, high] = [value(min, 'min'), value(max, 'max')].sort((a, b) => a - b);
     applyBudget({ min: low, max: high });
   };
+  show();
   const field = (node: HTMLElement, key: 'min' | 'max') => h('label', { class: 'lx-field' }, h('span', {}, t(lang, `profile_${key}`)), node,
     h('small', {}, t(lang, 'set_default', { v: shownNumber(BUDGET[key] / MILLION) })));
-  for (const node of [min, max]) node.addEventListener('input', () => { clearTimeout(budgetTimer); budgetTimer = window.setTimeout(save, 300); });
+  for (const node of [min, max]) node.addEventListener('input', () => later('budget', save));
+  // Once the person is done with both, the fields show what is in force.
+  const done = (event: FocusEvent) => {
+    if ([min, max].includes(event.relatedTarget as HTMLInputElement)) return;
+    if (typed.has('budget')) { cancelTyped('budget'); save(); }
+    show();
+  };
+  for (const node of [min, max]) node.addEventListener('blur', done);
   $('[data-profile]').replaceChildren(field(min, 'min'), field(max, 'max'));
 }
 
@@ -885,7 +899,6 @@ for (const name of ['settings', 'profile']) $(`[data-${name}]`).addEventListener
 $('[data-reset]').addEventListener('click', () => {
   clearTimeout(holdTimer);
   cancelTyped();
-  clearTimeout(budgetTimer);
   budget = { ...BUDGET };
   write(STORE.budget, {});
   applySettings({ ...DEFAULTS });
@@ -931,6 +944,7 @@ root.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('click', (event) => { if (event.target === d) d.close(); });
 });
 root.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+  countTyped();
   lang = b.dataset.lang as Lang;
   write(STORE.lang, lang);
   applyLang();

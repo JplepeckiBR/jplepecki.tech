@@ -35,7 +35,7 @@ depois da próxima atualização dos dados, conferir no ar os valores de mercado
 - **Hoje e Resumo seguem um perfil de busca**: por padrão, lance mínimo de R$ 4 a 15 milhões, nos 15 bairros de alto padrão,
   apartamentos, casas e terrenos. A faixa muda em Ajustes e fica no aparelho. Entre os que cabem, com confiança média ou alta,
   vêm primeiro os desocupados, depois os que não dizem, depois os ocupados. Se nenhum cabe, a tela diz isso e mostra os mais
-  perto de caber. Os que cabem fora do perfil viram só um link. A busca "Melhores negócios" continua no estado todo.
+  perto de caber, só entre os que têm estimativa, e quantos ficaram sem. O que cabe no estado todo vira só um link. A busca "Melhores negócios" continua no estado todo.
 - "Top picks" virou "Melhores negócios" e "Flip rápido", "Revenda rápida". Os endereços (`?p=top`, `?p=flip`) não mudaram.
 - A ordem padrão é "Melhores primeiro", nunca o maior preço.
 - O preço da lista e a data ao lado são da mesma rodada. A tela do imóvel mostra também a outra data e o preço dela.

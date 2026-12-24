@@ -64,7 +64,7 @@ test('the recap: new, changed, next, best', () => {
   assert.deepEqual(day.changes.map((c) => [c.item.listing.id, c.change.kind]), [['old', 'preco']]);
   assert.deepEqual(ids(day.next), ['soon']);
   assert.ok(ids(day.best).includes('old') && !ids(day.best).includes('soon') && !ids(day.best).includes('elsewhere'));
-  assert.equal(day.elsewhere, 1, 'fits, in a neighbourhood outside the profile');
+  assert.equal(day.statewide, day.best.length + 1, 'one more, in a neighbourhood outside the profile');
   const week = recap(items, file, ctx, '2027-01-10', NOW, 'semana', ANY);
   assert.deepEqual(ids(week.fresh), ['today', 'week']);
   assert.equal(week.changes.length, 2, 'one line a listing, the latest change');
@@ -127,11 +127,12 @@ test('the recap keeps to the profile: range, place and kind; vacant first; the c
   const r = run(all);
   assert.deepEqual(r.best.map((i) => i.listing.id), ['vacant', 'silent'], 'vacant first, though the other leaves more');
   assert.equal(r.followed, 3);
-  assert.equal(r.elsewhere, 3);
+  assert.deepEqual([r.statewide, r.unpriced], [5, 0]);
   assert.deepEqual(r.closest, []);
   assert.deepEqual(run(all, { min: 0, max: 3.8 * M }).best.map((i) => i.listing.id), ['cheap']);
 
   const none = run([at('dear', 14 * M), at('rough', 5 * M, { flags: ['area_divergente'] }), at('blind', 6 * M, { market: undefined }), at('less', 11 * M)]);
-  assert.deepEqual([none.best.length, none.closest.map((i) => i.listing.id)], [0, ['less', 'dear', 'rough', 'blind']]);
-  assert.match(recapText(none, ctx, 'pt', ''), /Nenhum imóvel do seu perfil[\s\S]*Mais perto de caber[\s\S]*#less/);
+  assert.deepEqual([none.best.length, none.closest.map((i) => i.listing.id)], [0, ['less', 'dear', 'rough']]);
+  assert.equal(none.unpriced, 1, 'the one with no estimate is counted, not ranked');
+  assert.match(recapText(none, ctx, 'pt', ''), /Nenhum imóvel do seu perfil[\s\S]*1 do perfil não tem estimativa[\s\S]*Mais perto de caber[\s\S]*#less/);
 });

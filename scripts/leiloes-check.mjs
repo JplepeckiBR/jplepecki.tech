@@ -199,11 +199,25 @@ step('the profile: Hoje keeps to the default range, and Ajustes changes it live 
   const ids = () => page.locator('[data-hoje] .lx-list > li').evaluateAll((all) => all.map((li) => li.dataset.id));
   assert.match(await page.locator('[data-hoje]').innerText(), /R\$\s?4,0 mi a R\$\s?15,0 mi/);
   assert.deepEqual(await ids(), ['aaaaaaaaaaaa'], 'the cheap one that fits is outside the range');
-  assert.equal(await page.locator('[data-elsewhere]').getAttribute('data-elsewhere'), '1');
+  assert.equal(await page.locator('[data-statewide]').getAttribute('data-statewide'), '1');
   await page.locator('[data-profile-line]').click();
   await page.locator('[name="budget_max"]').fill('1');
   await page.locator('[name="budget_min"]').fill('3,5');
   await page.waitForFunction(() => /"min":1000000,"max":3500000/.test(localStorage.getItem('leiloes.v2.perfil')));
+  await page.locator('[name="budget_min"]').blur();
+  assert.deepEqual([await page.locator('[name="budget_min"]').inputValue(), await page.locator('[name="budget_max"]').inputValue()], ['1', '3,5'], 'the fields show what is in force');
+  const range = () => page.evaluate(() => JSON.parse(localStorage.getItem('leiloes.v2.perfil')));
+  for (const wrong of ['', 'abc', '-3']) {
+    await page.locator('[name="budget_min"]').fill(wrong);
+    await page.locator('[name="budget_min"]').blur();
+    assert.deepEqual(await range(), { min: 1000000, max: 3500000 }, `"${wrong}" keeps the last value`);
+    assert.equal(await page.locator('[name="budget_min"]').inputValue(), '1');
+  }
+  await page.evaluate(() => { const el = document.querySelector('[name="budget_max"]'); el.value = '3,250'; el.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-lang="en"]').click(); });
+  assert.deepEqual(await range(), { min: 1000000, max: 3250000 }, 'read in the language it was typed in');
+  assert.equal(await page.locator('[name="budget_max"]').inputValue(), '3.25');
+  await page.evaluate(() => { const el = document.querySelector('[name="registry"]'); el.value = '1.125'; el.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-lang="pt"]').click(); });
+  assert.equal(await page.locator('[name="registry"]').inputValue(), '1,125', 'the other settings too');
   await page.locator('[data-nav="hoje"]').click();
   assert.deepEqual(await ids(), ['cheap0000000'], 'swapped ends are put in order');
   await page.locator('[data-hoje] [data-all]').click();
@@ -215,6 +229,10 @@ step('the profile: Hoje keeps to the default range, and Ajustes changes it live 
   await page.locator('[data-nav="hoje"]').click();
   assert.deepEqual(await ids(), ['aaaaaaaaaaaa']);
   await page.context().close();
+  const blind = await visit({ ...HOME, budget: null, listings: [one({ price: 14000000, rounds: undefined }), flat('blind0000000', { price: 6000000, rounds: undefined })] });
+  assert.equal(await blind.locator('[data-hoje] .lx-list > li').count(), 1, 'nothing to rank the other by');
+  assert.equal(await blind.locator('[data-unpriced]').getAttribute('data-unpriced'), '1');
+  await blind.context().close();
   const empty = await visit({ ...HOME, budget: null, listings: [cheap] });
   assert.match(await empty.locator('[data-hoje] h1').innerText(), /não há nenhum imóvel aberto no seu perfil/);
   await healthy(empty, 'Hoje with an empty profile');

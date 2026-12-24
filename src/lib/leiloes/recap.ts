@@ -43,10 +43,12 @@ export interface Recap {
   soonest?: Item;
   /** Within the profile: the minimum fits under the maximum bid, medium or high confidence. Stated occupied ones last. */
   best: Item[];
-  /** Within the profile, when `best` is empty: the smallest excess over the maximum bid first, those without an estimate last. */
+  /** Within the profile, when `best` is empty: those with an estimate, the smallest excess over the maximum bid first. */
   closest: Item[];
-  /** How many fit in the whole state, outside the profile. */
-  elsewhere: number;
+  /** In the profile, but with no estimate to judge them by. */
+  unpriced: number;
+  /** How many fit in the whole state, inside the profile or not. */
+  statewide: number;
   /** Open listings in the profile. */
   followed: number;
 }
@@ -85,11 +87,11 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
   // The sort is stable: vacant, then not stated, then occupied, each group with the best return for the risk first.
   const lived = (i: Item) => (i.listing.occupancy === 'livre' ? 0 : i.listing.occupancy ? 2 : 1);
   const best = applyFilters([...open], { ...profile, room: true }, ctx).matches.sort((a, b) => lived(a) - lived(b));
-  const inside = new Set(best);
-  const elsewhere = applyFilters([...open], PRESETS.top, ctx).matches.filter((i) => !inside.has(i)).length;
+  const statewide = applyFilters([...open], PRESETS.top, ctx).matches.length;
   // Distance first, then who lives there. A rough value that seems to fit comes after the ones known to be over.
-  const gap = (i: Item) => { const est = ctx.estimate(i, null); return !est ? 2e6 : (est.room >= 0 ? 1e6 : 0) - est.room / i.listing.price!; };
-  const closest = best.length ? [] : [...mine].sort((a, b) => gap(a) - gap(b) || lived(a) - lived(b));
+  const gap = (i: Item) => { const { room } = ctx.estimate(i, null)!; return (room >= 0 ? 1e6 : 0) - room / i.listing.price!; };
+  const priced = [...mine].filter((i) => ctx.estimate(i, null));
+  const closest = best.length ? [] : priced.sort((a, b) => gap(a) - gap(b) || lived(a) - lived(b));
   return {
     period,
     today: dataDay,
@@ -104,7 +106,8 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     soonest: dated[0],
     best,
     closest,
-    elsewhere,
+    unpriced: mine.size - priced.length,
+    statewide,
     followed: mine.size,
   };
 }
@@ -167,6 +170,7 @@ export function recapLead(r: Recap, lang: Lang): string {
   const n = (count: number, key: string) => t(lang, (count === 1 ? `${key}_one` : key) as Parameters<typeof t>[1], { n: number(count, lang) });
   return [
     r.best.length ? n(r.best.length, 'lead_best') : t(lang, 'lead_bestNone'),
+    r.unpriced > 0 && n(r.unpriced, 'unpriced'),
     vacantNote(r.bestVacant, r.best.length, lang),
     r.fresh && (r.fresh.length ? n(r.fresh.length, r.period === 'dia' ? 'lead_newDay' : 'lead_newWeek') : t(lang, r.period === 'dia' ? 'lead_newDayNone' : 'lead_newWeekNone')),
     r.changes.length > 0 && n(r.changes.length, 'lead_changes'),
