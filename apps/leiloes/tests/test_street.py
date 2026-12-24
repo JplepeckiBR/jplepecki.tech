@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import random
 import time
 
@@ -60,13 +61,16 @@ def where(metres_south):
 
 
 def test_the_camera_must_face_the_door():
-    def best(*images, exact=True, **more):
-        found = street.rank(list(images), DOOR, exact, **more)
+    def best(*images, exact=True, second=DOOR, **more):
+        found = street.rank(list(images), DOOR, exact, second=second, **more)
         return [(i["id"], label) for i, label in found]
     facing, away = image(1, where(15), DOOR[1], 5), image(2, where(15), DOOR[1], 180)
     assert best(facing, away, image(3, where(120), DOOR[1], 0), image(4, where(15), DOOR[1], 0, is_pano=True)) == [("1", "rua")]
     assert best(facing, exact=False) == [("1", "rua_proxima")]  # a position that is not the door proves no building
     assert best(facing, same_street=lambda camera: False) == [] == best()
+    # The other register puts the door behind the camera, or does not have it.
+    assert best(facing, second=(where(30), DOOR[1])) == best(facing, second=None) == [("1", "rua_proxima")]
+    assert best(image(9, where(5), DOOR[1], 90), facing, second=None)[0][0] == "1"  # facing the known door still comes first
     # From 45 m, or half turned: the same street, no more.
     assert best(image(5, where(45), DOOR[1], 0), image(6, where(15), DOOR[1], 70)) == [("5", "rua_proxima"), ("6", "rua_proxima")]
     # The phone's compass and Mapillary's reckoning disagree on where it looks.
@@ -104,7 +108,7 @@ def anywhere(monkeypatch):
 
 def test_street_photos_come_after_the_ads_and_are_copied_once(tmp_path, anywhere):
     web = Web(lambda url: jpeg(scene()) if "m.example" in url else {"data": [image(7, where(15), DOOR[1], 0)]})
-    geo = {"lat": DOOR[0], "lon": DOOR[1], "source": "cnefe", "precision": "numero"}
+    geo = {"lat": DOOR[0], "lon": DOOR[1], "source": "cnefe", "precision": "numero", "door": list(DOOR)}
     ad = "https://a.example/ad.jpg"
     for _ in range(2):
         records = [record(1, geo=geo), record(1, geo=geo, photos=[ad]), record(1, geo=geo | {"source": "nominatim", "lat": where(1)}),
@@ -193,3 +197,10 @@ def test_links_to_pictures_that_are_gone_leave_the_record(tmp_path):
     assert street.publish([r], tmp_path, tmp_path / "out") == 0
     assert r["photos"] == [own] and "photo_sources" not in r and r["photo"] == "anuncio"
     assert not (tmp_path / "out").exists()
+
+
+def test_without_the_index_no_picture_is_no_answer(tmp_path):
+    web = Web(lambda url: {"data": [image(7, where(15), DOOR[1], 0, captured_at=None)]})
+    r = record(1, geo={"lat": DOOR[0], "lon": DOOR[1], "precision": "numero", "source": "cnefe"})
+    street.from_the_street([r], web, tmp_path, soon(), "token")
+    assert "photos" not in r and json.loads((tmp_path / "mapillary.json").read_text()) == {}
