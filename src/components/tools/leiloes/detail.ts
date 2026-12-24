@@ -208,7 +208,11 @@ function type(item: Item, c: DetailContext): Value[] {
 }
 
 /** A flag in words. In a sale in phases the date shown is not always the earliest, so the text does not say which one holds. */
-const warning = (flag: string, item: Item, lang: Lang): string => (flag === 'data_divergente' && item.phase ? t(lang, 'phaseDatesDiffer') : flagText(flag, lang));
+const warning = (flag: string, item: Item, lang: Lang): string => {
+  if (flag !== 'data_divergente') return flagText(flag, lang);
+  // "The earliest one counts" only makes sense next to a date.
+  return item.phase ? t(lang, 'phaseDatesDiffer') : item.next ? flagText(flag, lang) : t(lang, 'datesDifferNone');
+};
 
 /** When a phase of a direct sale is on: "de 05/01/2027 até 07/01/2027". */
 function span({ start, date }: { start?: string; date?: string }, lang: Lang): string {
