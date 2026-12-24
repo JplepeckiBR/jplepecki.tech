@@ -388,6 +388,8 @@ function hero(item: Item, c: DetailContext): Node[] {
     verdictNode(v, lang),
     ...(rounds ? [rounds] : []),
     h('p', {}, t(lang, 'heroGoal', { h: fmt.percent(p.hurdleMonthPct, lang, 2), n: p.months }), p.evictionMonths > 0 && ` ${t(lang, 'heroEvict', { n: p.evictionMonths })}`),
+    ...(est.maxBidOccupied !== undefined ? [h('p', { 'data-occupied': Math.round(est.maxBidOccupied) },
+      est.maxBidOccupied > 0 ? t(lang, 'heroOccupied', { v: fmt.short(est.maxBidOccupied, lang, 2) }) : t(lang, 'heroOccupiedZero'))] : []),
     h('p', { class: 'lx-hero__conf' }, t(lang, `heroConf_${est.confidence}`, { e: est.valuation.err })),
   ];
 }

@@ -127,6 +127,13 @@ export function noEstimate(l: Listing, s: Settings): 'price' | 'area' | 'market'
 const NO_AUCTIONEER = ['venda_online', 'venda_direta'];
 
 export function estimate(listing: Listing, settings: Settings): Estimate | null {
+  const est = work(listing, settings);
+  // Most listings do not say whether anyone lives there, and an occupied one is worth much less to a buyer.
+  if (est && !listing.occupancy && est.room >= 0) est.maxBidOccupied = work({ ...listing, occupancy: 'ocupado' }, settings)?.maxBid;
+  return est;
+}
+
+function work(listing: Listing, settings: Settings): Estimate | null {
   const s = settings;
   const { price: bid, kind } = listing;
   const area = areaUsed(listing);

@@ -146,6 +146,8 @@ export interface Estimate {
   maxBid: number;
   maxBidParts: MaxBidParts;
   room: number; // maxBid − price
+  /** The maximum bid if someone lives there. Only when the listing does not say and the minimum fits. */
+  maxBidOccupied?: number;
   redFlags: string[];
   confidence: Confidence;
   confidenceReasons: string[];

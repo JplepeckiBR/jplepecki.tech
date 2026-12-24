@@ -493,6 +493,24 @@ step('a property says whose appraisal it is, and nothing when there is none', as
   await guess.context().close();
 });
 
+step('unknown occupancy: a listing that fits only if vacant is not green, and says the occupied maximum', async () => {
+  const at = (price, extra) => property(one({ price, rounds: [{ n: 1, date: '2099-01-10 11:00', min: price }], ...extra }));
+  const figure = async (page, name) => Number(await page.locator(`[data-${name}]`).getAttribute(`data-${name}`));
+  const mark = (page) => page.locator('.lx-hero .lx-verdict').getAttribute('data-state');
+  const cheap = await at(1000000, { occupancy: undefined });
+  const [max, occupied] = [await figure(cheap, 'max'), await figure(cheap, 'occupied')];
+  assert.ok(occupied > 1000000 && occupied < max);
+  assert.equal(await mark(cheap), 'room', 'fits even if occupied');
+  const between = Math.round((max + occupied) / 2);
+  const unknown = await at(between, { occupancy: undefined });
+  assert.equal(await mark(unknown), 'vacant');
+  assert.match(await unknown.locator('.lx-hero').innerText(), /cabe se vazio[\s\S]*Se estiver ocupado: até R\$/);
+  const vacant = await at(between);
+  assert.equal(await mark(vacant), 'room');
+  assert.equal(await vacant.locator('[data-occupied]').count(), 0, 'stated vacant');
+  await Promise.all([cheap, unknown, vacant].map((page) => page.context().close()));
+});
+
 step('one verdict a row, in words, and an uncertain one is never green', async () => {
   const ids = ['room00000000', 'near00000000', 'over00000000', 'weak00000000', 'none00000000'];
   const fits = await property(one({ rounds: undefined }));

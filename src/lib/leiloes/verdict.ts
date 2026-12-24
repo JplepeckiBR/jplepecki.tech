@@ -3,12 +3,12 @@ import { short, type Lang } from './format.ts';
 import { t } from './i18n.ts';
 import type { Estimate, Listing } from './types';
 
-/** 'room': fits. 'near': a little above. 'over': above. 'none': no estimate to judge by. */
-export type Mark = 'room' | 'near' | 'over' | 'none';
+/** 'room': fits. 'vacant': fits only if nobody lives there, which the listing does not say. 'near': a little above. 'over': above. 'none': no estimate to judge by. */
+export type Mark = 'room' | 'vacant' | 'near' | 'over' | 'none';
 
 export interface Verdict {
   mark: Mark;
-  /** Reais under (room) or above (near, over) the maximum bid. */
+  /** Reais under (room, vacant) or above (near, over) the maximum bid. */
   amount: number;
   /** The market value behind it is a rough guess: never drawn as good news. */
   weak: boolean;
@@ -20,14 +20,17 @@ export const NEAR = 0.1;
 export function verdict(l: Listing, est: Estimate | null): Verdict {
   if (!est || !l.price) return { mark: 'none', amount: 0, weak: false };
   const weak = est.confidence === 'baixa';
-  if (est.room >= 0) return { mark: 'room', amount: est.room, weak };
+  if (est.room >= 0) return { mark: est.maxBidOccupied !== undefined && est.maxBidOccupied < l.price ? 'vacant' : 'room', amount: est.room, weak };
   const amount = -est.room;
   return { mark: est.maxBid > 0 && amount <= NEAR * l.price ? 'near' : 'over', amount, weak };
 }
+
+/** Fits, at least if vacant. */
+export const fits = (v: Verdict): boolean => v.mark === 'room' || v.mark === 'vacant';
 
 export function verdictText(v: Verdict, lang: Lang): string {
   if (v.mark === 'none') return t(lang, 'v_none');
   const text = t(lang, `v_${v.mark}`, { v: short(v.amount, lang) });
   // Over the maximum on a rough value is still over; only good news needs the warning.
-  return v.weak && v.mark === 'room' ? t(lang, 'v_weak', { v: text }) : text;
+  return v.weak && fits(v) ? t(lang, 'v_weak', { v: text }) : text;
 }
