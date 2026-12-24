@@ -26,13 +26,13 @@ const CSS = [
 export const page = (body, script = '') =>
   `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>${CSS}</style><body>${body}<script>${script}</script></body></html>`;
 
-// A line never breaks between "R$" and its number.
-const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ /g, 'R$\u00a0');
+// A line never breaks inside "R$ 700 mil".
+export const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/R\$ ([\d.,]+)(?: (?=mi))?/g, (all, n) => `R$\u00a0${n}${all.endsWith(' ') ? '\u00a0' : ''}`);
 
 /** The two videos: their size, and where the phone's screen sits. Each has its own layout. */
 export const FORMATS = {
-  '16x9': { width: 1920, height: 1080, phone: { x: 1292, y: 40, w: 462, h: 1000 } },
-  '9x16': { width: 1080, height: 1920, phone: { x: 240, y: 626, w: 600, h: 1270 } },
+  '16x9': { width: 1920, height: 1080, phone: { x: 1240, y: 40, w: 557, h: 1000 } },
+  '9x16': { width: 1080, height: 1920, phone: { x: 190, y: 626, w: 700, h: 1256 } },
 };
 
 export const matHtml = () => page('<div class="mat"></div>');
@@ -42,19 +42,23 @@ export function bezelHtml(format) {
   const { width, height, phone: { x, y, w, h } } = FORMATS[format];
   const b = 16;
   return page(`<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-    <path fill="#0e1110" fill-rule="evenodd" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 66)} ${round(x, y, w, h, 50)}"/>
-    <path fill="none" stroke="#4a524e" stroke-width="2" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 66)}"/>
+    <path fill="#0e1110" fill-rule="evenodd" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 54)} ${round(x, y, w, h, 38)}"/>
+    <path fill="none" stroke="#4a524e" stroke-width="2" d="${round(x - b, y - b, w + 2 * b, h + 2 * b, 54)}"/>
   </svg>`);
 }
 const round = (x, y, w, h, r) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
 
 /** The caption beside (16:9) or above (9:16) the phone, with live figures while the slider moves. */
-export function caption(format, { kicker, text, readout }) {
+/** The end card shows what the voice says. */
+export const LAST_WORDS = 'Antes do lance, leia a matrícula e o edital, que traz as regras do leilão.';
+
+/** `moving`: the slider is between two periods, so the sentence about one of them makes way for the figures. */
+export function caption(format, { kicker, text, readout, moving }) {
   const tall = format === '9x16';
   const figures = readout ? `
     <div class="mono" style="font-size:${tall ? 30 : 34}px;margin-bottom:6px">venda em <b>${readout.months} meses</b> · lance máximo estimado</div>
-    <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:#1d5a3c">≈ ${escape(readout.maximum)}</div>
+    <div style="font-size:${tall ? 84 : 104}px;font-weight:600;line-height:1.1;color:${readout.level ? '#1c2320' : readout.short ? '#8f2d1f' : '#1d5a3c'}">≈ ${escape(readout.maximum)}</div>
     <div class="mono" style="font-size:${tall ? 28 : 30}px;margin:6px 0 ${tall ? 16 : 40}px">${readout.label} ${escape(readout.minimum)}</div>` : '';
   const size = tall ? (readout ? 44 : 56) : (readout ? 48 : 64);
   const box = tall ? 'left:50px;width:980px;top:300px;transform:translateY(-50%);padding:34px 50px 38px'
@@ -63,7 +67,7 @@ export function caption(format, { kicker, text, readout }) {
     <div class="paper" ${tall ? '' : 'data-beside'} style="${box}">
       <div class="mono" style="font-size:${tall ? 30 : 30}px;color:#1d5a3c;font-weight:600;margin-bottom:${tall ? 16 : 28}px">${escape(kicker)}</div>
       ${figures}
-      <div style="font-size:${size}px;line-height:1.22;font-weight:600;text-wrap:balance">${escape(text)}</div>
+      <div style="font-size:${size}px;line-height:1.22;font-weight:600;text-wrap:balance${moving ? ';visibility:hidden' : ''}">${escape(text)}</div>
     </div>
     ${tall ? '' : '<div class="mono" style="position:absolute;left:130px;bottom:46px;font-size:26px;color:#f4f3ee">jplepecki.tech/tools/leiloes</div>'}`);
 }
@@ -111,7 +115,7 @@ export function closeHtml(format, second) {
   return page(`<div class="mat"></div>
     <div class="paper" id="card" style="${box};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:52px">
       <div id="a" style="font-size:${tall ? 92 : 88}px;font-weight:600;line-height:1.15;text-wrap:balance">Estimativas não são garantia.</div>
-      <div id="b" style="font-size:${tall ? 62 : 60}px;line-height:1.3;text-wrap:balance">Leia o edital, que traz as regras do leilão, e a matrícula antes de dar um lance.</div>
+      <div id="b" style="font-size:${tall ? 62 : 60}px;line-height:1.3;text-wrap:balance">${LAST_WORDS}</div>
       <div style="width:260px;border-top:3px solid #c89b5c;margin-top:16px"></div>
       <div class="mono" id="c" style="font-size:${tall ? 44 : 54}px;font-weight:600;color:#1d5a3c;white-space:nowrap">jplepecki.tech/tools/leiloes</div>
     </div>`,

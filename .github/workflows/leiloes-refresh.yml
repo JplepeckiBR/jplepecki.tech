@@ -3,7 +3,13 @@ name: Refresh leilões data
 # Scrapes every source, commits the data files to the branch `leiloes-data` and redeploys the site.
 on:
   schedule:
+    # GitHub starts scheduled runs late or drops them (24 Dec 2026: 08:40 never ran), so there are four chances
+    # a day. The job "due" skips a run when the data is less than 12 hours old, or when a run failed in the last
+    # 5 hours: a failure that lasts must not read every source again and again.
     - cron: '40 8 * * *' # 05:40 in São Paulo
+    - cron: '10 11 * * *'
+    - cron: '50 13 * * *'
+    - cron: '20 17 * * *'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +21,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.age.outputs.run }}
+    steps:
+      - name: Is a refresh due?
+        id: age
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit; fi
+          # If the age can't be read, refresh: an extra run is better than old data.
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits/leiloes-data" --jq .commit.committer.date) || last=1970-01-01
+          hours=$(( ($(date +%s) - $(date -d "$last" +%s)) / 3600 ))
+          echo "The data is $hours hours old."
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/leiloes-refresh.yml/runs?status=completed&per_page=20" --jq '
+            [.workflow_runs[] | select(.conclusion != "success" and .conclusion != "skipped")
+             | select((now - (.created_at | fromdate)) < 5 * 3600)] | length') || failed=0
+          echo "Failed runs in the last 5 hours: $failed."
+          if [ "$hours" -ge 12 ] && [ "$failed" -eq 0 ]; then echo "run=true"; else echo "run=false"; fi >> "$GITHUB_OUTPUT"
+
   refresh:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -40,6 +70,24 @@ jobs:
           key: leiloes-documents-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: leiloes-documents-
 
+      # The IBGE's addresses as an index (200 MB). The key carries VERSION of geocode.py.
+      - name: Restore the address index
+        id: addresses
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/leiloes/data/cache/geo/cnefe
+          key: leiloes-cnefe-v1
+
+      # Answers of the geocoders and verdicts on photo links: hashes and coordinates, no addresses and no pictures.
+      - name: Restore the photo cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            apps/leiloes/data/cache/geo/*.json
+            apps/leiloes/data/cache/photos
+          key: leiloes-photos-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: leiloes-photos-
+
       - name: Check out the previous data
         run: |
           status=0
@@ -59,6 +107,9 @@ jobs:
         env: # the document cache makes later runs much shorter than this
           LEILOES_DOC_OCR_PAGES: 2000
           LEILOES_DOC_SECONDS: 9000
+          LEILOES_GEO_SECONDS: 900
+          LEILOES_PHOTO_SECONDS: 1800
+          LEILOES_RUN_SECONDS: 14400 # both stop by then, counted from the start: the data must still be published
         run: uv run --no-dev screener --saida "$RUNNER_TEMP/out" --anterior "$RUNNER_TEMP/data"
 
       - name: Drop old cache entries
@@ -71,6 +122,22 @@ jobs:
         with:
           path: apps/leiloes/data/cache/documents
           key: leiloes-documents-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save the address index
+        if: always() && steps.addresses.outputs.cache-hit != 'true' && hashFiles('apps/leiloes/data/cache/geo/cnefe/*.sqlite') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: apps/leiloes/data/cache/geo/cnefe
+          key: leiloes-cnefe-v1
+
+      - name: Save the photo cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            apps/leiloes/data/cache/geo/*.json
+            apps/leiloes/data/cache/photos
+          key: leiloes-photos-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Refuse to publish a collapsed list
         run: |

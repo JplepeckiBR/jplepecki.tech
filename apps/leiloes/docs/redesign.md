@@ -1,5 +1,8 @@
 # Valor de mercado, configurações e redesenho: andamento
 
+> **Próximo passo (24/12/2026):** depois da atualização conjunta dos dados (alertas, vendas em fases, fotos), conferir a
+> página no ar e refazer as imagens de "Como funciona" (`node scripts/leiloes-docs-shots.mjs`).
+
 **Próximo passo:** depois da próxima atualização dos dados, conferir no ar os valores de mercado novos.
 
 | Etapa | Situação |
@@ -38,7 +41,12 @@
 - "Top picks" virou "Melhores negócios" e "Flip rápido", "Revenda rápida". Os endereços (`?p=top`, `?p=flip`) não mudaram.
 - A ordem padrão é "Melhores primeiro", nunca o maior preço.
 - O preço da lista e a data ao lado são da mesma rodada. A tela do imóvel mostra também a outra data e o preço dela.
+- Venda direta em fases (Comprei) não é leilão: só vale o preço da fase de agora. A lista e o sinal usam esse preço; a tela do
+  imóvel diz quando cai, para quanto, e se caberia na fase seguinte. Um imóvel que só cabe na fase seguinte não conta como
+  "cabe hoje". Dados: `rounds[].date` é o fim da fase, `rounds[].start` a abertura, se publicada.
 - Campo vazio não aparece. Exceção: dívida que o anúncio não informa, porque muda o risco.
+- Um imóvel com alerta diz isso em vermelho na própria linha da lista ("atenção: …"): os dois piores e quantos mais há.
+  Estimativa fraca sozinha é comum (4 em cada 10 imóveis), então aparece em cinza, sem "atenção".
 - Tudo no Resumo é do perfil. Nada conta como
   novo antes de 24/12/2026, o dia seguinte ao começo dos dados.
 

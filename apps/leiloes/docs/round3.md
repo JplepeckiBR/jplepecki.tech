@@ -2,13 +2,26 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
-**Next step if this stops:** see the first row that is not done.
+**All three items are done.** The final video was recorded on the live site on 24 Dec 2026, 10:05 UTC, with the 06:59 data
+(88.4 s, 7.2 and 7.0 MB), after the neighbourhood filter learned to look at the city (PR 51). A reviewer who had not made it
+checked it twice. Nobody has judged the voice by ear.
+
+**The example is a 121 m² flat in Flamengo, not Barra as the brief asks.** No Barra listing that fits its maximum bid survived a
+full reading of its court notice. This one's notice was read on 24 Dec: whole flat, empty according to the doorman, debts paid
+from the price, appraised in July 2026. It is shown as an example of the calculation, not as a good deal: at 24 months the
+maximum (R$ 554,906) is practically the minimum of the second date (R$ 555,000); 36 months gives R$ 444,044, 12 months R$ 678,398.
+To record again: `source /home/joaol/work/tools/env.sh && node apps/leiloes/media/make-video.mjs --voice faber --listing e0e6640b9bae`,
+and copy `leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into `apps/leiloes/media/`
+(the site does not build without them).
+Ruled out: `df853eecf536` (2022 appraisal will be updated; perhaps only rights to the flat are seized), `3cb8777d1b85`
+(seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out), `284ca9c4b6f0` (perhaps occupied),
+`31bc62ed59e5` (another court auctioned it in December, result unknown; it has residents and no photo).
 
 | # | Item | State |
 |---|---|---|
-| 11 | Photos with their source written on them | built, in the pull request of `leiloes/round3-photos`; live after the next data refresh |
-| 10 | Sites whose rules name only AI crawlers | built, in the same pull request |
-| 12 | Final video | waits for the photos to be live, and for the recording script from the other session (`leiloes/add-video`) |
+| 11 | Photos with their source written on them | live (PR 25) |
+| 10 | Sites whose rules name only AI crawlers | live (PR 25) |
+| 12 | Final video | recorded and reviewed; published with the PR of `leiloes/round3-video` |
 
 ## Photos
 
@@ -20,11 +33,15 @@ Open listings with a photo link, on the data of 24 Dec 2026, 01:08 UTC (5,500 li
 | Everything else (471) | 445 | 445 |
 | **All (5,500)** | **641 (12%)** | **5,474 (99.5%)** |
 
+Live since the refresh deployed on 24 Dec 2026, 03:32 UTC: 5,629 of 5,659 open properties have a photo link (99.5%): all 5,029
+from Caixa and 600 of the other 630. All the new sites answered.
+
 - **Caixa:** its property pages answer scripts with a bot check, so they are not read. Its photo files open normally
   and are named after the property number. The page links them; the scraper does not download them.
 - **Checked:** 100 of 100 random property numbers had a photo. Nearly all show the building or gate from the street;
   2 of 66 viewed were maps. The label is therefore "Caixa", with a note saying so.
-- **"Ilustrativa":** Banco do Brasil, Alexandro and Ricart say their pictures are only illustrative, and so does the label.
+- **"Ilustrativa":** Banco do Brasil, Leiloeiro Público, D1Lance, Alexandro, Ricart and most LeilãoVip pages say their
+  pictures are only illustrative, and so does the label.
 - **When a photo does not load,** the card tries the next one and then offers a map link for the street.
 
 Tried and left out:

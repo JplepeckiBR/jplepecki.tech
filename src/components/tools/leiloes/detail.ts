@@ -2,19 +2,21 @@
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import { norm, type Item } from '../../../lib/leiloes/filter';
-import { HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
+import { estimate, HOLD_RANGE, noEstimate } from '../../../lib/leiloes/estimate';
 import { flagText, reason, t, type Key } from '../../../lib/leiloes/i18n';
 import { iconNode } from '../../../lib/leiloes/icons';
-import { PHOTO_LABEL, PHOTO_NOTE, SEE_MAP, mapUrl, photoSource } from '../../../lib/leiloes/photos';
+import {
+  APPROXIMATE, PHOTO_LABEL, SEE_MAP, SEE_STREET, aerialUrls, approximate, credits, mapUrl, photoNote, photoSource, spot, streetViewUrl,
+} from '../../../lib/leiloes/photos';
 import {
   CERTIFICATE_COST, CERTIFICATE_URL, MAP_URL, PRICES_URL, RIO_COVERAGE_URL, TIMES, VIEW_COST, registryRequest,
 } from '../../../lib/leiloes/registry';
-import { dateOf } from '../../../lib/leiloes/rounds';
+import { dateOf, phaseText } from '../../../lib/leiloes/rounds';
 import { POINTS, POINT_LABELS, WHO_TYPES, saleType } from '../../../lib/leiloes/saletypes';
 import type { Estimate, Listing, Settings } from '../../../lib/leiloes/types';
-import { fits, verdict } from '../../../lib/leiloes/verdict';
+import { fits, verdict, verdictText } from '../../../lib/leiloes/verdict';
 import { h, term } from './dom';
-import { safePhotos, verdictNode } from './rows';
+import { picture, pin, ring, safePhotos, verdictNode } from './rows';
 
 export interface DetailContext {
   lang: Lang;
@@ -62,27 +64,89 @@ function round(icon: keyof typeof ICONS, label: string, click: () => void): HTML
   return button;
 }
 
-/** The pictures, one a swipe, each saying where it comes from; a link to the street when there is none. */
-function photos(l: Listing, lang: Lang): HTMLElement {
+/** The pictures, one a swipe, each saying where it comes from; then the aerial view; then a pin and the street on a map. */
+function photos(l: Listing, lang: Lang): HTMLElement[] {
   const box = h('div', { class: 'lx-hero-photo' });
-  const paint = (urls: string[]) => {
-    const map = mapUrl(l);
+  const credit = h('p', { class: 'lx-credit' });
+  let found = safePhotos(l);
+  let aerial = aerialUrls(l);
+  const current = () => (found.length ? found : aerial.slice(0, 1));
+  const caption = () => {
+    credit.replaceChildren(...credits(current(), l, lang).map((line) => h('span', {}, ...line.map((part) => (typeof part === 'string' ? part
+      : h('a', { href: part.href, target: '_blank', rel: 'noopener nofollow' }, part.text))))));
+    credit.hidden = !credit.childElementCount;
+  };
+  /** What depends on how many pictures there are. */
+  const number = (strip: HTMLElement) => {
+    const n = strip.children.length;
+    if (n > 1) strip.setAttribute('tabindex', '0');
+    else if (document.activeElement !== strip) strip.removeAttribute('tabindex');
+    strip.setAttribute('aria-label', t(lang, 'photoOf', { n: `1–${n}` }));
+    [...strip.children].forEach((slide, i) => {
+      const url = slide.getAttribute('href')!;
+      const source = photoSource(url, l);
+      slide.querySelector('img')!.alt = source === 'aerea' ? photoNote(url, l, lang) : t(lang, 'photoOf', { n: i + 1 });
+      slide.querySelector('.lx-photo__source')!.textContent = n > 1 ? t(lang, 'photoCount', { i: i + 1, n, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang];
+    });
+  };
+  const slide = (url: string, i: number) => {
+    const under = h('span', { class: 'lx-under', 'aria-hidden': 'true' }, pin());
+    const label = h('span', { class: 'lx-photo__source', title: photoNote(url, l, lang), hidden: true });
+    const link: HTMLAnchorElement = h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' }, under,
+      picture({ src: url, loading: i ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer' }, photoSource(url, l) === 'aerea', () => {
+        under.remove();
+        label.hidden = false;
+        const mark = ring(url, l);
+        if (mark) link.insertBefore(mark, label);
+      }, () => drop(url, link)),
+      label);
+    return link;
+  };
+  /** Takes out a picture that failed, leaving the reader on the one in view. */
+  const drop = (url: string, failed: HTMLElement) => {
+    const strip = box.firstElementChild as HTMLElement;
+    if (failed.parentElement !== strip) return;
+    found = found.filter((u) => u !== url);
+    aerial = aerial.filter((u) => u !== url);
+    const focused = strip.contains(document.activeElement);
+    if (strip.children.length === 1) {
+      paint();
+      if (focused) box.querySelector('a')?.focus({ preventScroll: true });
+      return;
+    }
+    let at = Math.round(strip.scrollLeft / (strip.clientWidth || 1));
+    const held = failed.contains(document.activeElement);
+    if ([...strip.children].indexOf(failed) < at) at -= 1;
+    failed.remove();
+    at = Math.min(at, strip.children.length - 1);
+    number(strip);
+    caption();
+    strip.scrollLeft = at * strip.clientWidth;
+    if (held) (strip.children[at] as HTMLElement).focus({ preventScroll: true });
+  };
+  const paint = () => {
+    const urls = current();
+    caption();
     if (!urls.length) {
-      box.replaceChildren(h('p', { class: 'lx-hero-photo__none' }, t(lang, 'noPhoto'),
+      const map = mapUrl(l);
+      box.replaceChildren(h('div', { class: 'lx-hero-photo__none' }, pin(), h('p', {}, t(lang, 'noPhoto')),
         map && h('a', { href: map, target: '_blank', rel: 'noopener nofollow' }, SEE_MAP[lang])));
       return;
     }
-    box.replaceChildren(h('div', { class: 'lx-swipe', tabindex: urls.length > 1 ? 0 : undefined, role: 'group', 'aria-label': t(lang, 'photoOf', { n: `1–${urls.length}` }) }, ...urls.map((url, i) => {
-      const source = photoSource(url, l);
-      return h('a', { href: url, target: '_blank', rel: 'noopener nofollow', referrerpolicy: 'no-referrer' },
-        h('img', { src: url, alt: t(lang, 'photoOf', { n: i + 1 }), loading: i ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer',
-          error: () => paint(urls.filter((u) => u !== url)) }),
-        h('span', { class: 'lx-photo__source', title: PHOTO_NOTE[source][lang] },
-          urls.length > 1 ? t(lang, 'photoCount', { i: i + 1, n: urls.length, source: PHOTO_LABEL[source][lang] }) : PHOTO_LABEL[source][lang]));
-    })));
+    const strip = h('div', { class: 'lx-swipe', role: 'group' }, ...urls.map(slide));
+    number(strip);
+    box.replaceChildren(strip);
   };
-  paint(safePhotos(l));
-  return box;
+  paint();
+  return [box, credit];
+}
+
+/** Street View at the door, when the position is good enough for it. */
+function street(l: Listing, lang: Lang): HTMLElement | false {
+  const at = spot(l);
+  return !!at && h('p', { class: 'lx-links lx-street' },
+    h('a', { class: 'lx-btn', href: streetViewUrl(l), target: '_blank', rel: 'noopener nofollow' }, SEE_STREET[lang]),
+    approximate(at) && h('span', { class: 'lx-meta' }, APPROXIMATE[lang]));
 }
 
 type Value = Node | string | undefined | false;
@@ -113,7 +177,7 @@ function property(item: Item, c: DetailContext): Value[] {
   const m2 = (v?: number) => (v ? fmt.area(v, lang) : undefined);
   const num = (v?: number) => (v === undefined ? undefined : fmt.number(v, lang));
   const map = mapUrl(l);
-  const sources = [...new Set(safePhotos(l).map((u) => PHOTO_NOTE[photoSource(u, l)][lang]))].join(' ');
+  const sources = [...new Set(safePhotos(l).map((u) => photoNote(u, l, lang)))].join(' ');
   return [
     rows(l, lang, [
       ['address', l.address], ['complement', l.complement], ['condo', l.condo], ['neighbourhood', l.neighbourhood],
@@ -143,6 +207,16 @@ function type(item: Item, c: DetailContext): Value[] {
   ];
 }
 
+/** A flag in words. In a sale in phases the date shown is not always the earliest, so the text does not say which one holds. */
+const warning = (flag: string, item: Item, lang: Lang): string => (flag === 'data_divergente' && item.phase ? t(lang, 'phaseDatesDiffer') : flagText(flag, lang));
+
+/** When a phase of a direct sale is on: "de 05/01/2027 até 07/01/2027". */
+function span({ start, date }: { start?: string; date?: string }, lang: Lang): string {
+  if (start && date) return t(lang, 'phaseSpan', { a: fmt.day(start, lang), b: fmt.day(date, lang) });
+  if (start) return t(lang, 'phaseOpens', { date: fmt.day(start, lang) });
+  return date ? t(lang, 'phaseUntil', { date: fmt.day(date, lang) }) : '';
+}
+
 function auction(item: Item, c: DetailContext): Value[] {
   const l = item.listing;
   const { lang } = c;
@@ -155,8 +229,8 @@ function auction(item: Item, c: DetailContext): Value[] {
   return [
     rows(l, lang, [
       ...(l.rounds ?? []).map((r): [string, Value, string] => [
-        'rounds', [fmt.day(r.date, lang), money(r.min)].filter(Boolean).join(' · '),
-        l.sale && l.sale !== 'leilao' ? t(lang, `sale_${l.sale}`) : t(lang, 'round', { n: r.n }),
+        'rounds', [item.phase ? span(r, lang) : fmt.day(r.date, lang), money(r.min)].filter(Boolean).join(' · '),
+        item.phase ? t(lang, 'phase', { n: r.n }) : l.sale && l.sale !== 'leilao' ? t(lang, `sale_${l.sale}`) : t(lang, 'round', { n: r.n }),
       ]),
       ['appraisal', money(l.appraisal), term('avaliacao', lang, t(lang, appraisalKey(item)))],
       ['who', item.who !== 'desconhecido' && WHO_TYPES[item.who].name[lang], t(lang, 'f_who')],
@@ -178,7 +252,7 @@ function auction(item: Item, c: DetailContext): Value[] {
       const prices = [1, 2].map((n) => {
         const price = n === 1 ? s.price_1 : s.price_2;
         const text = [fmt.day(n === 1 ? s.date_1 : s.date_2, lang), price ? fmt.money(price, lang) : ''].filter(Boolean).join(' · ');
-        return text && h('span', {}, `${t(lang, 'roundShort', { n })}: ${text}`);
+        return text && h('span', {}, `${t(lang, item.phase ? 'phase' : 'roundShort', { n })}: ${text}`);
       });
       return h('li', {}, h('strong', {}, s.name), ...prices, link(s.url, t(lang, 'listingLink')));
     })),
@@ -311,9 +385,9 @@ function debts(item: Item, c: DetailContext): Value[] {
   const iptu = debt(d.iptu, d.iptu_amount);
   const condo = debt(d.condo, d.condo_amount);
   // The estimate words every listing flag already; adding the flag labels would say each twice.
-  const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => flagText(f, lang)).filter(Boolean);
+  const warnings = est ? est.redFlags.map((w) => reason(w, lang)) : (l.flags ?? []).map((f) => warning(f, item, lang)).filter(Boolean);
   // These two do not lower the maximum bid, so the estimate does not list them.
-  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada'] as const) if (l.flags?.includes(f)) warnings.push(flagText(f, lang));
+  if (est) for (const f of ['data_divergente', 'avaliacao_atualizada'] as const) if (l.flags?.includes(f)) warnings.push(warning(f, item, lang));
   return [
     h('h3', {}, term('onus', lang, t(lang, 'debtsTitle'))),
     iptu || condo
@@ -362,6 +436,22 @@ function order(l: Listing, lang: Lang): HTMLElement {
 
 const SECTIONS = { return: returns, auction, property, type } as const;
 
+/** A direct sale in phases: until when today's price holds, the cheaper one to come, and whether that one would fit. */
+function phases(item: Item, c: DetailContext): HTMLElement {
+  const { lang } = c;
+  const { opens, until, later } = item.phase!;
+  const date = (d: string) => fmt.dayShort(d, lang, true);
+  const l = later && { ...item.listing, price: later.min, price_round: later.n };
+  const est = l && c.estimate && estimate(l, { ...c.settings, holdMonths: c.months });
+  const v = l && est ? verdict(l, est) : undefined;
+  return h('p', { class: 'lx-hero__rounds', 'data-phase': item.phase!.n }, [
+    opens && t(lang, 'heroOpens', { date: date(opens) }),
+    until && !later && t(lang, 'heroUntil', { date: date(until) }),
+    later && t(lang, later.from ? 'heroDrops' : later.after ? 'heroDropsAfter' : 'heroDropsNoDay', { v: fmt.short(later.min, lang, 2), date: date(later.from ?? later.after ?? '') }),
+  ].filter(Boolean).join(' '),
+  !!v && h('span', { 'data-later': v.mark }, ` ${t(lang, !fits(v) ? 'laterNot' : v.mark === 'room' && !v.weak ? 'laterFits' : 'laterMaybe', { n: later!.n, v: verdictText(v, lang) })}`));
+}
+
 /** The dark block: the minimum (a fact) beside the most it is worth paying (an estimate). */
 function hero(item: Item, c: DetailContext): Node[] {
   const l = item.listing;
@@ -370,12 +460,12 @@ function hero(item: Item, c: DetailContext): Node[] {
   const direct = !!l.sale && l.sale !== 'leilao';
   const first = n !== undefined && !item.past && (l.rounds ?? []).find((r) => r.n < n && r.date && r.date >= (item.next ?? '') && r.min && r.min !== l.price);
   const price = h('div', { class: 'lx-hero__cell' },
-    h('span', {}, t(lang, direct ? 'priceLong' : 'minBidLong')),
+    h('span', {}, t(lang, item.phase && !item.phase.opens ? 'priceToday' : direct ? 'priceLong' : 'minBidLong')),
     h('strong', {}, l.price ? fmt.short(l.price, lang, 2) : t(lang, 'noPrice')));
   if (item.past) {
     return [h('div', { class: 'lx-hero__grid' }, price), h('p', { class: 'lx-hero__none' }, `${item.last ? t(lang, 'ended', { date: fmt.dayShort(item.last, lang) }) : t(lang, 'view_past')}. ${t(lang, 'pastNote')}`)];
   }
-  const rounds = n !== undefined && h('p', { class: 'lx-hero__rounds' }, date ? t(lang, 'roundNote', { n, date: fmt.dayShort(date, lang, true) }) : t(lang, 'roundNoteNoDay', { n }),
+  const rounds = item.phase ? phases(item, c) : n !== undefined && h('p', { class: 'lx-hero__rounds' }, date ? t(lang, 'roundNote', { n, date: fmt.dayShort(date, lang, true) }) : t(lang, 'roundNoteNoDay', { n }),
     !!first && ` ${t(lang, 'roundOther', { n: first.n, date: fmt.dayShort(first.date, lang, true), price: fmt.short(first.min!, lang, 2) })}`);
   if (!est || !l.price) {
     return [h('div', { class: 'lx-hero__grid' }, price), ...(rounds ? [rounds] : []),
@@ -434,6 +524,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
   const line = [
     item.how === 'desconhecido' ? t(lang, `kind_${l.kind}`) : kind.name[lang],
     item.past ? item.last && t(lang, 'ended', { date: fmt.dayShort(item.last, lang) })
+      : item.phase ? phaseText(item.phase, lang, true)
       : date && [n !== undefined && t(lang, 'roundShort', { n }), fmt.dayShort(date, lang, true)].filter(Boolean).join(' '),
   ].filter(Boolean).join(' · ');
   const facts = [
@@ -441,7 +532,7 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
     l.bedrooms && (l.bedrooms === 1 ? t(lang, 'bedrooms_one') : t(lang, 'bedrooms', { n: l.bedrooms })),
     l.neighbourhood && norm(l.city) !== norm(l.neighbourhood) && l.city,
   ].filter(Boolean).join(' · ');
-  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => flagText(f, lang))].filter((x): x is string => !!x);
+  const alerts = [l.occupancy === 'ocupado' && t(lang, 'occ_ocupado'), l.occupancy === 'livre' && t(lang, 'occ_livre'), ...[...new Set(l.flags)].map((f) => warning(f, item, lang))].filter((x): x is string => !!x);
 
   const save = round('save', t(lang, 'save'), () => paintSave(c.onSave()));
   const paintSave = (on: boolean) => {
@@ -493,13 +584,14 @@ export function detail(item: Item, first: DetailContext): { node: HTMLElement; u
   paint();
 
   const node = h('div', { class: 'lx-detail', 'data-id': l.id },
-    h('div', { class: 'lx-detail__photo' }, photos(l, lang),
+    h('div', { class: 'lx-detail__photo' }, ...photos(l, lang),
       h('div', { class: 'lx-detail__buttons' }, round('back', t(lang, 'back'), () => c.onBack()), h('span', {}), save, round('share', t(lang, 'share'), () => c.onShare()))),
     h('div', { class: 'lx-detail__title' },
       h('p', { class: 'lx-detail__line' }, icon, h('span', {}, line)),
       h('h1', { tabindex: '-1' }, placeName(l, lang)),
       (l.condo || l.address) && h('p', { class: 'lx-meta' }, l.condo || l.address),
       !!facts && h('p', { class: 'lx-meta' }, facts),
+      street(l, lang),
       alerts.length > 0 && h('ul', { class: 'lx-tags' }, ...alerts.map((a) => h('li', {}, a)))),
     h('section', { class: 'lx-hero' }, numbers, control),
     facts2,

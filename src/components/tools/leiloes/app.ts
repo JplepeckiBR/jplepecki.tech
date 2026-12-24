@@ -3,7 +3,7 @@ import { DEFAULTS, HOLD_RANGE, estimate } from '../../../lib/leiloes/estimate';
 import * as fmt from '../../../lib/leiloes/format';
 import type { Lang } from '../../../lib/leiloes/format';
 import {
-  EMPTY, activeCount, applyFilters, filters, hoodKey, norm, toItem,
+  EMPTY, activeCount, applyFilters, filters, hoodKey, hoodName, norm, toItem,
   type Context, type Filters, type Item, type Missing, type Result, type Sort,
 } from '../../../lib/leiloes/filter';
 import { GLOSSARY } from '../../../lib/leiloes/glossary';
@@ -14,6 +14,7 @@ import { changeText, recap, recapLead, recapText, headline, vacantNote, type Cha
 import type { DataFile, Estimate, Listing, Settings } from '../../../lib/leiloes/types';
 import { detail, placeName } from './detail';
 import { h, initTooltip, read, translate, write } from './dom';
+import { phaseText } from '../../../lib/leiloes/rounds';
 import { nextNote, row, type RowContext } from './rows';
 
 const PAGE = 40;
@@ -314,7 +315,7 @@ function renderToday() {
     ...(read(STORE.hint, false) ? [] : [hint()]),
     ...(next ? [h('a', { class: 'lx-next', href: `#${next.listing.id}`, click: (event) => { event.preventDefault(); openListing(next.listing.id); } },
       h('span', {}, t(lang, 'nextAuction')),
-      h('strong', {}, [headline(next, lang), fmt.dayShort(next.next, lang, true), next.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')))] : []),
+      h('strong', {}, [headline(next, lang), next.phase ? phaseText(next.phase, lang, true) : fmt.dayShort(next.next, lang, true), next.listing.occupancy === 'ocupado' && t(lang, 'occ_ocupado').toLowerCase()].filter(Boolean).join(' · ')))] : []),
   );
 }
 
@@ -645,7 +646,7 @@ function suggest(text: string) {
   if (q.length < 2 || /^\d/.test(q)) return void (list.hidden = true);
   const found = new Map<string, { name: string; city: boolean; n: number }>();
   for (const item of pool()) {
-    for (const [name, city] of [[item.listing.neighbourhood, false], [item.listing.city, true]] as const) {
+    for (const [name, city] of [[hoodName(item.listing.neighbourhood, item.listing.city), false], [item.listing.city, true]] as const) {
       if (!name || !norm(name).includes(q)) continue;
       const key = `${city}|${hoodKey(name)}`;
       const entry = found.get(key) ?? { name, city, n: 0 };
@@ -674,7 +675,7 @@ async function cepLookup(digits: string) {
     if (found.uf !== 'RJ') return toast(t(lang, 'cepOutside'));
     search.value = '';
     const name = String(found.bairro || '').replace(/\s*\(.*?\)/g, '');
-    if (name) change({ hoods: [name], cities: [], q: '' });
+    if (name) change({ hoods: [hoodName(name, found.localidade)], cities: [], q: '' });
     else change({ cities: [String(found.localidade)], hoods: [], q: '' });
     toast([name, found.localidade].filter(Boolean).join(', '));
   } catch {

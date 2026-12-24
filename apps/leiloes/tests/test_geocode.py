@@ -1,0 +1,337 @@
+import io
+import json
+import zipfile
+from pathlib import Path
+
+import httpx
+import pytest
+
+from screener import geocode
+from screener.http import Blocked
+
+HEAD = ["COD_MUNICIPIO", "CEP", "DSC_LOCALIDADE", "NOM_TIPO_SEGLOGR", "NOM_TITULO_SEGLOGR", "NOM_SEGLOGR",
+        "NUM_ENDERECO", "LATITUDE", "LONGITUDE", "NV_GEO_COORD"]
+RIO, NITEROI = "3304557", "3303302"
+
+
+def door(town, cep, place, name, number, lat, lon, level="1", title="", kind="RUA"):
+    return [town, cep, place, kind, title, name, str(number), str(lat), str(lon), level]
+
+
+ROWS = [
+    # A long street, a door every ten numbers.
+    *[door(RIO, "20950340", "ENGENHO NOVO", "SANTA CRUZ", n, -22.90 - n / 1e5, -43.27, title="VISCONDE DE")
+      for n in range(10, 600, 10)],
+    # One name in two neighbourhoods.
+    *[door(RIO, c, p, "UM", n, lat - n / 1e5, -43.5) for c, p, lat in
+      (("21000001", "BANGU", -22.87), ("23000002", "COSMOS", -22.97)) for n in range(1, 20)],
+    # The same number at both ends of town, with no way to tell.
+    door(RIO, "22000000", "TIJUCA", "DUPLA", 5, -22.92, -43.23), door(RIO, "22000000", "TIJUCA", "DUPLA", 5, -22.93, -43.23),
+    door(NITEROI, "24020000", "CENTRO", "AMARAL PEIXOTO", 327, -22.893, -43.124, title="ERNANI DO", kind="AVENIDA"),
+    door(NITEROI, "24020000", "CENTRO", "CURTA", 0, -22.8930, -43.1200), door(NITEROI, "24020000", "CENTRO", "CURTA", 0, -22.8935, -43.1200),
+    door(NITEROI, "24020000", "CENTRO", "CURTA", 0, -22.8940, -43.1200),
+    # A name in two neighbourhoods 2 km apart; only the far one has number 40.
+    *[door(RIO, "23500001", "PACIENCIA", "GEMEA", n, -22.900 - n / 1e5, -43.640) for n in (2, 4, 6, 290, 292)],
+    *[door(RIO, "23500002", "COSMOS NOVO", "GEMEA", n, -22.918 - n / 1e5, -43.640) for n in (38, 40, 42)],
+    # One long street, cut by the border between two neighbourhoods.
+    *[door(RIO, "23500005", "PACIENCIA", "COMPRIDA", n, -22.900 - n / 1e5, -43.650) for n in range(2, 300, 40)],
+    *[door(RIO, "23500006", "COSMOS NOVO", "COMPRIDA", n, -22.900 - n / 1e5, -43.650) for n in range(310, 2400, 100)],
+    # Two "Rua Projetada B" in one neighbourhood.
+    door(RIO, "23500003", "PACIENCIA", "PROJETADA B", 85, -22.901, -43.641), door(RIO, "23500004", "PACIENCIA", "PROJETADA B", 20, -22.915, -43.641),
+    door(NITEROI, "24020000", "CENTRO", "LONGE", 9, -20.0, -43.0, level="6"),  # the middle of a district
+]
+
+
+@pytest.fixture(scope="module")
+def register(tmp_path_factory):
+    path = tmp_path_factory.mktemp("geo") / "index.sqlite"
+    geocode.build(iter([HEAD, *ROWS]), path)
+    return geocode.Register(path)
+
+
+def at(address, where="", city="Rio de Janeiro", **more):
+    return {"address": address, "neighbourhood": where, "city": city, **more}
+
+
+def test_the_door_itself(register):
+    found = register.find(at("RUA VISC. DE SANTA CRUZ, N. 280", "Engenho Novo"))
+    assert found == {"lat": -22.9028, "lon": -43.27, "precision": "numero", "source": "cnefe"}
+
+
+def test_a_missing_door_between_two_near_ones_is_marked_as_near(register):
+    found = register.find(at("Rua Visconde de Santa Cruz, nº 283", "Engenho Novo"))
+    assert found["precision"] == "proximo" and found["lat"] == -22.9028
+
+
+def test_a_number_far_past_the_end_of_the_street_is_not_placed_on_it(register):
+    assert register.find(at("Rua Visconde de Santa Cruz, 4000", "Engenho Novo"))["precision"] == "bairro"
+
+
+def test_a_repeated_street_name_needs_the_neighbourhood_or_the_cep(register):
+    assert register.find(at("Rua Um, 5")) is None
+    assert register.find(at("Rua Um, 5", "Cosmos"))["lat"] < -22.95
+    assert register.find(at("Rua Um, 5", cep="21000001"))["lat"] > -22.9
+
+
+def test_one_number_in_two_places_is_not_a_door(register):
+    assert register.find(at("Rua Dupla, 5", "Tijuca"))["precision"] == "bairro"
+
+
+def test_a_shortened_name_is_found_in_its_neighbourhood_only(register):
+    assert register.find(at("AVENIDA AMARAL PEIXOTO, N. 327", "Centro", "Niterói"))["precision"] == "numero"
+    assert register.find(at("AVENIDA AMARAL PEIXOTO, N. 327", "", "Niterói")) is None
+    assert register.find(at("Rua Dois, 5", "Cosmos"))["precision"] == "bairro"  # never taken for "Rua Um"
+
+
+def test_a_street_far_from_the_stated_neighbourhood_is_another_street(register):
+    assert register.find(at("Rua Visconde de Santa Cruz, 280"))["precision"] == "numero"
+    assert register.find(at("Rua Visconde de Santa Cruz, 280", "Bangu"))["precision"] == "bairro"
+
+
+def test_the_stated_neighbourhood_beats_a_better_number_elsewhere(register):
+    assert register.find(at("Rua Gêmea, 4", "Paciência"))["precision"] == "numero"
+    assert register.find(at("Rua Gêmea, 40", "Paciência"))["precision"] == "bairro"  # the other street is 2 km away
+    assert register.find(at("Rua Gêmea, 40", "Cosmos Novo"))["precision"] == "numero"
+    assert register.find(at("Rua Gêmea, 40")) is None  # two streets, none stated
+    assert register.find(at("Rua Gêmea, 40", "Bairro Desconhecido")) is None
+
+
+def test_the_very_door_over_the_border_beats_a_guess_on_this_side(register):
+    guess = {"lat": -22.902, "lon": -43.650, "precision": "rua", "source": "cnefe"}
+    found = register.better_door(at("Rua Comprida, 610", "Paciência"), guess)
+    assert found["precision"] == "numero" and round(found["lat"], 4) == -22.9061
+    assert register.better_door(at("Rua Comprida, 660", "Paciência"), guess) == guess  # nobody has that number
+    close = {"lat": -22.9058, "lon": -43.650, "precision": "proximo", "source": "rio"}
+    assert register.better_door(at("Rua Comprida, 610", "Paciência"), close) == close
+    twin = {"lat": -22.9005, "lon": -43.640, "precision": "proximo", "source": "cnefe"}  # a namesake 2 km away has it
+    assert register.better_door(at("Rua Gêmea, 40", "Paciência"), twin)["precision"] == "bairro"
+
+
+def test_the_ads_own_cep_is_not_overruled(register):
+    guess = {"lat": -22.9008, "lon": -43.650, "precision": "proximo", "source": "cnefe"}
+    assert register.better_door(at("Rua Comprida, 610", "Paciência"), guess)["precision"] == "numero"
+    assert register.better_door(at("Rua Comprida, 610", "Paciência", cep="23500005"), guess)["precision"] == "bairro"
+
+
+def test_the_middle_of_a_street_gives_way_when_close_numbers_stand_elsewhere(register):
+    guess = {"lat": -22.902, "lon": -43.650, "precision": "rua", "source": "nominatim"}
+    assert register.better_door(at("Rua Comprida, 615", "Paciência"), guess)["precision"] == "bairro"  # 610 is 400 m on
+    assert register.better_door(at("Rua Comprida, 200", "Paciência"), guess) == guess  # 202 is right here
+    assert register.better_door(at("Rua Comprida, 660", "Paciência"), guess) == guess  # nothing within 30 numbers
+
+
+def test_a_doubtful_address_gets_no_precise_position(register, tmp_path, monkeypatch):
+    listed = geocode._load(geocode.DOUBTFUL)["enderecos"]
+    assert listed and all(all(geocode._place_of(d["cidade"], d["bairro"], d["endereco"])) for d in listed)
+    monkeypatch.setattr(geocode, "DOUBTFUL", tmp_path / "d.json")
+    (tmp_path / "d.json").write_text('{"enderecos": [{"cidade": "Rio de Janeiro", "bairro": "Paciencia", "endereco": "RUA GEMEA, N. 4"}]}')
+    records = [at(a, "Paciência", geo={"lat": -22.9, "lon": -43.64, "precision": "numero", "source": "cnefe"})
+               for a in ("Rua Gêmea, 4, apto 2", "Rua Gêmea, 6")]
+    geocode._withhold(records, register)
+    assert [r["geo"]["precision"] for r in records] == ["bairro", "numero"]
+
+
+def test_two_guesses_far_apart_are_no_position(register):
+    r = at("Rua Comprida, 611", "Paciência", geo={"lat": -22.902, "lon": -43.650, "precision": "proximo", "source": "cnefe"})
+    geocode._improve(r, r["geo"] | {"lat": -22.9025}, register)
+    assert r["geo"]["precision"] == "proximo"
+    geocode._improve(r, r["geo"] | {"lat": -22.9055, "source": "rio"}, register)
+    assert r["geo"]["precision"] == "bairro"
+
+
+def test_a_name_that_is_no_name_needs_its_cep(register):
+    assert register.find(at("Rua Projetada B, 85", "Paciência"))["precision"] == "bairro"
+    assert register.find(at("Rua Projetada B, 85", "Paciência", cep="23500003"))["precision"] == "numero"
+    assert register.find(at("Rua 1, 5", "Cosmos"))["precision"] == "numero"  # "Rua Um", all in one place there
+    for name in ("rua 5", "rua b", "rua projetada c", "rua dois", "rua vinte e um", "avenida projetada"):
+        assert geocode.generic(name), name
+    for name in ("rua 25 marco", "rua quinze novembro", "rua nova", "rua dez dezembro"):
+        assert not geocode.generic(name), name
+
+
+def test_an_answer_from_outside_must_agree_with_the_ad(register):
+    here, far = {"lat": -22.9005, "lon": -43.640}, {"lat": -22.918, "lon": -43.640}
+    record = at("Rua Gêmea, 40", "Paciência")
+    assert register.fits(record, here) and not register.fits(record, far)
+    assert not register.fits(at("Rua Projetada B, 85", "Paciência"), here)
+
+
+def test_two_positions_for_one_address_are_both_dropped(register):
+    def r(lat, address="Rua Gêmea, 40"):
+        return at(address, "Paciência", geo={"lat": lat, "lon": -43.64, "precision": "numero", "source": "cnefe"})
+    records = [r(-22.900), r(-22.906), r(-22.900, "Rua Gêmea, 42"), r(-23.2)]
+    geocode._settle(records, register)
+    assert [x["geo"]["precision"] for x in records] == ["bairro", "bairro", "numero", "numero"]
+
+
+def test_a_short_street_without_numbers_and_an_unknown_district(register):
+    assert register.find(at("Rua Curta, S/N", "Centro", "Niterói"))["precision"] == "rua"
+    assert register.find(at("Rua Longe, 9", "", "Niterói")) is None
+    assert register.find({"city": "Niterói"}) is None
+
+
+class Json:
+    """Answers the city's map and Nominatim from a function, and remembers the questions."""
+
+    def __init__(self, answer):
+        self.asked, self.answer, self.http = [], answer, self
+
+    def _response(self, url):
+        self.asked.append(url)
+        status, value = self.answer(url)
+        return httpx.Response(status, json=value, request=httpx.Request("GET", url))
+
+    get = _response
+
+
+def city_map(url):
+    if "Trechos" in url:
+        if "cod_trecho+%3E+0" not in url:
+            return 200, {"features": []}
+        return 200, {"features": [
+            {"attributes": {"cod_trecho": i, "cl": c, "completo": n, "bairro": b}} for i, (c, n, b) in enumerate((
+                ("000001", "Rua Nova", "Tijuca"), ("000002", "Rua Um", "Bangu"), ("000003", "Rua Um", "Cosmos")), 1)]}
+    return 200, {"features": [
+        {"attributes": {"cl": "000001", "np_int": 40}, "geometry": {"x": -43.2, "y": -22.9}}]}
+
+
+def test_the_citys_map_answers_many_addresses_at_once(tmp_path):
+    client = Json(city_map)
+    records = [at("Rua Nova, 40", "Tijuca"), at("Rua Nova, 52", "Tijuca"), at("Rua Nova, 400", "Tijuca"),
+               at("Rua Um, 40"), at("Rua Nova, 40", "Bangu")]
+    found = geocode.CityMap(client, tmp_path).find(records, lambda: False)
+    assert [f and f["precision"] for _, f in sorted(found.items())] == ["numero", "proximo", None, None, None]
+    assert len(client.asked) == 3  # two pages of streets, one question about doors
+    geocode.CityMap(client, tmp_path).find(records, lambda: False)
+    assert len(client.asked) == 4  # the list of streets was kept
+
+
+HIT = {"lat": "-22.9", "lon": "-43.1", "boundingbox": ["-22.9001", "-22.8999", "-43.1001", "-43.0999"],
+       "address": {"road": "Rua Nova", "house_number": "40", "city": "Niterói", "suburb": "Icaraí"}}
+
+
+def test_nominatim_counts_only_the_same_street_and_place():
+    record = at("Rua Nova, 40", "Icaraí", "Niterói")
+    assert geocode.read_answer([HIT], record)["precision"] == "numero"
+    other = {**HIT, "address": {**HIT["address"], "house_number": ""}}
+    assert geocode.read_answer([other], record)["precision"] == "rua"
+    assert geocode.read_answer([{**other, "boundingbox": ["-22.95", "-22.9", "-43.1", "-43.0"]}], record) is None
+    assert geocode.read_answer([HIT], at("Rua Nova, 40", "Centro", "Niterói")) is None
+    assert geocode.read_answer([HIT], at("Rua Velha, 40", "Icaraí", "Niterói")) is None
+    assert geocode.read_answer([], record) is None
+
+
+def test_attach_asks_once_and_keeps_the_answer(tmp_path, monkeypatch, register):
+    monkeypatch.setattr(geocode, "download", lambda *a: None)
+    monkeypatch.setattr(geocode, "Register", lambda path: register)
+    monkeypatch.setattr(geocode.time, "sleep", lambda s: None)
+    client = Json(lambda url: (200, [HIT]))
+    records = [at("Rua Nova, 40", "Icaraí", "Niterói", geo={"lat": 1, "lon": 1, "precision": "numero", "source": "x"}),
+               at("Rua Nova, 40", "Icaraí", "Niterói"), at("Rua Nenhuma, 3", "Icaraí", "Niterói")]
+    assert geocode.attach(records, client, tmp_path) == {"numero": 2, "sem": 1}
+    assert records[0]["geo"]["source"] == "nominatim" and len(client.asked) == 2
+    geocode.attach(records, client, tmp_path)
+    assert len(client.asked) == 2  # the address nobody knew is not asked about again either
+    kept = (tmp_path / "respostas.json").read_text(encoding="utf-8")
+    assert "Nova" not in kept and len(json.loads(kept)) == 2
+
+
+def test_a_refusal_ends_the_questions_but_not_the_run(tmp_path, monkeypatch, register):
+    monkeypatch.setattr(geocode, "download", lambda *a: None)
+    monkeypatch.setattr(geocode, "Register", lambda path: register)
+    client = Json(lambda url: (429, []))
+    records = [at("Rua Nova, 40", "", "Niterói"), at("Rua Nova, 50", "", "Niterói")]
+    assert geocode.attach(records, client, tmp_path) == {"sem": 2} and len(client.asked) == 1
+    with pytest.raises(Blocked):
+        geocode.Nominatim(client).ask(records[0])
+
+
+def test_answers_from_older_rules_are_asked_again(tmp_path, monkeypatch, register):
+    monkeypatch.setattr(geocode, "download", lambda *a: None)
+    monkeypatch.setattr(geocode, "Register", lambda path: register)
+    monkeypatch.setattr(geocode.time, "sleep", lambda s: None)
+    client, records = Json(lambda url: (200, [HIT])), [at("Rua Nova, 40", "Icaraí", "Niterói")]
+    geocode.attach(records, client, tmp_path)
+    monkeypatch.setattr(geocode, "RULES", geocode.RULES + 1)
+    geocode.attach(records, client, tmp_path)
+    assert len(client.asked) == 2
+
+
+def test_the_citys_map_keeps_what_it_answered_and_minds_the_time(tmp_path):
+    def answer(url):
+        if "Numero" in url and len([u for u in client.asked if "Numero" in u]) > 1:
+            return 500, {}
+        return city_map(url)
+    client = Json(answer)
+    records = [at("Rua Nova, 40", "Tijuca") for _ in range(30)]
+    found = geocode.CityMap(client, tmp_path).find(records, lambda: False)
+    assert len(found) == 20 and all(found.values())
+    quiet = Json(city_map)
+    with pytest.raises(geocode.OutOfTime):
+        geocode.CityMap(quiet, tmp_path / "new").find(records, lambda: True)
+    assert not quiet.asked
+
+
+def test_every_town_has_a_code():
+    from screener.geo import CITIES
+    assert set(geocode.MUNICIPIOS.values()) == CITIES
+
+
+class Stream:
+    """httpx.stream for a zipped register."""
+
+    def __init__(self, data):
+        self.data = data
+
+    def __call__(self, *args, **kw):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def raise_for_status(self):
+        pass
+
+    def iter_bytes(self, size):
+        yield from (self.data[i:i + 50] for i in range(0, len(self.data), 50))
+
+
+class Open:
+    def _check(self, url):
+        pass
+
+
+def zipped():
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("33_RJ.csv", "\n".join(";".join(r) for r in [HEAD, *ROWS]))
+    return out.getvalue()
+
+
+def test_a_stopped_download_or_index_leaves_nothing_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr(geocode.httpx, "stream", Stream(zipped()))
+    calls = []
+    for limit in (3, -(-len(zipped()) // 50)):  # out of time while downloading, then while indexing
+        calls.clear()
+        with pytest.raises(geocode.OutOfTime):
+            geocode.download(Open(), tmp_path, lambda: calls.append(1) or len(calls) > limit)
+        assert not list(tmp_path.iterdir())
+    (tmp_path / "cnefe-rj-v0.sqlite").write_bytes(b"old")
+    path = geocode.download(Open(), tmp_path)
+    assert list(tmp_path.iterdir()) == [path] and geocode.Register(path).find(at("Rua Um, 5", "Cosmos"))
+
+
+def test_the_download_counts_against_the_time_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(geocode.httpx, "stream", Stream(zipped()))
+    client = Open()
+    with pytest.raises(geocode.OutOfTime):
+        geocode.attach([at("Rua Um, 5", "Cosmos")], client, tmp_path, seconds=0)
+    assert not list((tmp_path / "cnefe").iterdir())
+
+
+def test_the_workflow_keeps_this_version_of_the_index():
+    workflow = Path(__file__).parents[3] / ".github/workflows/leiloes-refresh.yml"
+    assert workflow.read_text(encoding="utf-8").count(f"key: leiloes-cnefe-v{geocode.VERSION}\n") == 2

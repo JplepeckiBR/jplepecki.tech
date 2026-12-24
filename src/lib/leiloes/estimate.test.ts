@@ -196,3 +196,11 @@ test('Caixa caps the condominium debt the buyer pays at 10% of the appraisal', (
   const debts = { iptu: 'vendedor' as const, condo: 'parcial' as const, condo_amount: 200_000 };
   assert.equal(cost(run({ seller: 'Caixa', appraisal: 900_000, debts }), 'debts'), 90_000);
 });
+
+test('a partial seizure lowers the maximum bid but not the value: the whole property may be on sale', () => {
+  const [plain, part] = [run({}), run({ flags: ['penhora_parcial'] })];
+  assert.equal(part.marketValue, plain.marketValue);
+  assert.equal(part.confidence, plain.confidence);
+  assert.ok(part.maxBid! < plain.maxBid!);
+  assert.ok(part.redFlags.includes(RED_FLAGS.partSeized) && !part.redFlags.includes(RED_FLAGS.share));
+});

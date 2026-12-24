@@ -15,8 +15,10 @@
     "@notionhq/client": "5.31.1",
     "@resvg/resvg-js": "2.6.2",
     "astro": "7.4.8",
+    "marked": "18.4.4",
     "satori": "0.63.2",
-    "sharp": "0.35.5"
+    "sharp": "0.35.5",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",

@@ -4,6 +4,12 @@ import SiteHeader from '../components/layout/SiteHeader.astro';
 import LabLoopSchematic from '../components/loop/LabLoopSchematic.astro';
 import { getSiteCollections, loopMetrics, loopNumber, optionalVisitorText, projectPageHref } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { LOOPS_PAUSED } from '../config/settings';
+
+// The page exists at /loop only while lab loops are running (Site settings in /admin).
+export function getStaticPaths() {
+  return LOOPS_PAUSED ? [] : [{ params: { how: 'loop' } }];
+}
 
 const data = await getSiteCollections();
 const currentLoop = data.loops.find((loop) => loop.data.isCurrent);

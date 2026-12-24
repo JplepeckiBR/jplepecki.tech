@@ -1,4 +1,5 @@
 import json
+import threading
 import types
 
 import httpx
@@ -22,7 +23,7 @@ def run(monkeypatch, folder, sources, *args):
     monkeypatch.setattr(cli.registry, "discover", lambda: (
         {n: (lambda c, v=v: v(c)) for n, v in sources.items()}, {}))
     monkeypatch.chdir(folder)
-    return cli.main(["--saida", str(folder), "--sem-documentos", *args])
+    return cli.main(["--saida", str(folder), "--sem-documentos", "--sem-fotos", *args])
 
 
 def ok(*lots):
@@ -221,3 +222,58 @@ def test_a_refused_robots_txt_is_said_so(tmp_path):
     client.http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
     with pytest.raises(Blocked, match="HTTP 403"):
         client.get("https://example.com/a")
+
+
+def test_the_extras_share_what_is_left_of_the_run(monkeypatch):
+    monkeypatch.setenv("LEILOES_RUN_SECONDS", "100")
+    now = cli.time.monotonic()
+    assert cli.time_left(now, 30) == 30
+    assert 9 < cli.time_left(now - 90, 30) <= 10
+    assert cli.time_left(now - 200, 30) < 0
+
+
+def test_a_failing_extra_still_publishes(monkeypatch, tmp_path):
+    from screener import geocode, photos
+
+    def broken(*args):
+        raise RuntimeError("no network")
+    monkeypatch.setattr(geocode, "attach", broken)
+    monkeypatch.setattr(photos, "attach", broken)
+    monkeypatch.setattr(cli.registry, "discover", lambda: ({A: ok(lot(A, 1))}, {}))
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["--saida", str(tmp_path), "--sem-documentos"]) == 0
+    assert len(load(tmp_path)["listings"]) == 1
+
+
+def test_a_stage_that_never_ends_is_left_behind_and_changes_nothing(monkeypatch):
+    monkeypatch.setattr(cli, "OVERRUN", 0.2)
+    free, late = threading.Event(), []
+
+    def stuck(module, records, seconds):
+        records[0]["geo"] = "half done"
+        free.wait(20)
+        late.append(records)
+    records, module = [{"id": "a"}], types.SimpleNamespace()
+    monkeypatch.setattr(cli.importlib, "import_module", lambda name: module)
+    cli.extra("geocode", records, stuck, lambda m: 0.1, cli.time.monotonic())
+    free.set()
+    assert records == [{"id": "a"}]
+    cli.extra("geocode", records, lambda m, r, s: r[0].update(geo=1), lambda m: 5, cli.time.monotonic())
+    assert records == [{"id": "a", "geo": 1}]
+
+
+def test_photo_counts_and_missing_ads_each_reach_their_own_field(monkeypatch, tmp_path):
+    from screener import geocode, photos
+    cities = []
+    monkeypatch.setattr(geocode, "attach", lambda records, *a: cities.extend(r["city"] for r in records))
+    monkeypatch.setattr(photos, "attach", lambda *a: {"stages": {"anuncio": 1}})
+    monkeypatch.setattr(export, "confirm_missing", lambda listings, previous: (listings, ["https://example.com/x"]))
+    x = lot(A, 1)
+    x.city = "RIO DE JANEIRO"
+    monkeypatch.setattr(cli.registry, "discover", lambda: ({A: ok(x)}, {}))
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["--saida", str(tmp_path), "--sem-documentos"]) == 0
+    report = json.loads((tmp_path / export.COVERAGE).read_text())
+    assert report["photos"] == {"stages": {"anuncio": 1}} == {"stages": report["history"][-1]["photos"]}
+    assert report["missing_ads"] == ["https://example.com/x"]
+    assert cities == ["Rio de Janeiro"]  # put right before the addresses are looked up

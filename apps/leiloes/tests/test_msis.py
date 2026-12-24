@@ -1,5 +1,8 @@
 from pathlib import Path
 
+from bs4 import BeautifulSoup
+
+from screener.http import Blocked
 from screener.scrapers import msis
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -15,3 +18,24 @@ def test_list_and_lot():
     assert x.edital_url == f"{BASE}/Edital.asp?na=22191"
     assert x.registry_url == f"{BASE}/Arquivos/000001/rgi%201.pdf"
     assert x.photos == [f"{BASE}/Arquivos/000001/foto.png"]
+
+
+def test_the_window_with_the_other_pictures_of_the_lot():
+    asked = []
+
+    def fetch(url):
+        asked.append(url)
+        n = int(url.rpartition("=")[2])
+        return f"setaFoto('Arquivos\\000001\\{n}.jpg',{n - 1},{n + 1})" if n < 9 else "fim"
+
+    def block(count):
+        return BeautifulSoup(f"""<div>{count} imagens <a onclick="abrirModalFoto('7')">ver</a></div>""", "html.parser")
+
+    assert msis.gallery(fetch, BASE, block(2), "2 imagens") == [f"{BASE}/Arquivos/000001/7.jpg", f"{BASE}/Arquivos/000001/8.jpg"]
+    assert len(msis.gallery(fetch, BASE, block(15), "15 imagens")) == 2 and len(asked) == 5
+    assert msis.gallery(fetch, BASE, block(1), "") == []
+
+    def refused(url):
+        raise Blocked("403")
+
+    assert msis.gallery(refused, BASE, block(2), "2 imagens") == []

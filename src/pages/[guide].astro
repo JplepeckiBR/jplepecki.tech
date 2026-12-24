@@ -44,6 +44,12 @@ const mobileParts = [
   ...(CAL_URL ? [{ number: 6, name: 'Book a call', hint: 'card', href: '/call' }] : []),
   { number: 7, name: 'Future object', hint: 'coming later', dnp: true },
 ];
+import { LOOPS_PAUSED as GUIDE_HIDDEN } from '../config/settings';
+
+// Internal reference page full of loop samples: not built while lab loops are paused.
+export function getStaticPaths() {
+  return GUIDE_HIDDEN ? [] : [{ params: { guide: 'styleguide' } }];
+}
 ---
 
 <BaseLayout title="Component styleguide" noIndex>

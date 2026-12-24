@@ -127,9 +127,59 @@ export interface Timing {
   next?: string;
   last?: string;
   past: boolean;
+  /** Only for a direct sale in phases. */
+  phase?: Phase;
+}
+
+/** A direct sale in phases has one price at a time, unlike an auction, where one can wait for the cheaper date. */
+export interface Phase {
+  n: number;
+  /** When it opens, if it has not yet. */
+  opens?: string;
+  /** The last moment of this price, following phases at the same price included. Absent when no end is published. */
+  until?: string;
+  /** The next cheaper phase: `from` its published opening, else `after` the end of what comes before it, else neither. */
+  later?: { n: number; min: number; from?: string; after?: string };
+}
+
+/** The latest of some ends; undefined when one is not published. A date without a time lasts the whole day. */
+const latest = (rounds: { date?: string }[]): string | undefined => {
+  const at = (d: string) => (d.length <= 10 ? `${d} 23:59` : d.replace('T', ' '));
+  return rounds.every((r) => r.date) ? rounds.map((r) => r.date!).sort((a, b) => (at(a) < at(b) ? -1 : 1)).at(-1) : undefined;
+};
+
+/** The phase on now, or the first to open; `min` is absent when it publishes no price. Undefined when the sale has no phases, or all are over. */
+function phaseAt(l: Listing, now: string): { phase: Phase; min?: number } | undefined {
+  if (l.sale !== 'venda_direta' || (l.rounds?.length ?? 0) < 2) return undefined;
+  const all = [...l.rounds!].sort((a, b) => a.n - b.n);
+  const going = all.map((r) => !r.date || !isOver(r.date, now));
+  const opened = (start: string) => (start.length <= 10 ? start <= now.slice(0, 10) : start.replace('T', ' ') <= now);
+  // A phase that has opened is on, even if the one before it has not ended.
+  const started = all.findLastIndex((r, i) => going[i] && !!r.start && opened(r.start));
+  const at = started >= 0 ? started : going.indexOf(true);
+  if (at < 0) return undefined;
+  const { n, start } = all[at];
+  const min = all[at].min || (l.price_round === n ? l.price : undefined);
+  let end = at;
+  while (min && all[end + 1]?.min === min) end++;
+  const drop = min ? all.findIndex((r, i) => i > at && !!r.min && r.min < min) : -1;
+  return {
+    min,
+    phase: {
+      n,
+      opens: start && !opened(start) ? start : undefined,
+      until: latest(all.slice(at, end + 1)),
+      later: drop > 0 ? { n: all[drop].n, min: all[drop].min!, from: all[drop].start, after: all[drop].start ? undefined : latest(all.slice(at, drop)) } : undefined,
+    },
+  };
 }
 
 export function timing(l: Listing, now: string): Timing {
+  const phased = phaseAt(l, now);
+  if (phased) {
+    const { phase, min } = phased;
+    return { listing: { ...l, price: min, price_round: phase.n }, next: phase.opens ?? phase.until, last: phase.until, past: false, phase };
+  }
   const rounds = l.rounds ?? [];
   const dates = rounds.flatMap((r) => (r.date ? [r.date] : [])).sort();
   const open = rounds.filter((r) => !r.date || !isOver(r.date, now));
