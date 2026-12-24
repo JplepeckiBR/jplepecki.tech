@@ -47,6 +47,8 @@ index), the city of Rio's map of door numbers, then Nominatim (1 request every 1
 
 An independent review of the first version found about 60 listings on the wrong street, nearly all with names of this kind.
 These rules answer it, at a price: 58% of the open listings have a usable position, against 67% before.
+The final review (24 Dec 2026, against the city's doors, neighbourhood borders and Nominatim) found no position among the
+3,297 that its sources contradict, and left 7 listings in doubt. "rua" positions are the least proven.
 
 **First version, checked against the city's own map of doors** (random addresses in Rio, 24 Dec 2026):
 
