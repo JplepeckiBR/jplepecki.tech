@@ -42,6 +42,8 @@ const signed = (value: number, lang: Lang) => `${value > 0 ? '+' : ''}${fmt.perc
 export const placeName = (l: Listing, lang: Lang) => l.neighbourhood || l.city || t(lang, `kind_${l.kind}`);
 
 /** Whose appraisal it is: the court's in a judicial sale, otherwise the seller's. */
+/** How the calculation words a minimum that fits, when it does not simply fit. */
+const FITS: Partial<Record<string, Key>> = { vacant: 'maxBidVacant', tight: 'maxBidTight', weak: 'maxBidWeak' };
 const appraisalKey = (item: Item): Key => (item.listing.modality === 'judicial' ? 'appraisalCourt' : 'appraisalSeller');
 
 const ICONS = {
@@ -235,7 +237,7 @@ function breakdown(item: Item, c: DetailContext, est: Estimate): HTMLElement {
     h('p', { class: 'lx-max__result', 'data-row': 'result' },
       h('span', {}, t(lang, 'bd_result')),
       h('strong', {}, est.maxBid > 0 ? `≈ ${money(est.maxBid)}` : t(lang, 'maxBidNone'))),
-    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price > est.maxBid ? 'maxBidBelow' : verdict(item.listing, est).mark === 'vacant' ? 'maxBidVacant' : 'maxBidAbove')),
+    est.maxBid > 0 && !!item.listing.price && h('p', {}, t(lang, item.listing.price > est.maxBid ? 'maxBidBelow' : FITS[verdict(item.listing, est).weak ? 'weak' : verdict(item.listing, est).mark] ?? 'maxBidAbove')),
   );
 }
 

@@ -290,7 +290,7 @@ function renderToday() {
   const next = r.soonest;
   box.replaceChildren(
     h('h1', { tabindex: '-1' }, ...(n
-      ? [`${hello} ${t(lang, 'today_before')} `, h('span', { class: r.bestVacant < n ? 'lx-good' : 'lx-if' }, n === 1 ? t(lang, 'today_n_one') : t(lang, 'today_n', { n })), ` ${t(lang, n === 1 ? 'today_after_one' : 'today_after')}`]
+      ? [`${hello} ${t(lang, 'today_before')} `, h('span', { class: r.bestClear ? 'lx-good' : 'lx-if' }, n === 1 ? t(lang, 'today_n_one') : t(lang, 'today_n', { n })), ` ${t(lang, n === 1 ? 'today_after_one' : 'today_after')}`]
       : [`${hello} ${t(lang, 'today_none')}`])),
     ...(n ? [h('p', { class: 'lx-lead', 'data-vacant': r.bestVacant }, [vacantNote(r.bestVacant, n, lang), t(lang, 'firstPass')].filter(Boolean).join(' '))] : []),
     h('div', { class: 'lx-stats' },

@@ -511,10 +511,14 @@ step('unknown occupancy: a listing that fits only if vacant is not green, and sa
   const vacant = await at(between);
   assert.equal(await mark(vacant), 'room');
   assert.equal(await vacant.locator('[data-occupied]').count(), 0, 'stated vacant');
-  assert.match(await unknown.locator('[data-check]').innerText(), /Confira antes[\s\S]*Quem mora lá/);
-  assert.doesNotMatch(await vacant.locator('[data-check]').innerText(), /Quem mora lá/);
+  assert.match(await unknown.locator('[data-check]').innerText(), /Confira antes[\s\S]*Se está ocupado/);
+  assert.doesNotMatch(await vacant.locator('[data-check]').innerText(), /Se está ocupado/);
   const thin = await at(Math.round((await figure(vacant, 'max')) * 0.98));
   assert.equal(await mark(thin), 'tight', 'less room than the value is usually off by');
+  const price = Math.round((await figure(vacant, 'max')) * 0.98);
+  const home = await visit({ ...HOME, listings: [one({ price, rounds: [{ n: 1, date: '2099-01-10 11:00', min: price }] })] });
+  assert.equal(await home.locator('[data-hoje] h1 .lx-if').count(), 1, 'no green count when nothing fits with room to spare');
+  await home.context().close();
   const over = await at(max * 2);
   assert.equal(await over.locator('[data-check]').isVisible(), false, 'nothing to check on what does not fit');
   await Promise.all([thin, over].map((page) => page.context().close()));

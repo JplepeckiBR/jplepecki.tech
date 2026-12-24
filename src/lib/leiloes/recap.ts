@@ -37,6 +37,8 @@ export interface Recap {
   /** Of `nextFit` and `best`, the ones that fit only if nobody lives there. */
   nextVacant: number;
   bestVacant: number;
+  /** At least one of `best` fits with room to spare, whoever lives there. */
+  bestClear: boolean;
   /** The first of them to go to auction, however far. */
   soonest?: Item;
   /** Whole state: the minimum fits under the maximum bid, medium or high confidence. */
@@ -85,6 +87,7 @@ export function recap(items: Item[], file: ChangesFile | null, ctx: Context, dat
     nextFit: nextFits.length,
     nextVacant: vacantOnly(nextFits),
     bestVacant: vacantOnly(best),
+    bestClear: best.some((i) => judge(i).mark === 'room'),
     soonest: dated[0],
     best,
     followed: alto.size,
