@@ -2,12 +2,14 @@
 
 Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The other session's log is `PROGRESS.md`.
 
-**Next step if this stops:** see the first row that is not done.
+**Next step if this stops:** once PR 24 is merged, the data refresh has deployed and `leiloes/add-video` is merged, check on
+the live page that photos and maximum bids show. Then run the recording command in `apps/leiloes/media/`, watch the result
+frame by frame, commit both videos there, embed the vertical one on como-funciona and link it from the tool page.
 
 | # | Item | State |
 |---|---|---|
-| 11 | Photos with their source written on them | built, in the pull request of `leiloes/round3-photos`; live after the next data refresh |
-| 10 | Sites whose rules name only AI crawlers | built, in the same pull request |
+| 11 | Photos with their source written on them | merged (PR 25); live after the next data refresh |
+| 10 | Sites whose rules name only AI crawlers | merged (PR 25); live after the next data refresh |
 | 12 | Final video | waits for the photos to be live, and for the recording script from the other session (`leiloes/add-video`) |
 
 ## Photos
@@ -24,7 +26,8 @@ Open listings with a photo link, on the data of 24 Dec 2026, 01:08 UTC (5,500 li
   and are named after the property number. The page links them; the scraper does not download them.
 - **Checked:** 100 of 100 random property numbers had a photo. Nearly all show the building or gate from the street;
   2 of 66 viewed were maps. The label is therefore "Caixa", with a note saying so.
-- **"Ilustrativa":** Banco do Brasil, Alexandro and Ricart say their pictures are only illustrative, and so does the label.
+- **"Ilustrativa":** Banco do Brasil, Leiloeiro Público, D1Lance, Alexandro, Ricart and most LeilãoVip pages say their
+  pictures are only illustrative, and so does the label.
 - **When a photo does not load,** the card tries the next one and then offers a map link for the street.
 
 Tried and left out:
