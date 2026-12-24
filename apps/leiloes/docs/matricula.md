@@ -24,7 +24,7 @@ Dados de 24/12/2026, 15:08 UTC (5.646 imóveis abertos).
 A última coluna é a esperada: vira medida na primeira atualização com este código. A Caixa publica a cópia de cada imóvel
 num endereço com o número dele. A lista dela não traz esse link; montamos a partir do número. Conferência: os 118 links
 que leiloeiros já davam seguem essa forma, e em 36 imóveis sorteados as 36 cópias abriram e são do imóvel anunciado (pela rua
-ou pela área exata). O programa só lê as cópias da Caixa em alguns bairros da Zona Sul, Barra e Niterói; nas outras, o
+ou pela área exata). O programa só lê as cópias da Caixa nos 15 bairros de `documents.PRIORITY` (Barra e arredores, orla da Zona Sul, Tijuca, Icaraí); nas outras, o
 botão abre a cópia e a página diz que não lemos a data.
 
 Dos 8 imóveis do perfil, os 3 sem cópia: dois têm número e cartório, então o portal abre com eles copiados; o terceiro

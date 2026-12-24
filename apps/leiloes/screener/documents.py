@@ -695,7 +695,10 @@ def from_edital(text: str, listing: Listing) -> dict:
             out.pop("price_2", None)
             if price := rounds(t, out["appraisal"]).get("price_2"):
                 out["price_2"] = price
-        if copied and _mentions(fold(clean(copied)), listing) and (copy := from_matricula(copied, listing)) and out.get("matricula") in (None, copy.get("matricula")):
+        copy = from_matricula(copied, listing) if copied and _mentions(fold(clean(copied)), listing) else {}
+        numbers = {n for p in pages[where[0] - 1:where[1]] if (n := registry_number(p))} if copy else set()
+        # Copies of two lots in a row look like one: then only the number the notice gives this lot could tell.
+        if copy and len(numbers) < 2 and out.get("matricula") in ((copy.get("matricula"),) if several else (None, copy.get("matricula"))):
             out["registry_page"] = where[0]
             for name in ("matricula", "cartorio", "registry_issued"):
                 out[name] = out.get(name) or copy.get(name)
@@ -1010,6 +1013,8 @@ def apply(listing: Listing, found: dict, origin: str) -> list[str]:
         if name not in found:
             continue
         current = getattr(listing, name)
+        if name == "registry_issued" and origin == "matricula":
+            current = None  # the separate file is the one linked, so its day wins over that of a copy in the notice
         if current not in (None, "") and not (name == "occupancy" and current == "desconhecido"):
             continue
         setattr(listing, name, found[name])

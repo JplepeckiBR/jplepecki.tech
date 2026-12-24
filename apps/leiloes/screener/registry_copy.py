@@ -14,9 +14,11 @@ _DATE = rf"(\d{{1,2}})(?:o|\.o)?\s*(?:[/.,]\s*(\d{{2}})\s*[/.,]\s*|de\s+({'|'.jo
 
 # The registry's own words for the day of the copy. An entry's own closing line ("dou fé. Rio de Janeiro, 28 de maio
 # de 2019") reads much like the certificate's, so those only count beside words an entry does not have.
+# A certificate an entry was based on, from another office.
+_OTHER = r"(?!.{0,60}\b(?:prefeitura|municip\w*|inss|receita|fazenda|casamento|obito|nascimento|divorcio|registro civil)\b)"
 _ISSUED = [re.compile(p) for p in (
-    rf"\bdata da certidao\s*:?\s*{_DATE}",
-    rf"\bcertidao (?:emitida|expedida) (?:em|aos|as)\s*:?\s*(?:\d\d:\d\d\s*h?\.?\s*)?(?:em\s+)?{_DATE}",
+    rf"\bdata da certidao\s*:?\s*{_DATE}{_OTHER}",
+    rf"\bcertidao (?:emitida|expedida) (?:em|aos|as)\s*:?\s*(?:\d\d:\d\d\s*h?\.?\s*)?(?:em\s+)?{_DATE}{_OTHER}",
     rf"\bsolicitado por\s*:.{{0,90}}?\bdata\s*:\s*{_DATE}\s*,?\s*\d{{1,2}}:\d",  # ONR's stamp on a view
     rf"\bvisualizado em\s*:?\s*{_DATE}",
     rf"\bemitida eletronicamente por .{{3,80}}? em {_DATE}\s*,? as \d\d:\d\d",
@@ -30,6 +32,7 @@ _ISSUED = [re.compile(p) for p in (
     rf"{_DATE}[.,;\s]*(?:as \d\d:\d\d(?::\d\d)?\s*h?[.,;\s]*)?(?:a )?(?:presente )?certidao (?:foi confeccionada|e assinada|foi assinada)",
 )]
 _ANY_DATE = re.compile(rf"(?<![\d/.])(?:{_DATE})(?![\d/])")
+OLDEST_DAYS = 5 * 365  # a copy published for a sale that is still open is not older; a date like that is an entry's
 _EXPIRES = re.compile(r"\b(?:valid[ao]|validade|vencimento|vence|disponivel|prazo)\b[^.]{0,60}$")
 
 
@@ -45,7 +48,7 @@ def issued(folded: str, today: date | None = None) -> str:
     """The day the registry issued this copy, as ISO, or "". `folded` is documents.fold(clean(text))."""
     today = today or date.today()
     found = [d for p in _ISSUED for m in p.finditer(folded) if (d := _day(m)) and d <= today]
-    if not found:
+    if not found or (today - max(found)).days > OLDEST_DAYS:
         return ""
     best = max(found)
     # Nothing is written on a copy after it was issued. A later day means that what was read is an entry's date.
@@ -61,13 +64,14 @@ def issued(folded: str, today: date | None = None) -> str:
 _ENTRY = re.compile(r"\b(?:r|av)\s*[.\-–]{0,2}\s*\d{1,3}\s*[-–/.]\s*(?:m\s*[-–.]?\s*)?\d{0,3}\.?\d{3}\b")
 _SHEET = re.compile(r"\bregistro geral\b|\blivro\s*(?:n[o.]*\s*)?2\b|\bcnm\s*:?\s*\d{6}\b|\bficha\s*(?:n[o.]*\s*)?\d")
 _CLOSING = re.compile(r"\bart(?:igo)?\.?\s*19\b.{0,40}\b6\.?015\b|\bpresente certidao\b|\binteiro teor\b.{0,80}\bmatricula\b")
-_NOTICE = re.compile(r"\bleilo(?:es|eir[oa])\b|\bleilao\b|\barrematante\b|\barrematacao\b|\blance\b|\bedital de\b")
+_NOTICE = re.compile(r"\bleilo(?:es|eir[oa])\b|\bleilao\b|\barrematantes?\b|\blances?\b|\bedital\b")
 
 
 def is_sheet(page: str) -> bool:
-    """Whether a page (folded) is a sheet of a matrícula, and not a notice that talks about one."""
+    """Whether a page (folded) is a sheet of a matrícula. One with a single word of a sale's terms is not: taking it for
+    a copy would hide those terms."""
     page = " ".join(page.split())
-    if len(_NOTICE.findall(page)) >= 3:
+    if _NOTICE.search(page):
         return False
     signs = bool(_SHEET.search(page)) + bool(_CLOSING.search(page)) + (len(_ENTRY.findall(page)) >= 2)
     return signs >= 2
@@ -82,6 +86,9 @@ def attached(pages: list[str]) -> tuple[int, int] | None:
         elif start:
             runs.append((start, n - 1))
             start = None
+    # From the sheet's header to the registry's closing words.
+    runs = [(a, b) for a, b in runs if _SHEET.search(" ".join(pages[a - 1].split()))
+            and any(_CLOSING.search(" ".join(p.split())) for p in pages[a - 1:b])]
     return max(runs, key=lambda r: r[1] - r[0]) if runs else None
 
 
@@ -103,24 +110,34 @@ _KINDS = (
 _CITED = re.compile(
     r"(?<![\w.])(r|av|registro|averbacao)\s*[.\-–]{0,2}\s*(?:n[o.]*\s*)?0*(\d{1,3})(?![\d.]*\d)(?:\s*[-/]\s*(?:m\s*[-.]?\s*)?\d[\d.]{2,8})?"
     r"[\s.,:;()\-–]*(?:(?:consta|refere-se|referente|relativ[oa]|registro|averbacao|uma?|de|da|do|a|o|e|sobre)\s+){0,3}")
-_LIFTED = re.compile(r"\b(?:cancelad|baixad|baixa d|cancelamento|levantad|extint)")
+_LIFTED = re.compile(r"\b(?:cancelad|cancelament|baixad|baixa d|levantad|levantament|extint|quitad|desconstitui|revogad|liberad|sem efeito|"
+                     r"insubsistent|nao (?:consta|ha|existe|subsiste)|inexist)")
+_CLAUSE = re.compile(r";|\.\s+(?!\d)")  # "R. 5" is one entry, not the end of a sentence
 MAX_ENTRIES = 12
 
 
+def _act(m: re.Match) -> str:
+    return f"{'R' if m.group(1).startswith('r') else 'AV'}-{int(m.group(2))}"
+
+
 def cited(folded: str) -> list[dict]:
-    """[{act: "R-5", kind: "hipoteca"}] for the burdens a notice places at an entry. One it says was lifted is left out."""
+    """[{act: "R-5", kind: "hipoteca"}] for the burdens a notice places at an entry. When any sentence about an entry
+    speaks of lifting or absence, the entry is left out: showing a dead burden is worse than missing one."""
     out: dict[str, str | None] = {}
-    marks = list(_CITED.finditer(folded))
-    for i, m in enumerate(marks):
-        rest = folded[m.end():m.end() + 45]
-        kind = next((name for name, words in _KINDS if re.match(words, rest)), None)
-        if not kind:
-            continue
-        act = f"{'R' if m.group(1).startswith('r') else 'AV'}-{int(m.group(2))}"
-        end = min(marks[i + 1].start() if i + 1 < len(marks) else len(folded), m.end() + 220)
-        lifted = _LIFTED.search(folded[m.end():end])
-        if act in out and out[act] != kind:
-            out[act] = None  # two readings of one entry: neither is shown
-        elif act not in out:
-            out[act] = None if lifted else kind
-    return [{"act": act, "kind": kind} for act, kind in out.items() if kind][:MAX_ENTRIES]
+    lifted: set[str] = set()
+    before: set[str] = set()
+    for clause in _CLAUSE.split(folded):
+        marks = list(_CITED.finditer(clause))
+        acts = {_act(m) for m in marks}
+        for m in marks:
+            rest = clause[m.end():m.end() + 45]
+            kind = next((name for name, words in _KINDS if re.match(words, rest)), None)
+            if kind:  # two readings of one entry: neither is shown
+                out[_act(m)] = kind if out.get(_act(m), kind) == kind else None
+        gone = _LIFTED.search(clause)
+        if gone and (acts or gone.start() < 25):  # "Cancelada." speaks of the sentence before
+            lifted |= acts or before
+            kinds = {name for name, words in _KINDS if re.search(rf"\b(?:cancelament\w*|baixa|levantament\w*) d[aeo]s? {words}", clause)}
+            lifted |= {act for act, kind in out.items() if acts and kind in kinds}
+        before = acts
+    return [{"act": act, "kind": kind} for act, kind in out.items() if kind and act not in lifted][:MAX_ENTRIES]

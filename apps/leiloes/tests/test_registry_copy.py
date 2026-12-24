@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from screener import dedupe, documents as d, registry_copy as rc
+from screener import dedupe, documents as d, export, registry_copy as rc
 from screener.models import Listing
 
 TODAY = date(2026, 12, 24)
@@ -109,3 +109,52 @@ def test_of_two_copies_the_one_whose_day_is_known():
     unread.source, unread.url = "Leiloeiro B", "https://b.br/1"
     for pair in ([known, unread], [unread, known]):
         assert dedupe.merge(pair, "2026-12-24 10:00")[0]["registry_url"] == "https://a.br/m.pdf"
+
+
+@pytest.mark.parametrize("text", [
+    "Cancelada a R-5 hipoteca.", "Foi cancelada: R-5 penhora.", "Não consta R-5 hipoteca.", "R-5 hipoteca, AV-6 cancelamento da hipoteca.",
+    "R-5 hipoteca. AV-7 cancelamento do R-5.", "R-5 hipoteca. AV-7 cancelamento da hipoteca.", "R-5 penhora. O R-5 penhora foi cancelado.",
+    "R-5 penhora, desconstituida.", "R-5 hipoteca, sem efeito.", "R-5 hipoteca, quitada.", "R-5 hipoteca. Cancelada."])
+def test_a_burden_that_was_lifted_or_denied_is_not_shown(text):
+    assert rc.cited(folded(text)) == []
+
+
+def test_the_usual_clause_on_who_lifts_burdens_hides_nothing():
+    text = "Consta no R-5 penhora. O arrematante providenciará o cancelamento da penhora e dos demais gravames."
+    assert rc.cited(folded(text)) == [{"act": "R-5", "kind": "penhora"}]
+
+
+def test_a_page_of_terms_is_never_a_copy():
+    terms = ("Matrícula 12.345, CNM: 123456.2.0012345-67. Consta do R-5-12.345 hipoteca e do R-6-12.345 penhora. A presente certidão. "
+             "Débitos de IPTU e condomínio por conta do arrematante.")
+    found = d.from_edital("\f".join([NOTICE, terms]), flat())
+    assert "registry_page" not in found and found["debt_iptu"] == "comprador"
+
+
+def test_copies_of_two_lots_in_a_row():
+    second = [s.replace("12.345", "22.222").replace("Acácias, 100", "Acácias, 200") for s in (SHEET, CLOSING)]
+    assert "registry_page" not in d.from_edital("\f".join([NOTICE.replace("matrícula 12.345 do", "do"), SHEET, CLOSING, *second]), flat())
+
+
+@pytest.mark.parametrize("text", ["R-1 Certidão emitida em 10/01/2025 pela Prefeitura", "Data da certidão: 10/01/2025 de casamento", "Data da certidão: 10/01/1990"])
+def test_the_day_of_another_certificate(text):
+    assert rc.issued(folded(text), TODAY) == ""
+
+
+def test_the_files_own_day_wins_over_the_notices_copy():
+    x = flat(registry_url="https://a.br/m.pdf")
+    d.apply(x, {"registry_page": 3, "registry_issued": "2026-01-01"}, "edital")
+    d.apply(x, {"registry_issued": "2026-09-24"}, "matricula")
+    assert dedupe.merge([x], "2026-12-24 10:00")[0]["registry_issued"] == "2026-09-24"
+
+
+def test_a_kept_day_stays_with_its_own_link():
+    old = {"edital_url": "https://a.br/e.pdf", "registry_url": "https://a.br/e.pdf#page=3", "registry_issued": "2026-12-01",
+           "origin": {"registry_issued": "edital", "registry_url": "edital"}}
+    unread = {("https://a.br/e.pdf", "https://a.br/1")}
+    new = {"edital_url": "https://a.br/e.pdf", "registry_url": "https://b.br/other.pdf", "sources": [{"url": "https://a.br/1"}]}
+    export._keep_unread(new, old, unread, "2026-12-23", "2026-12-24", False)
+    assert "registry_issued" not in new
+    same = {"edital_url": "https://a.br/e.pdf", "sources": [{"url": "https://a.br/1"}]}
+    export._keep_unread(same, old, unread, "2026-12-23", "2026-12-24", False)
+    assert (same["registry_url"], same["registry_issued"]) == (old["registry_url"], "2026-12-01")

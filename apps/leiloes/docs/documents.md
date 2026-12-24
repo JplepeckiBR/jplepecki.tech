@@ -143,8 +143,10 @@ kind of each burden leave this step. A copy names owners and debtors, so the pag
 - **Issue date:** only in words a registry uses for the copy itself ("Data da Certidão", the ONR stamp "Solicitado por … Data",
   "certidão emitida em"). If anything on the copy is dated later, the day is left out. It is also left out when the copy
   shows neither the ad's street nor its matrícula number.
-- **Copy inside a notice:** two of three signs on a page (registry header, closing words, two or more entries), after page 1.
-- **Burdens in the notice:** an entry number followed at once by its kind ("R-5 – Hipoteca"). One the notice calls cancelled is left out.
+- **Copy inside a notice:** pages after the first with a registry header, closing words and no word of a sale's terms; one
+  matrícula only. In a notice of several lots, the notice must give this lot the same number.
+- **Burdens in the notice:** an entry number followed at once by its kind ("R-5 – Hipoteca"). Left out when any sentence about it
+  speaks of lifting or absence.
 
 Measured on 24 Dec 2026 on every document we may read: 320 separate copies, 184 PDF notices.
 **No notice had the matrícula attached inside it** (0 of 184), so that path is tested on invented text only. 53 of 184
