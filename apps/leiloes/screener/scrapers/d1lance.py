@@ -132,7 +132,7 @@ def parse_detail(html: str, url: str) -> Listing:
             x.registry_url = MEDIA + quote((media.get("midias") or {}).get("url", ""))
             break
     x.photos = photos(a["href"] for a in soup.select("#lightgallery a[href]"))
-    x.photos_illustrative = illustrative(body)
+    x.photos_illustrative = illustrative(html)  # said in the sale terms, inside the page data
 
     # "com + de 4.000 m²" is not the area, and a matrícula's "no seu todo" figures are the whole plot's.
     measured = re.sub(r"(?i)\bno seu todo\b.{0,400}?[\d.]+(?:,\d+)?\s*m²", "", description)
