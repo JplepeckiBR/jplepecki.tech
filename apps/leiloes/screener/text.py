@@ -56,6 +56,8 @@ def neighbourhood(*texts: str) -> str:
 # "e o respectivo terreno" describes a building's plot, not a property that is land.
 _ITS_LAND = re.compile(r"\bsito (a|na|no|em) |\bsitio (a|na|no) |\b(respectivo|seu|correspondente)\s+(\w+\s+){0,3}terreno|\b(fracao|parte)( ideal)?( de [\d./,]+)? "
                        r"(do|no) (respectivo )?terreno|\bdominio( util)? do terreno")
+# A building's name, and what else stands in it, are not what the unit is.
+_ITS_BUILDING = re.compile(r"\bcentro comercial\b|\bpredio (de uso )?misto\b[^.;]*")
 
 
 def kind(*texts: str) -> str:
@@ -66,11 +68,11 @@ def kind(*texts: str) -> str:
         ("rural", r"\b(sitios?|fazendas?(?! (publica|nacional|municipal|estadual))|chacaras?|(imovel|area) rural)\b"),
         ("garagem", r"\b(vagas?|box)( \w+){0,2} (de |na )?garagem\b|^vagas?\b"),
         ("comercial", r"\b(salas? comercia(l|is)|salas?|lojas?|predios?|galpao|galpoes|conjunto comercial|"
-                      r"andar comercial|ponto comercial|hotel|pousada)\b"),
+                      r"andar comercial|ponto comercial|sobrelojas?|imovel comercial|hotel|pousada)\b"),
         ("outro", r"\bfracao\b"),
     )
     for text in texts:
-        t = _ITS_LAND.sub(" ", norm(text))
+        t = _ITS_BUILDING.sub(" ", _ITS_LAND.sub(" ", norm(text)))
         hits = [(m.start(), k) for k, p in patterns if (m := re.search(p, t))]
         if hits:
             return min(hits)[1]  # the word that appears first describes the property
@@ -87,7 +89,46 @@ _BUSY = re.compile(r"(\b(imovel|apartamento|casa|unidade|bem)\s+(esta |encontra-
                    r"|[-(|]\s*ocupad[oa]\b|\bobrigatoriamente locad[oa]\b|(?:^|[.,;|]\s*)ocupado(?=\s*(?:[.;,|]|$)))")
 
 
+# Someone living in or renting the property. Past tenses, "residente e domiciliado" and addresses do not match.
+_AT = r"(?:n[oa]|neste|nesta|nesse|nessa) (?:(?:referid|mencionad|mesm|dit)[oa] )?"
+_PLACE = r"(?:local|imovel|apartamento|casa|unidade)\b(?!\s*,?\s*(?:n[o°º.]|\d|d[ao] rua|na rua|situad|localizad|vizinh|ao lado))"
+_HOME = r"(?:imovel|apartamento|apto|casa|unidade|sala|loja|bem)"
+_LIVES = re.compile(
+    rf"\b(?:reside|residem|residindo|mora|moram|morando) {_AT}{_PLACE}"
+    rf"|\b(?:{_HOME}|local)\b[^.;]{{0,30}}?(?:\be|serve de|serve como|utilizad[oa] como) (?:a )?(?:residencia|moradia) d[eoa]s?\b"
+    rf"|\b{_HOME}\b[^.;,]{{0,30}}?\b(?:locad|alugad)[oa] (?:a|ao|para|pelo|pela|por)\b"
+    rf"|\b(?:{_HOME}\b[^.;,]{{0,30}}?)?\besta (?:atualmente )?(?:locad|alugad)[oa]\b")
+_ABBREVIATION = re.compile(r"\b(sr|sra|srs|sras|srta|dr|dra|exmo|exma|id|fls|art|av|ed|apt|apto|[a-z])\.")
+_IF = re.compile(r"\b(?:caso|se|eventual\w*|hipotese|porventura|pode\w*|podera\w*|quando|ainda que|mesmo que|desde que)\b")
+_DENIAL = re.compile(r"\b(?:nao|nem|ninguem|nunca|jamais|tampouco|deix\w+)\b")
+# Somebody else's home, or somebody who only looks after the place.
+_OTHERS = re.compile(r"\b(?:vizinh\w+|porteir[oa]|zelador\w*|caseir[oa]|vigia)\b")
+
+
+_CLAUSE = re.compile(r"\b(?:eis que|pois|porque|ja que|uma vez que)\b|:")
+
+
+def residence(text: str) -> str:
+    """"ocupado" when the text says somebody lives in or rents the property, "negado" when it says somebody does
+    not, "" when it says neither. Who it is stays here: only this word leaves."""
+    t = _ABBREVIATION.sub(r"\1", norm(text))
+    t = re.sub(r"\b(?:se encontra|encontra-se|encontrando-se|acha-se|se acha)\b", "esta", t)
+    found = ""
+    for s in re.split(r"[.;!?|]", t):
+        conditional, others = _IF.search(s), _OTHERS.search(s)
+        for clause in _CLAUSE.split(s):  # "X does not live there, as the flat is let" denies only X's living there
+            if m := _LIVES.search(clause):
+                if _DENIAL.search(clause[:m.end()]):
+                    return "negado"  # it outweighs any statement to the contrary: the two cannot both be trusted
+                if not conditional and not others:
+                    found = "ocupado"
+    return found
+
+
 def occupancy(*texts: str) -> str:
+    lived = {residence(t) for t in texts} - {""}
+    if lived == {"ocupado"}:  # against a statement that it is empty, the matter is unknown
+        return "desconhecido" if any(_FREE.search(_CONDITIONAL.sub(" ", norm(t))) for t in texts) else "ocupado"
     for text in texts:
         t = _CONDITIONAL.sub(" ", norm(text))
         if _BUSY.search(t):

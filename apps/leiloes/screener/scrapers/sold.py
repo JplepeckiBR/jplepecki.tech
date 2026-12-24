@@ -19,6 +19,10 @@ SEARCH = ("https://offer-query.superbid.net/offers/?portalId=[2,15]&locale=pt_BR
 PAGE_SIZE, MAX_PAGES = 100, 5
 KINDS = {"apartamentos": "apartamento", "casas": "casa", "salas": "comercial", "galpoes": "comercial",
          "predios": "comercial", "negocios": "comercial", "terrenos urbanos": "terreno"}
+# "1ª Praça: Fechamento: 06/jan/2027, a partir das 10h40 com Valor Mínimo de Venda de R$ 319.876,72 2ª Praça: ..."
+_PRACA = re.compile(r"([12])[ªa] Pra[çc]a:.{0,90}?Fechamento:\s*(\d\d)/([a-z]{3})/(\d{4}),? a partir das (\d{1,2})h(\d\d) "
+                    r"com Valor M[íi]nimo de Venda de (R\$\s*[\d.]+,\d\d)", re.I)
+_MONTHS = "jan fev mar abr mai jun jul ago set out nov dez".split()
 _LEGAL = re.compile(r"\b(associacao|companhia|fundo|seguros|cooperativa)\b")
 
 
@@ -65,6 +69,11 @@ def parse(offer: dict) -> Listing:
     x.date_1 = (offer.get("endDate") or "")[:16]
     if text.norm(auction.get("modalityDesc") or "") != "leilao":  # "Tomada de preço": proposals until the date
         x.direct_sale, x.sale = 1, "venda_direta"
+    praças = {m[1]: (f"{m[4]}-{_MONTHS.index(m[3].lower()) + 1:02d}-{m[2]} {int(m[5]):02d}:{m[6]}", text.money(m[7]))
+              for m in _PRACA.finditer(body) if m[3].lower() in _MONTHS}
+    # Only when both are stated and the offer's own price is one of them, so the text is about this lot.
+    if set(praças) == {"1", "2"} and x.price_1 in (praças["1"][1], praças["2"][1]):
+        (x.date_1, x.price_1), (x.date_2, x.price_2) = praças["1"], praças["2"]
     if m := re.search(r"Valor Avaliado\s*:\s*(R\$\s*[\d.,]+)", body):
         x.appraisal = text.money(m.group(1))
     if (product.get("judicial") or {}).get("processNumber"):

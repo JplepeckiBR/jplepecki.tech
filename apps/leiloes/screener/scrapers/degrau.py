@@ -202,6 +202,10 @@ def parse_detail(html: str, entry: dict, state: dict, source: str) -> Listing | 
     x.photos = photos(a.get("href") for a in soup.select("a.jsLoteImgItem")
                       if "semfoto" not in a.get("href", "").lower())
     x.photos_illustrative = illustrative(plain(soup))
+    # The live service that sets the minimums can carry another valuation than the page's own text.
+    shown = re.search(r"Avalia[çc][ãa]o:\s*R\$\s*([\d.]+,\d{2})", plain(soup))
+    if shown and x.appraisal and abs(fields.number(shown.group(1)) - x.appraisal) > 0.001 * x.appraisal:
+        x.flags.append("preco_divergente")
     return without_neighbours(finish(x, head, conditions, title))
 
 

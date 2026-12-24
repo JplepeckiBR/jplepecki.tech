@@ -146,6 +146,10 @@ def parse_detail(html: str, url: str) -> Listing:
         x.area_total = fields.number(str(built)) or None
     if land and x.area_land is None and x.kind != "apartamento":
         x.area_land = fields.number(str(land)) or None
+    # The page sums up the sale's debts in one of two set phrases.
+    if m := re.search(r"Dívidas: (?:os débitos do imóvel são do (comprador)|o imóvel é vendido (livre) de débitos)", body):
+        who = "comprador" if m[1] else "vendedor"
+        x.debt_iptu, x.debt_condo = x.debt_iptu or who, x.debt_condo or who
     # Arrears and who pays them are stated outside the description, in the page's own summary.
     if m := re.search(r"Débitos informados(.*?)(?:Custos mensais|Descrição da matrícula|Comissão do leiloeiro|$)", body):
         if iptu := re.search(r"IPTU:\s*(R\$\s*[\d.,]+)", m.group(1)):

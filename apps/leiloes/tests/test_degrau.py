@@ -61,3 +61,10 @@ def test_a_building_described_by_its_plot_is_not_land():
     html = read("degrau_lot.html").replace("Apartamento com 52m²", "Terreno de 359m² | Constr. de 2.490m²", 1)
     x = degrau.parse_detail(html, entry, state(), "Franco Leilões")
     assert (x.kind, x.area_total) == ("comercial", 2490)
+
+
+def test_a_valuation_that_differs_from_the_page_text_is_flagged():
+    entry = degrau.parse_sitemap(read("degrau_sitemap.xml"))[1][0]
+    html = read("degrau_lot.html") + "<p>Avaliação: R$182.000,00</p>"
+    assert "preco_divergente" in degrau.parse_detail(html, entry, state(), "Destak Leilões").flags
+    assert "preco_divergente" not in degrau.parse_detail(read("degrau_lot.html"), entry, state(), "Destak Leilões").flags

@@ -3,9 +3,10 @@ import json
 import re
 from urllib.parse import urljoin
 
-from .. import geo, text
+from .. import fields, geo, text
+from ..http import Blocked, Missing
 from ..models import Listing
-from .common import finish, is_closed, keep, photos
+from .common import finish, is_closed, keep, photos, plain
 
 # name: (home page, auctioneer)
 SITES = {"Gustavo Lourenço": ("https://www.gustavoleiloeiro.com.br", "Gustavo Portella Lourenço")}
@@ -43,6 +44,21 @@ def parse(card: dict, base: str, source: str, auctioneer: str) -> Listing:
     return finish(x, title, area.replace("construída", "de área construída"), x.address)
 
 
+def detail(x: Listing, html: str) -> None:
+    """What only the lot page's table and notes say: valuation, matrícula, registry and who pays the debts."""
+    page = plain(re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", html))
+    if m := re.search(r"\bAvalia[çc][ãa]o R\$\s*([\d.]+,\d{2})", page):
+        x.appraisal = x.appraisal or fields.number(m.group(1))
+    if m := re.search(r"\bMatr[íi]cula (\d[\d.]{1,8}(?:-[A-Z])?) ", page):
+        x.matricula = x.matricula or m.group(1).replace(".", "")
+    x.cartorio = x.cartorio or fields.cartorio_beside(page)
+    # The table's "IPTU R$ ..." is not a statement about who pays: only the sale's notes say that.
+    notes = page.partition("Observações importantes")[2]
+    for name, value in fields.debts(notes).items():
+        if getattr(x, name) in (None, ""):
+            setattr(x, name, value)
+
+
 def scrape(client, source: str) -> tuple[list[Listing], int, str]:
     base, auctioneer = SITES[source]
     records: dict[str, dict] = {}
@@ -52,7 +68,15 @@ def scrape(client, source: str) -> tuple[list[Listing], int, str]:
     if not records:
         raise RuntimeError(f"{source}: zero lots found. The site layout probably changed.")
     listings = [parse(c, base, source, auctioneer) for c in records.values()]
-    return [x for x in listings if keep(x) and not geo.outside_state(x.address, x.title)], len(records), ""
+    found = [x for x in listings if keep(x) and not geo.outside_state(x.address, x.title)]
+    unread = 0
+    for x in found:
+        if not x.closed:
+            try:
+                detail(x, client.get(x.url))
+            except (Blocked, Missing):
+                unread += 1
+    return found, len(records), f"{unread} página(s) de lote não lidas" if unread else ""
 
 
 SOURCES = {name: (lambda client, name=name: scrape(client, name)) for name in SITES}

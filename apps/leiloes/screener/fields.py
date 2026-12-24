@@ -4,6 +4,7 @@
 """
 import re
 
+from .documents import NOT_CLEARED
 from . import geo
 from .models import Listing
 from .text import norm as text_norm
@@ -34,8 +35,15 @@ _AREA = re.compile(r"(?<![\d.,])(\d[\d.]*(?:,\d+)?)\s*(m²|m2\b|mts²|mts2\b|met
 _BREAK = re.compile(r"(?<![\s.][A-Za-z])(?<!\bmatr)(?<!\bapto)\.(?=\s+[A-ZÀ-Ü0-9])|[;|•]")
 _NOT_AN_AREA = re.compile(r"comum|piscina|equivalente|fra[çc][ãa]o|por\s+m|valor\s+d[oe]\s+m|pre[çc]o|"
                           r"descoberta|varanda|terra[çc]o|quintal|[aá]rea\s+livre|m[ée]dia|amostra|homogeneiz", re.I)
+# Ground that carries a right of way, the part someone leases, what may be built, an exclusive yard: not the
+# property's size.
+_NOT_THE_PROPERTY = re.compile(r"servid[ãa]o|[aá]rea\s+(?:a\s+ser\s+)?(?:locada|arrendada)|em\s+uso\s+pelo|permitid[ao]|"
+                               r"ocupa[çc][ãa]o\s+m[áa]xima|potencial\s+construtivo|(?:uso|utiliza[çc][ãa]o)\s+exclusiv[oa]", re.I)
+# A figure that closes a plot's measurements is the plot's.
+_MEASURES = re.compile(r"\blado\s+(?:direito|esquerdo)\b|\bde\s+frente\b|\bde\s+fundos?\b|\bconfronta", re.I)
 _LABELS = (
-    ("private", re.compile(r"privativ[ao](?:\s+(?:edificad|constru[ií]d)[ao]\s*)?|[aá]rea\s+[uú]til|metragem\s+[uú]til", re.I)),
+    ("private", re.compile(r"privativ[ao](?:\s+(?:edificad|constru[ií]d)[ao]\s*)?|[aá]rea\s+[uú]til|metragem\s+[uú]til|"
+                           r"(?:edificad|constru[ií]d)[ao]\s+de\s+propriedade\s+exclusiva", re.I)),
     ("land", re.compile(r"terreno|[aá]rea\s+d[oe]\s+lote|lote\s+(?:[uú]nico\s+)?(?:de|com)\b", re.I)),
     ("total", re.compile(r"constru[ií]d[ao]|edificad[ao]|[aá]rea\s+total|total\s+de|constru[çc][ãa]o", re.I)),
 )
@@ -46,6 +54,12 @@ def _label(before: str, after: str) -> str:
     if re.match(r"\s*\(\s*privativa\s*\+\s*comum", after, re.I):
         return "total"
     head = before[-60:]
+    # "área de utilização exclusiva de 681 m², medindo ... de frente" is the lot itself in a condominium of plots.
+    if re.search(r"(?:uso|utiliza[çc][ãa]o)\s+exclusiv[oa]\b[^.;]{0,25}$", head, re.I) and re.match(r"\s*,?\s*medindo", after, re.I):
+        return "land"
+    # "... de uso exclusivo, com área edificada de propriedade exclusiva de": the last words name the property's own.
+    if _NOT_THE_PROPERTY.search(before[-70:]) and not re.search(r"de\s+propriedade\s+exclusiva(?:\s+de)?\s*$", head, re.I):
+        return ""
     if re.search(r"n[º°]\s*\d+\s+que\b[^.;]{0,60}$", head):
         return ""  # "o nº 20 que ... tem 61 m²" is one of several plots
     if re.search(r"R\$\s*[\d.,]+\s*/?\s*$", head) or after.startswith("/"):
@@ -69,6 +83,8 @@ def _label(before: str, after: str) -> str:
     spoiler = max((m.end() + len(head) - len(near) for m in _NOT_AN_AREA.finditer(near)), default=None)
     if spoiler is not None and (best is None or spoiler > best[0]):
         return ""
+    if best is None and re.search(r"com\s+(?:a\s+)?[aá]rea(?:\s+de)?\s*$", head, re.I) and _MEASURES.search(before):
+        return "land"
     if best and best[1] == "land" and re.search(r"fra[çc][ãa]o", head, re.I):
         return ""  # "fração de 1/680 do terreno, com 45 m²" is ambiguous
     return best[1] if best else "plain"
@@ -97,6 +113,11 @@ def _distinct(values: list[float]) -> int:
     return len(kept)
 
 
+def _says_built(text: str, value: float) -> bool:
+    return any(abs(number(m.group(1).rstrip(".")) - value) < 0.01 for m in re.finditer(
+        r"(?:[aá]rea\s+(?:constru[ií]da|edificada)|constru[çc][ãa]o)\s+(?:de\s+|com\s+)?(\d[\d.]*(?:,\d+)?)", text, re.I))
+
+
 def _fill_areas(x: Listing, texts: list[str]) -> None:
     for t in texts:
         found = areas(t)
@@ -112,6 +133,10 @@ def _fill_areas(x: Listing, texts: list[str]) -> None:
             attr = "area_land" if x.kind in ("terreno", "rural") else "area_total"
             if x.area_private is None and x.area_total is None and getattr(x, attr) is None:
                 setattr(x, attr, plain[0])
+    # One figure for both is the ground, unless the ad says that much is built.
+    if x.kind not in ("terreno", "rural") and x.area_total and x.area_total == x.area_land and not any(_says_built(t, x.area_total) for t in texts):
+        # A bare figure in the title may have been taken before the line that says how much is built.
+        x.area_total = next((v for t in texts for v in areas(t).get("total", []) if v != x.area_land), None)
 
 
 # ---- rooms -----------------------------------------------------------------
@@ -256,22 +281,54 @@ _BUYER = (r"(?:por\s+conta|responsabilidade|a\s+cargo)\s+(?:(?:[úu]nica\s+e\s+)
           r"dever[áa]\s+(?:arcar|pagar|quitar)|(?:ser[áa]\s+)?respons[áa]ve)|"
           r"quitad[oa]s\s+(?:\w+\s+)?pel[oa]\s+(?:arrematante|comprador|adquirente)")
 _NOT_BUYER = (r"sub-?rog|livres?\s+(?:e\s+desembara[çc]ad[oa]s?\s+)?d[eo]s?\s+(?:quaisquer\s+)?(?:d[ée]bitos|d[íi]vidas)|"
-              r"(?:por\s+conta|responsabilidade)\s+d[oe]\s+(?:vendedor|comitente)|quitad[oa]s\s+pel[oa]\s+(?:vendedor|comitente)")
+              r"(?:por\s+conta|responsabilidade)\s+d[oe]\s+(?:vendedor|comitente)|"
+              r"quitad[oa]s\s+(?:[^.;]{0,50}?\s)?pel[oa]\s+(?:vendedor|comitente|banco\b(?!\s+arrematante))")
+# Statements that clear every earlier debt at once, without naming IPTU or the condominium.
+_ALL_CLEARED = re.compile(
+    r"isen[çc][ãa]o\s+d[oe]\s+arrematante\s+em\s+rela[çc][ãa]o\s+(?:[àa]s?\s+)?d[ée]bitos\s+anteriores|"
+    r"d[ée]bitos\b[^.]{0,200}?\bsub-?rogar[ãa]o\s+no\s+(?:pre[çc]o|valor|produto)|"
+    r"livre\s+(?:e\s+)?desembara[çc]ad[oa]\s+de\s+(?:todos\s+e\s+)?quaisquer\s+d[ée]bitos", re.I)
+# The wording of the federal Comprei platform.
+_COMPREI_CLEARED = re.compile(r"causa\s+origin[áa]ria\s+de\s+aquisi[çc][ãa]o[^.]{0,120}?desembara[çc]ado\s+e\s+livre\s+de\s+"
+                              r"[ôo]nus[^.]{0,160}?art\.?\s*130", re.I)
+
+
+_TOPIC = {"iptu": r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)",
+          "condo": r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom|cotas\s+condom|"
+                   r"\bIPTU\b[^.;]{0,30}\be\s+(?:d[eo]\s+|o\s+)?condom[íi]nio\b"}
 
 
 def debts(text: str) -> dict:
     """Who pays IPTU and condominium arrears, and how much they are, when the text says."""
     out: dict = {}
     who: dict[str, set] = {"iptu": set(), "condo": set()}
+    text = re.sub(r"IPTU\s+anual\s*:?\s*R\$\s*[\d.]+(?:,\d\d)?", " ", text, flags=re.I)  # the yearly tax, not a debt
     for s in _sentences(text):
-        topics = [k for k, p in (("iptu", r"\bIPTU\b|d[ée]bitos?\s+(?:fiscais|tribut)"),
-                                 ("condo", r"d[ée]bitos?\s+(?:de\s+)?condom|condominia(?:is|l)\b|d[íi]vidas?\s+(?:de\s+)?condom"))
-                  if re.search(p, s, re.I)]
+        topics = [k for k, p in _TOPIC.items() if re.search(p, s, re.I)]
         if not topics:
             continue
+        # "Salvo os débitos de condomínio, todos serão sub-rogados": what opens the sentence is left out of the rest.
+        if m := re.match(r"\s*(?:salvo|exceto|com\s+exce[çc][ãa]o)\b([^,]*),(.*)", s, re.I | re.S):
+            topics = [k for k in topics if not re.search(_TOPIC[k], m[1], re.I)]
+            s = m[2]
+            if not topics:
+                continue
         # "the buyer pays the charges, except IPTU, which comes out of the price"
         exception = re.split(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, maxsplit=1, flags=re.I)
         if len(exception) > 1 and re.search(_NOT_BUYER, exception[1], re.I):
+            for k in topics:
+                who[k].add("vendedor")
+        elif NOT_CLEARED.search(text_norm(s)):
+            for k in topics:
+                who[k].add("comprador")
+        # "the buyer will not pay" is no burden on the buyer.
+        elif re.search(r"\b(?:arrematante|comprador|adquirente)\s+n[ãa]o\s+(?:\w+\s+){0,2}?(?:arcar|respond|pagar|"
+                       r"ser[áa]\s+respons|[ée]\s+respons)", s, re.I):
+            continue
+        # "the seller pays up to the auction, the buyer from then on": what is owed today is the seller's.
+        elif re.search(r"(?:(?:por\s+conta|responsabilidade)\s+d[oe]|quitad[oa]s\s+pel[oa])\s+(?:vendedor|comitente)"
+                       r"(?:\s+vendedor[a]?)?\s+at[ée]\s+[ao]\s+(?:data|dia|encerramento|leil|arremata|posse|assinatura)",
+                       s, re.I):
             for k in topics:
                 who[k].add("vendedor")
         # "from the auction date on, the buyer pays" says nothing about arrears.
@@ -280,14 +337,21 @@ def debts(text: str) -> dict:
                 who[k].add("comprador")
         elif re.search(_NOT_BUYER, s, re.I):
             for k in topics:
-                who[k].add("vendedor")
+                # what an exception names is not cleared by the rest of the sentence
+                if not (len(exception) > 1 and re.search(_TOPIC[k], exception[1], re.I)):
+                    who[k].add("vendedor")
         elif len(topics) == 1 and not re.search(r"n[ãa]o\s+h[áa]", s, re.I):
             if m := re.search(r"(?:total\s+de|valor\s+de|:)\s*R\$\s*([\d.]+,\d{2})", s, re.I):
                 if re.search(r"d[ée]bito|d[íi]vida", s, re.I):
                     out.setdefault(f"debt_{topics[0]}_amount", number(m.group(1)))
+    cleared = any(_COMPREI_CLEARED.search(s) or
+                  (_ALL_CLEARED.search(s) and not re.search(r"\bexceto\b|\bsalvo\b|com\s+exce[çc][ãa]o", s, re.I))
+                  for s in re.split(r"(?<=\.)\s+(?=[A-ZÀ-Ü])", text) if not NOT_CLEARED.search(text_norm(s)))
     for k, values in who.items():
         if values:
             out[f"debt_{k}"] = "parcial" if len(values) > 1 else values.pop()
+        elif cleared:  # what a clause says about one of them outranks the general statement
+            out[f"debt_{k}"] = "vendedor"
     return out
 
 
@@ -312,12 +376,12 @@ def fgts(text: str) -> bool | None:
 
 def matricula(text: str) -> str:
     for m in re.finditer(r"\bmatr(?:[íi]cula(?:d[oa]|s)?|\.)\s*(?:imobili[áa]ria\s*)?(?:do\s+im[óo]vel\s*:\s*)?(?:(?:de|sob)\s+)?(?:o\s+)?(?::\s*)?(?:n\.?[º°o]?\.?[\s:]*)?"
-                         r"(\d[\d.]{1,8}\d)(?![\d/]|-\d\d)", text, re.I):
+                         r"(\d[\d.]{1,8}\d(?:(?-i:-[A-Z])(?![\w-]))?)(?![\d/]|-\d\d)", text, re.I):
         if not re.search(r"leiloeir|jucer|juces|servidor|oficial\s+de\s+justi|avaliador|serventia|escriv",
                          text[max(0, m.start() - 70):m.start()], re.I):
-            digits = m.group(1).replace(".", "")
-            if len(digits) <= 7:
-                return digits
+            number_ = m.group(1).replace(".", "")  # "47069-A" is another registration than "47069"
+            if len(number_.split("-")[0]) <= 7:
+                return number_
     return ""
 
 
@@ -332,21 +396,37 @@ _REGISTRY = re.compile(
 # name notaries and court offices, so they count only right beside the property's matrícula.
 _CITY = r"(?!(?i:sob|n[º°.])\b)[A-ZÀ-Ü][\wÀ-ü]+(?:\s+(?:(?i:de|da|do|das|dos)\s+)?(?!(?i:sob)\b)[A-ZÀ-Ü][\wÀ-ü]+){0,3}"
 _OFFICE = (rf"(?<![\d.,])\b\d{{1,2}}\s*[º°ªo]\.?\s*(?i:of[íi]cio(?:\s+de\s+justi[çc]a)?|circunscri[çc][ãa]o)"
+           rf"(?:\s*\((?i:registro\s+de\s+im[óo]veis)\))?"
            rf"(?:\s+(?i:da\s+comarca\s+)?(?i:d[aeo])\s+{_CITY})?(?:\s*[/-]\s*RJ\b)?")
 _NUMBER = r"(?:(?i:n)\.?\s?[º°o]?\.?\s*)?\d[\d.]*\d(?:-[A-Z])?"
+# "... do Serviço Notarial e de Registro de Imóveis do 3º Ofício"
+_SERVICE = r"(?:(?i:servi[çc]o\s+(?:notarial|registral)(?:\s+e(?:\s+de)?\s+(?:registral|registro(?:\s+de\s+im[óo]veis)?|notarial))?)\s+(?i:do)\s+)?"
 _BESIDE_MATRICULA = (
     re.compile(rf"(?i:matr[íi]cula(?:d[oa])?)\s+(?:(?i:sob)\s+)?(?:(?i:o)\s+)?{_NUMBER}\s*,?\s*(?:(?i:expedida\s+pelo|junto\s+ao|d[oa]|no))\s+"
-               rf"(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?({_OFFICE})"),
-    re.compile(rf"(?i:matriculad[oa])\s+(?:(?i:junto)\s+)?(?i:ao|no)\s+(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?({_OFFICE})\s+(?i:sob)\b"),
+               rf"(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?{_SERVICE}({_OFFICE})"),
+    re.compile(rf"(?i:matriculad[oa])\s+(?:(?i:junto)\s+)?(?i:ao|no)\s+(?:(?i:cart[óo]rio)\s+(?:(?i:d[oe])\s+)?)?{_SERVICE}({_OFFICE})\s*,?\s+(?i:sob)\b"),
 )
 _CIRCUMSCRIPTION = re.compile(rf"(?:(?i:registro\s+de\s+im[óo]veis)|\bRI\b|\bRGI\b)\s+(?i:da)\s+(\d{{1,2}}\s*ª\s*(?i:circunscri[çc][ãa]o)"
                               rf"(?:\s+(?i:de)\s+{_CITY})?(?:\s*/\s*RJ\b)?)")
+
+
+# Caixa's way, which other sites copy: "Matrícula: 469293 Ofício: 9."
+_NUMBERED_OFFICE = re.compile(r"\bmatr[íi]cula(?:\(s\))?\s*:\s*[\d.]+(?:-[A-Z])?\s+of[íi]cio\s*:\s*0?(\d{1,2})\b", re.I)
 
 
 def cartorio(text: str) -> str:
     text = " ".join(text.split())
     if m := _REGISTRY.search(text):
         return m.group(0)
+    if found := cartorio_beside(text):
+        return found
+    offices = {m.group(1) for m in _NUMBERED_OFFICE.finditer(text) if int(m.group(1))}
+    return f"{offices.pop()}º Ofício" if len(offices) == 1 else ""
+
+
+def cartorio_beside(text: str) -> str:
+    """The office named together with the matrícula, which is safe to take from a whole notice."""
+    text = " ".join(text.split())
     for pattern in (*_BESIDE_MATRICULA, _CIRCUMSCRIPTION):
         if found := {m.group(1) for m in pattern.finditer(text)}:
             return found.pop() if len(found) == 1 else ""
@@ -400,6 +480,67 @@ def registry_office(cartorio: str, city: str = "") -> dict | None:
         return {"office": f"{number}ª Circunscrição de Registro de Imóveis", "city": town}
     office = "Ofício de Justiça" if kind == "Ofício de Justiça" else "Ofício de Registro de Imóveis"
     return {"office": f"{number}º {office}", "city": town}
+
+
+# A registry's name as a bank of company records prints it: unaccented, capitalised word by word, cut at 50
+# characters, sometimes split in the middle of a word.
+_ACCENTED = {w.lower(): good for good in (
+    "Ofício Cartório Serviço Imóveis Imóvel Justiça Único Município Circunscrição São Niterói Macaé Piraí Iguaçu "
+    "Maricá Araruama Teresópolis Petrópolis Itaboraí Itaguaí Maringá").split()
+    for w in (good.lower().translate(str.maketrans("íóçúãéáô", "iocuaeao")), good)}
+# Every word a registry's name may hold besides its town; anything else is a place this cannot vouch for.
+_NAME_WORDS = _OFFICE_FILLER | set(
+    "notas nota notarial registral reg imov protestos protesto tabelionato unico municipio titulos documentos e "
+    "distrito interdicoes tutelas pessoas civil".split())
+
+
+def tidy_cartorio(raw: str, city: str = "") -> str:
+    """The name in normal Portuguese, or "" when it names a place that is not in Rio de Janeiro state."""
+    name = " ".join((raw or "").replace("¿", "").replace("\xad", "").split())
+    name = re.sub(r"(\w)[-‐‑]\s+(\w)", lambda m: m[1] + m[2].lower(), name)
+    cut = len(name) == 50
+    for n, word in enumerate(("primeiro", "segundo", "terceiro"), 1):
+        name = re.sub(rf"\b{word}(?= of[íi]cio\b)", f"{n}º", name, flags=re.I)
+    name = re.sub(r"\b(\d{1,2})\s*(?:[Oo]\b|[º°]|\.(?=\s))", r"\1º", name)
+    name = re.sub(r"\b(\d{1,2})[Aa]\b", r"\1ª", name)
+    name = re.sub(r"\b(\d{1,2})(?= (?:of[íi]cio|servi[çc]o|registro|tabelionato)\b)", r"\1º", name, flags=re.I)
+    name = re.sub(r"[^\W\d_]+", lambda m: _ACCENTED.get(m[0].lower(), m[0]), name)
+    name = re.sub(r"\b(De|Da|Do|Das|Dos|E)\b", lambda m: m[1].lower(), name)
+    name = re.sub(r"(?<=[/-] )Rj\b|(?<=/)Rj\b", "RJ", name)
+    name = name[:1].upper() + name[1:]
+
+    plain = text_norm(name.replace("º", " ").replace("ª", " ")).replace("-", " ")
+    towns = {text_norm(c).replace("-", " "): c for c in geo.CITIES} | _TOWN_ALIASES | {
+        "paracambi": "Paracambi", "campo dos goytacazes": "Campos dos Goytacazes"}  # the source's spellings
+    named = []
+    for spelled in sorted(towns, key=len, reverse=True):
+        plain, hits = re.subn(rf"\b{spelled}\b", " ", plain)
+        if hits and towns[spelled]:
+            named.append(towns[spelled])
+    words = plain.split()
+    if cut:  # the end may be half a town ("Rio De") or half a word
+        for n in (3, 2, 1):
+            tail = " ".join(words[-n:])
+            if any(t.startswith(tail) for t in (*towns, *_NAME_WORDS)):
+                del words[-n:]
+                break
+    unknown = [w for w in re.findall(r"[a-z]+", " ".join(words)) if w not in _NAME_WORDS]
+    if unknown:
+        return ""
+    if not cut:
+        return name
+    # Cut off: rebuild it from its number and town, if that is an office known to exist.
+    numbers = set(re.findall(r"\b(\d{1,2})[ºª]", name))
+    words = set(re.findall(r"[a-z]+", text_norm(name)))
+    if len(numbers) == 1 and not words & {"notas", "tabelionato", "protestos"}:
+        number = numbers.pop()
+        town = next((t for t in named if t != geo.RIO), "") or (geo.RIO if named else city)
+        if not named and re.search(r"Cidade do Rio", name):
+            town = geo.RIO
+        kind = "Ofício de Justiça" if re.search(r"Ofício de Justi", name) else "Ofício"
+        if (office := registry_office(f"{number}º {kind} de {town}", city)) and office["city"] == town:
+            return f"{office['office']} {'do' if town == geo.RIO else 'de'} {town}"
+    return name
 
 
 def case_number(text: str) -> str:

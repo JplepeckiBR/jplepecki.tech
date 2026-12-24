@@ -251,6 +251,8 @@ def _twins(a: Item, b: Item) -> bool:
         return False
     if not a.city or a.city != b.city or not a.x.price_1 or a.x.price_1 != b.x.price_1:
         return False
+    if len(a.case) == len(b.case) == 20 and a.case != b.case:  # leave it to the case rule of hard_conflict
+        return False
     if "garagem" in (a.x.kind, b.x.kind) and a.x.kind != b.x.kind:
         return False
     if a.matricula and a.matricula == b.matricula:
@@ -258,12 +260,89 @@ def _twins(a: Item, b: Item) -> bool:
     return _same_address_unit(a, b) and a.units == b.units and _same_area(a, b, 0.001)
 
 
+def _letters(x: Listing) -> dict[str, str]:
+    """"Loja B", "Sala A": the units that a letter alone names."""
+    where = _plain(f"{x.address} | {x.complement}")
+    return dict(re.findall(r"\b(loja|sala|apto|apartamento|casa|bloco)\s+([a-h])\b(?!\s*\d)", where))
+
+
+def _units_agree(a: Item, b: Item) -> bool:
+    """No unit both name differently; "207-B" at one broker is "207" at another."""
+    for k in a.units.keys() & b.units.keys():
+        p, q = sorted((a.units[k], b.units[k]), key=len)
+        if p != q and not re.fullmatch(rf"{re.escape(p)}[a-z]", q):
+            return False
+    p, q = _letters(a.x), _letters(b.x)
+    return all(p[k] == q[k] for k in p.keys() & q.keys())
+
+
+_UNIT_WORDS = {"apartamento": "apto", "apto": "apto", "apt": "apto", "ap": "apto", "unidade": "unidade",
+               "sala": "sala", "salas": "salas", "sl": "sala", "loja": "loja", "lojas": "lojas", "lj": "loja",
+               "sobreloja": "sobreloja", "sobrelojas": "sobrelojas", "casa": "casa", "cs": "casa", "bloco": "bloco",
+               "bl": "bloco", "torre": "bloco", "vaga": "vaga", "vagas": "vagas", "grupo": "grupo", "box": "box",
+               "quiosque": "quiosque", "galpao": "galpao", "lote": "lote", "lt": "lote", "quadra": "quadra",
+               "qd": "quadra", "cobertura": "cobertura"}
+_NAMED = re.compile(r"\b(" + "|".join(sorted(_UNIT_WORDS, key=len, reverse=True)) + r")(?![a-z])\.?\s*"
+                    r"(?:n[o°º]?\.?\s*(?=\d))?(\d+(?:\s?-?\s?[a-z](?![a-z]))?|[a-z](?![a-z]))")
+_BUILDING = re.compile(r"\s*(condominio|edificio|ed|edf|residencial|shopping|centro comercial)\b")
+_NOT_A_NAME = re.compile(r"\b(fundos|frente|terreo|sobrado|anexo|pavimento|andar|lado|parte)\b")
+
+
+def _named_units(a: Item, places: set[str]) -> tuple[set, bool]:
+    """(the units the address names after the street number, whether everything written there was understood)."""
+    address = _plain(a.x.address)
+    after = re.split(rf"(?<!\d){a.number}(?!\d)", address, maxsplit=1)[1:] if a.number else []
+    units, understood = set(), True
+    for part in re.split(r"[,;|()/]|\s[-–—]\s", f"{after[0] if after else ''} , {_plain(a.x.complement)}"):
+        units |= {(_UNIT_WORDS[w], re.sub(r"[\s-]", "", v).lstrip("0")) for w, v in _NAMED.findall(part)}
+        part = re.sub(r"\bcep\b.*|\d{5}-?\d{3}", " ", _NAMED.sub(" ", part))
+        for place in sorted(places, key=len, reverse=True):
+            part = re.sub(rf"\b{re.escape(place)}\b", " ", part)
+        if _BUILDING.match(part) and not _NOT_A_NAME.search(part) and not re.search(r"\d", part):
+            continue  # a building's name says nothing about which unit
+        understood &= not set(re.findall(r"[a-z0-9]+", part)) - {"e", "de", "do", "da", "no", "n", "rj", "brasil"}
+    return units, understood
+
+
+def _same_direct_sale(a: Item, b: Item) -> str:
+    """One direct sale offered by two brokers, each with its own closing day: the same city and the same price
+    to the cent, and either the same matrícula ("matricula") or the same street, number and unit ("address")."""
+    if a.source == b.source or not (a.x.direct_sale or b.x.direct_sale) or a.x.share != b.x.share:
+        return ""
+    if not a.city or a.city != b.city or not _units_agree(a, b):
+        return ""
+    if not {a.x.price_1, a.x.price_2} - {None} & {b.x.price_1, b.x.price_2}:
+        return ""
+    if len(a.case) == len(b.case) == 20 and a.case != b.case:
+        return ""
+    if "garagem" in (a.x.kind, b.x.kind) and a.x.kind != b.x.kind:
+        return ""
+    if a.office and b.office and a.office != b.office:
+        return ""
+    if a.street and b.street and (not _same_street(a, b) or a.number and b.number and a.number != b.number):
+        return ""
+    if a.matricula and b.matricula:
+        return "matricula" if a.matricula == b.matricula else ""
+    if not (a.number and a.number == b.number and _same_street(a, b)):
+        return ""
+    places = {p for x in (a, b) for p in (x.city, x.hood) if p} | {"rio de janeiro"}
+    (p, understood), (q, also) = _named_units(a, places), _named_units(b, places)
+    # An address alone needs both ads to name the same units and nothing else; or the case and the area as well.
+    if not (p == q and understood and also and a.units == b.units) and not (
+            len(a.case) == 20 and a.case == b.case and _same_area(a, b, 0.001)):
+        return ""
+    # A bank's list holds many equal units: there only a price with cents is telling.
+    if (a.catalogue or b.catalogue) and all(p == int(p) for p in (a.x.price_1, b.x.price_1) if p):
+        return ""
+    return "address"
+
+
 def hard_conflict(a: Item, b: Item) -> bool:
     """These cannot be one property."""
     # The bank numbers each property once, which settles it whatever the two ads say.
     if a.ref and b.ref:
         return a.ref != b.ref
-    if _twins(a, b):
+    if _twins(a, b) or _same_direct_sale(a, b) == "matricula":
         return False
     # Notices and aggregators republish one lot with corrections, so this is only for a seller's own pages.
     if not a.rank and not b.rank and a.source == b.source and a.x.url.split("#")[0] != b.x.url.split("#")[0]:
@@ -348,7 +427,7 @@ def match(a: Item, b: Item) -> int:
         return 0
     if a.ref and a.ref == b.ref:
         return 4
-    if _twins(a, b):
+    if _twins(a, b) or _same_direct_sale(a, b) == "matricula":
         return 3
     if a.x.url == b.x.url:
         if a.source != b.source:
@@ -364,6 +443,8 @@ def match(a: Item, b: Item) -> int:
         return 0
     if soft_conflict(a, b):
         return 0
+    if _same_direct_sale(a, b):
+        return 1
     unit_equal = _unit_equal(a, b)
     area = _same_area(a, b)
     appraisal = _same(a.x.appraisal, b.x.appraisal)
@@ -494,6 +575,45 @@ def is_open(x: Listing, now: str) -> bool:
     return not x.closed and (not dates or any(not over(d, now) for d in dates))
 
 
+def _soonest(x: Listing, now: str) -> tuple:
+    """Orders offers by the next round still to come; on one day, the one with more rounds left, then with an hour."""
+    ahead = [d for d in (x.date_1, x.date_2) if d and not over(d, now)]
+    if not ahead:
+        return (1, "", 0, False, "")
+    day = min(d[:10] for d in ahead)
+    d = min((d for d in ahead if d[:10] == day), key=lambda d: (len(d) <= 10, d))
+    return (0, day, -len(ahead), len(d) <= 10, d)
+
+
+def _computed(x: Listing, n: int) -> bool:
+    """A figure worked out from a general percentage, not stated for the lot. Grupo Lance fills its second round
+    with half the first."""
+    if x.origin.get(f"price_{n}") == "calculado":
+        return True
+    return n == 2 and x.source == "Grupo Lance" and bool(x.price_1 and x.price_2 and _close(x.price_2, x.price_1 / 2, 0.001))
+
+
+def _agreed_minimums(rounds: list[dict], lead: Listing, peers: list[Listing]) -> bool:
+    """Where ads of one sale ask different minimums for a round, set it: the seller's own figure, else one stated
+    for the lot over one computed from a general rule, else the higher, the safer mistake for a buyer."""
+    differed = False
+    for r in rounds:
+        n = r["n"]
+        ads = [x for x in (lead, *peers) if len(_rounds(x)) == len(rounds)]
+        said = [(x, getattr(x, f"price_{n}")) for x in ads
+                if getattr(x, f"price_{n}") and (x is lead or x.date_1 or x.date_2 or x.source == "Caixa")]
+        # The platform's one price of today answers the last round an auctioneer lists, and a computed one.
+        if n == len(rounds):
+            said += [(x, x.price_1) for x in peers if len(_rounds(x)) == 1 and x.price_1
+                     and (x.current_price or x.direct_sale and _computed(lead, n))]
+        if not r.get("min") or not said or not _differ([v for _, v in said], 0.005):
+            continue
+        r["min"] = max([v for x, v in said if x.source == "Caixa"] or [v for x, v in said if not _computed(x, n)]
+                       or [v for _, v in said])
+        differed = True
+    return differed
+
+
 def _differ(values, tolerance: float) -> bool:
     values = [v for v in values if v]
     return bool(values) and not _close(min(values), max(values), tolerance)
@@ -511,8 +631,17 @@ def _case_number(x: Listing) -> str:
     return m.group(0) if m else re.sub(r"[^\d./-]", "", x.case_number)[:30]
 
 
+def _photo_rank(url: str) -> int:
+    """Clean first; then Caixa's; then a street picture under a promo; then a map with auction text on it."""
+    for rank, part in enumerate(("caixa.gov.br/fotos/", "leiloeiropublico.com.br/", "rafaelcoutinho.lel.br/"), 1):
+        if part in url:
+            return rank
+    return 0
+
+
 def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
-    """(record, still open). The most authoritative source wins; the others fill what it leaves out."""
+    """(record, still open). The most authoritative source wins; the others fill what it leaves out,
+    except the terms of sale, which all come from the one offer whose next round is soonest."""
     now = now or now_sp()
     ranked = sorted((item(x) for x in members), key=lambda i: (
         not is_open(i.x, now),
@@ -521,6 +650,15 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     every = [i.x for i in ranked]
     # A finished lot supplies nothing to one still on sale: the newer publication wins.
     best = [x for x in every if is_open(x, now)] or every
+    # The price, the rounds, the appraisal and the modality are one offer's terms, so one listing states them all.
+    place = {id(i.x): (not i.x.share, i.rank) for i in ranked}
+    offers = [x for x in best if _rounds(x)]
+    # A platform's undated price of today gives way to a broker who states the day of the same sale.
+    dated = any(d and not over(d, now) for x in offers for d in (x.date_1, x.date_2))
+    lead = min(offers, key=lambda x: (place[id(x)][0], dated and x.current_price, place[id(x)][1],
+                                      not (x.price_1 or x.price_2), _soonest(x, now))) if offers else None
+    if lead:
+        every = [lead] + [x for x in every if x is not lead]
     record, origin = {}, {}
 
     def first(name: str, value=None):
@@ -536,76 +674,136 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
         if v not in (None, "", [], {}):
             record[key] = v
 
+    # The sale is described by the offer whose terms are shown, then by others of that same sale: another court
+    # case's auctioneer, notice or debts say nothing about this one.
+    if lead:
+        # A lead without a case takes the one of the ads that could be its sale: undated, or on one of its days.
+        days = {d[:10] for d in (lead.date_1, lead.date_2) if d}
+        near = [lead] if lead.case_number else [
+            x for x in best if not (x.date_1 or x.date_2) or days & {x.date_1[:10], x.date_2[:10]}]
+        cases = {_case_number(x) for x in near if x.case_number}
+        same_sale = [lead] + [x for x in best if x is not lead and (not x.case_number or cases == {_case_number(x)})]
+    else:
+        same_sale = best
+
+    def of_sale(name: str, value=None):
+        for x in same_sale:
+            v = value(x) if value else getattr(x, name)
+            if v not in (None, "", [], {}):
+                if x.origin.get(name, "anuncio") != "anuncio":
+                    origin[name] = x.origin[name]
+                return v
+        return None
+
     put("kind", first("kind", lambda x: "" if x.kind == "outro" else x.kind) or "outro")
+    if any(_two_storey_home(x) for x in best):
+        record["kind"] = "casa"
+    elif record["kind"] == "terreno" and any(_built_on_land(x) for x in best):
+        record["kind"] = "outro"
     address = lambda x: clean_address(x.address, x.neighbourhood)
     # A real street address from anyone beats a headline from the most authoritative.
     put("address", first("address", lambda x: address(x) if street_number(x.address)[0] else "")
         or first("address", address))
     for key, limit in (("complement", 80), ("condo", 80), ("neighbourhood", 60), ("city", 60),
                        ("seller", 100), ("auctioneer", 100), ("cartorio", 100)):
-        put(key, first(key, lambda x, k=key, n=limit: scrub(getattr(x, k), n)))
+        get = lambda x, k=key, n=limit: scrub(getattr(x, k), n)
+        pick = of_sale(key, get) if key in ("auctioneer", "neighbourhood") else None
+        put(key, pick or first(key, get))  # a place, unlike a sale, is the same in every court case
     put("cep", first("cep", lambda x: d if len(d := re.sub(r"\D", "", x.cep)) == 8 else ""))
-    for key in ("area_private", "area_total", "area_land", "share", "appraisal", "commission"):
+    def terms(name: str, differ) -> object:
+        """The shown ad's, else what the other ads of the same sale agree on. Never another sale's."""
+        said = [(x, v) for x in same_sale if (v := getattr(x, name))]
+        if not said:
+            return None
+        if differ([v for _, v in said]):
+            disputed.add(name)
+            if not lead or said[0][0] is not lead:
+                # An "appraisal" that only repeats the ad's own price does not dispute one stated apart from it.
+                said = [(x, v) for x, v in said if name == "appraisal" and v not in (x.price_1, x.price_2)]
+                if not said or differ([v for _, v in said]):
+                    return None
+        x, v = said[0]
+        if x.origin.get(name, "anuncio") != "anuncio":
+            origin[name] = x.origin[name]
+        return v
+
+    disputed = set()
+    put("appraisal", terms("appraisal", lambda values: _differ(values, 0.01)))
+    put("commission", of_sale("commission", lambda x: x.commission or None))
+    for key in ("area_private", "area_total", "area_land", "share"):
         put(key, first(key, lambda x, k=key: getattr(x, k) or None))
+    # One source's "total" that is another's ground is the ground.
+    total, land = record.get("area_total"), record.get("area_land")
+    if record["kind"] not in ("terreno", "rural") and total and land and _close(total, land, 0.005) and not any(x.area_total == x.area_land == total for x in best):
+        del record["area_total"]
     for key in ("bedrooms", "suites", "parking"):
         put(key, first(key))
 
-    with_rounds = [x for x in best if _rounds(x)]
-    if with_rounds:
-        lead = with_rounds[0]
-        rounds = {r["n"]: r for r in _rounds(lead)}
-        for x in with_rounds[1:]:
-            for r in _rounds(x):
-                mine = rounds.get(r["n"])
-                if mine is None:
-                    if is_open(x, now) == is_open(lead, now):
-                        rounds[r["n"]] = r
-                elif not mine.get("date") or mine["date"][:10] == r.get("date", "")[:10]:
-                    for k, v in r.items():
-                        mine.setdefault(k, v)
-        rounds = [rounds[n] for n in sorted(rounds)]
-        # Sources that disagree on a date: show the earliest still to come, so that nobody misses it.
-        dates_differ = False
-        for r in rounds:
-            ahead = [d for x in best if (d := getattr(x, f"date_{r['n']}", "")) and not over(d, now)]
-            if len({d[:10] for d in ahead}) > 1:
-                dates_differ = True
-                r["date"] = min(ahead, key=lambda d: (d[:10], len(d) <= 10, d))
+    dates_differ = False
+    if lead:
+        rounds = _rounds(lead)
+        # Sources that disagree on a date are flagged, so that the buyer checks.
+        for n in (1, 2):
+            ahead = [d for x in best if (d := getattr(x, f"date_{n}")) and not over(d, now)]
+            dates_differ |= len({d[:10] for d in ahead}) > 1
+        peers = [x for x in same_sale if x is not lead and x.share == lead.share]
+        # An ad with no date at all may be left over from another sale: it does not set a figure.
+        if _agreed_minimums(rounds, lead, peers):
+            disputed.add("price")
+        # A sale open today at a lower price comes before any round still to come: its price is the minimum now.
+        open_now = next((x for x in (lead, *peers) if x.current_price and x.price_1), None)
+        shown = price_of(rounds, now)[0]
+        if open_now and shown and open_now.price_1 < shown and not _close(open_now.price_1, shown, 0.005):
+            lead, rounds = open_now, _rounds(open_now)
+            same_sale = [lead] + [x for x in same_sale if x is not lead]
+            disputed.add("price")
         put("rounds", rounds)
         price, n = price_of(rounds, now)
         put("price", price)
         put("price_round", n)
+        # What each dated ad of this sale asks today, against what is shown.
+        asked = [price_of(_rounds(x), now)[0] for x in peers if x.date_1 or x.date_2 or x.direct_sale]
+        if price and any(v and not _close(v, price, 0.005) for v in asked):
+            disputed.add("price")
 
-    sale = next((x.sale for x in best if x.sale), "")
-    put("sale", sale or ("venda_direta" if any(x.direct_sale for x in best) else "leilao"))
-    put("modality", first("modality"))
+    sale = next((x.sale for x in same_sale if x.sale), "")
+    put("sale", sale or ("venda_direta" if any(x.direct_sale for x in same_sale) else "leilao"))
+    put("modality", terms("modality", lambda values: len(set(values)) > 1))
     put("occupancy", first("occupancy", lambda x: x.occupancy if x.occupancy in ("livre", "ocupado") else ""))
-    put("debts", {k: v for k, v in (("iptu", first("debt_iptu")), ("condo", first("debt_condo")),
-                                    ("iptu_amount", first("debt_iptu_amount")),
-                                    ("condo_amount", first("debt_condo_amount"))) if v})
+    put("debts", {k: v for k, v in (("iptu", of_sale("debt_iptu")), ("condo", of_sale("debt_condo")),
+                                    ("iptu_amount", of_sale("debt_iptu_amount")),
+                                    ("condo_amount", of_sale("debt_condo_amount"))) if v})
     for key in ("financing", "fgts"):
-        put(key, first(key))
+        put(key, of_sale(key))
     put("matricula", first("matricula", lambda x: scrub(x.matricula, 30) if re.search(r"\d", x.matricula) else ""))
-    put("case_number", first("case_number", _case_number))
-    # Caixa's one picture usually shows the building from the street, so an auctioneer's go first.
+    if number := record.get("matricula"):  # one source may drop the letter another keeps: "47069-A"
+        record["matricula"] = next((x.matricula for x in best if re.fullmatch(rf"{re.escape(number)}-[A-Z]", x.matricula)),
+                                   number)
+    put("case_number", (_case_number(lead) if lead else "") or of_sale("case_number", _case_number))
+    # Caixa's one picture usually shows the building from the street, so an auctioneer's go first; but not those of
+    # the two that print their banner over the picture.
     pictures = dict.fromkeys(u for x in best for p in x.photos if (u := link(p)))
-    put("photos", sorted(pictures, key=lambda u: "caixa.gov.br/fotos/" in u)[:6])
+    put("photos", sorted(pictures, key=_photo_rank)[:6])
     illustrative = {u for x in best if x.photos_illustrative for p in x.photos if (u := link(p))}
     put("photos_illustrative", [u for u in record.get("photos", []) if u in illustrative])
-    put("edital_url", first("edital_url", lambda x: link(x.edital_url)))
+    put("edital_url", of_sale("edital_url", lambda x: link(x.edital_url)))
     put("registry_url", first("registry_url", lambda x: link(x.registry_url)))
     for key in ("furnished", "luxury"):
         if any(getattr(x, key) for x in best):
             record[key] = True
 
     flags = [f for x in best for f in x.flags]
-    if with_rounds and dates_differ:
+    # A day proposals open is no deadline, yet another ad closing on another day still calls for a check.
+    opening = {x.opens for x in best if x.opens}
+    if dates_differ or (opening and any(
+            not x.opens and (x.direct_sale or x.date_1 and x.date_1[:10] not in opening) for x in best)):
         flags.append("data_divergente")
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")
-    if (_differ([x.appraisal for x in best], 0.01)
+    if (disputed
+            or _differ([x.appraisal for x in best], 0.01)
             or any(_differ([getattr(x, f"price_{n}") for x in best
-                            if getattr(x, f"date_{n}")[:10] == getattr(best[0], f"date_{n}")[:10]], 0.01)
+                            if getattr(x, f"date_{n}")[:10] == getattr(lead or best[0], f"date_{n}")[:10]], 0.01)
                    for n in (1, 2))):
         flags.append("preco_divergente")
     if any(_differ([getattr(x, f) for x in best], 0.02) for f in ("area_private", "area_total")):
@@ -625,10 +823,33 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     return record, any(is_open(x, now) for x in every) and not closed_at_origin
 
 
+_SEVERAL = re.compile(r"\s*(salas|lojas|terrenos|lotes|apartamentos|casas|imoveis|galpoes|predios|unidades|vagas)\b")
+
+
+def _two_storey_home(x: Listing) -> bool:
+    """A whole two-storey building described room by room, with bedrooms and a kitchen, is a house."""
+    t = text.norm(x.description)
+    return bool(re.search(r"\bpredio de (dois|2) pavimentos\b", t) and re.search(r"\bquartos\b", t)
+                and re.search(r"\bcozinha\b", t) and not re.search(r"\b(loja|sala comercial|apartamento)s?\b", t))
+
+
+def _built_on_land(x: Listing) -> bool:
+    """"1.136m² de terreno e 642m² de área construída": not bare land, though what stands there is not said."""
+    return x.kind == "terreno" and bool(re.search(r"\d\s*m2 de (area )?construid", text.norm(x.title)))
+
+
+def _whole_lot(x: Listing) -> None:
+    """A lot of several units, priced far above the appraisal beside it: that appraisal, and the area, are one unit's."""
+    if (_SEVERAL.match(text.norm(x.title)) and x.appraisal and x.price_1 and x.appraisal < 0.8 * x.price_1):
+        x.appraisal = x.area_private = x.area_total = x.area_land = None
+
+
 def dedupe(listings: list[Listing], now: str | None = None) -> tuple[list[dict], list[dict]]:
     """(open records, finished records)."""
     now = now or now_sp()
     opened, finished = [], []
+    for x in listings:
+        _whole_lot(x)
     for members in groups([x for x in listings if link(x.url)]):
         record, live = merge(members, now)
         (opened if live else finished).append(record)

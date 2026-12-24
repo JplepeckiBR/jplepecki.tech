@@ -165,3 +165,12 @@ def test_same_price_at_one_number_on_two_sites():
     assert len(groups([a, lot("Mondaini Leilões", "u2", price_1=900001.0, price_2=450001.0)])) == 2
     assert len(groups([a, lot("Mondaini Leilões", "u2", date_1="2027-03-01 13:00")])) == 2
     assert len(groups([a, lot("Caixa", "u2")])) == 2
+
+
+def test_a_direct_sale_with_two_rounds_keeps_the_second():
+    body = ("<h2>Apartamento</h2><p>Avaliado Em: R$ 8.000.000,00 Lance Inicial: R$ 8.000.000,00 "
+            "Lance Inicial para Segundo Leilão: R$ 4.000.000,00</p>")
+    card = {"url": "https://p.example/leiloes/venda-direta-x/1", "address": "Rua das Amostras, 10",
+            "dates": ["2027-02-17 14:00", "2027-02-18 14:00"], "case": ""}
+    x = paulobotelho.parse_detail(body, card)
+    assert (x.price_1, x.price_2, x.date_2) == (8_000_000, 4_000_000, "2027-02-18 14:00")

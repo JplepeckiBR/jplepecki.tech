@@ -46,3 +46,11 @@ def test_scrape_opens_only_rj_lots():
 def test_scrape_needs_lots():
     with pytest.raises(RuntimeError):
         d1lance.scrape(Site("<html></html>"))
+
+
+@pytest.mark.parametrize("phrase,who", [("os débitos do imóvel são do comprador, assim como ITBI", "comprador"),
+                                        ("o imóvel é vendido livre de débitos. ITBI", "vendedor")])
+def test_the_page_s_summary_says_who_pays_the_debts(phrase, who):
+    html = page("d1lance_lot.html").replace("Débitos informados", "Outros")
+    x = d1lance.parse_detail(html + f"<p>Dívidas: {phrase}</p>", URL)
+    assert (x.debt_iptu, x.debt_condo) == (who, who)

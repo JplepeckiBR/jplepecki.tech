@@ -302,3 +302,9 @@ def test_a_suite_listed_apart_leaves_bedrooms_unknown():
 
 def test_iptu_not_yet_due_is_not_a_debt():
     assert d.debt_amounts(d.fold("Débitos de IPTU a vencer no valor de R$ 634,47.")) == {}
+
+
+def test_debts_paid_out_of_the_price_are_not_the_buyers():
+    s = d.fold("Ou seja, na arrematação, o preço tem o condão de satisfazer o crédito tributário e os demais débitos "
+               "relativos ao bem (IPTU e Condomínio).")
+    assert d.debts(s) == {"debt_iptu": "vendedor", "debt_condo": "vendedor"}
