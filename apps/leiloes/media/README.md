@@ -12,8 +12,8 @@ and the maximum bid → "Pedir matrícula" (tapped, without leaving the site) �
 From the repo root (under 3 minutes on 24 cores):
 
 ```sh
-source /home/joaol/work/tools/env.sh      # browser libraries for Playwright
-node apps/leiloes/media/make-video.mjs    # add --voice cadu|faber|jeff to force a voice
+source ~/work/tools/env.sh      # browser libraries for Playwright
+node apps/leiloes/media/make-video.mjs    # optional: --voice cadu|faber|jeff, --listing ID
 ```
 
 Needs: `npm ci`; a Python venv with `piper-tts`, `faster-whisper`, `imageio-ffmpeg` and `numpy`; the Piper voices.
@@ -21,7 +21,7 @@ The first run downloads the Whisper `small` model (free, MIT).
 
 | Variable | Default |
 |---|---|
-| `VIDEO_DIR` | `/home/joaol/work/video` (output; `build/` inside it is wiped on every run) |
+| `VIDEO_DIR` | `~/work/video` (output; `build/` inside it is wiped on every run) |
 | `VIDEO_PYTHON` | `$VIDEO_DIR/.venv/bin/python` |
 | `VIDEO_VOICES` | `$VIDEO_DIR/voices` |
 
@@ -34,6 +34,20 @@ Chosen by rule among the Barra da Tijuca apartments and houses of "Alto padrão 
 confidence, appraisal, matrícula, cartório, a photo that loads, not stated as occupied. One priced R$ 4–15 million
 comes first; if there is none, the highest price that meets the rest. The log line `facts` shows the choice
 (`example`), how many met the rule (`fitting`) and whether it is in the range (`inRange`).
+
+Among equals, a photo the page labels "site" comes before one labelled "Caixa" (usually the building or the street), and
+"ilustrativa" comes last. Nothing is cropped, so a label the page
+puts on a photo stays.
+
+`--listing ID` forces one listing (same requirements, any neighbourhood with a chip; it may be occupied). If its
+maximum bid is below the minimum at the first period, the narration says so before anything else.
+
+## Hidden on purpose
+
+In the recording only, by editing the page at capture time: the flat, block or house number is cut from addresses,
+the "Complemento" row is removed, a matrícula number loses its last three digits, and the thumbnails of the other
+listings are slightly blurred (some are adverts with the flat number printed in the picture). The example's own photos
+stay sharp: look at them. The run stops if a flat or block number is still on screen as text.
 
 ## When the run stops
 
@@ -52,9 +66,9 @@ ffmpeg -i leiloes-demo-9x16.mp4 -vf "fps=1/3,scale=270:480,tile=8x4" -frames:v 1
 ```
 
 - The listing: its price, area, type and appraisal match the narration. Look at the photo (no people, no number
-  plates, no auctioneer advertising you would not show) and the address, which appears as the site shows it.
+  plates, no auctioneer advertising you would not show) and that no flat number shows, in the text or in the picture.
 - Occupancy: what is said matches the "Riscos" section on screen.
-- Slider: the big figures match the card at 24, 36 and 48 months, and "cai/sobe" matches them.
+- Slider: the card's maximum-bid box stays in view; the big figures match it at 24, 36 and 48 months, and "cai/sobe" matches them.
 - Each tap lands on its button and the yellow ring is on the thing being said.
 - No caption is cut, overlaps the phone or has a typo; the end card stays at least 3 s.
 - The photos on the cards are new: check that nothing on the first screens is unsuitable.
