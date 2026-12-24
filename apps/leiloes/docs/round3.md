@@ -11,7 +11,8 @@ Started 23 Dec 2026, 20:16 (New York). Items 10, 11 and 12 of the brief. The oth
    according to the doorman, debts paid from the price, appraised in July 2026. The story is that it looks cheap, and the
    tool shows the most to pay and how fast it would have to sell. Read the notice again if the listing changed.
    Ruled out: `df853eecf536` (2022 appraisal will be updated; perhaps only rights to the flat are seized), `3cb8777d1b85`
-   (seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out), `284ca9c4b6f0` (perhaps occupied).
+   (seizures cover 63.70%), `403249e01e95` (people live there), `8e3aed03b953` (rented out), `284ca9c4b6f0` (perhaps occupied),
+   `31bc62ed59e5` (another court auctioned it in December, result unknown; it has residents and no photo).
 3. Copy `leiloes-demo-{9x16,16x9}.mp4`, `leiloes-demo-9x16.vtt` and `leiloes-demo-9x16-poster.jpg` into
    `apps/leiloes/media/`; the site does not build without them. Then open the PR.
 
