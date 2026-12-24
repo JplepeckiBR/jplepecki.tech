@@ -15,7 +15,7 @@
 
 | Group | Checked | Read | Added now | Refuses us | Other |
 |---|---|---|---|---|---|
-| Auctioneers in the JUCERJA register, not cancelled | 187 | 30 | 17 | 24 | 15 have nothing in RJ, 11 answer but cannot be counted, 13 did not answer, 45 without a site found, 32 art or no property |
+| Auctioneers in the JUCERJA register, not cancelled | 187 | 30 | 16 | 24 | 15 have nothing in RJ, 11 answer but cannot be counted, 13 did not answer, 45 without a site found, 33 art or no property |
 | Courts | TJRJ, TRF2, JFRJ, TRT1 | none | none | TRT1 | The others publish notices or the auctioneers' register, not a list of lots. Their sales reach us through the auctioneers |
 | Banks and servicers | 20 | Caixa, BB, Emgea | none | Santander, Vitrine Bradesco, BRB, Rioprevidência, Resale, Pagimovel | The rest have no list of their own |
 | Federal sales | 5 | PGFN lots through Leiloeiro Público | none | Comprei | SPU has none on offer; INSS and Correios show no list; Receita Federal not confirmed |
@@ -44,8 +44,8 @@ way and may repeat a property, so the share is a guide, not an exact figure.
   27 auctioneers and 4 platforms that refuse us explain part of it; how much cannot be known without reading them.
 - **After:** the 16 added sites had 22 open lots on 24 Dec. 9 match nothing we had; the other 13 repeat a price or a matrícula
   already here, so some of them may also be new. Expect about 9 to 15 more listings, 0.2%, but 1% to 2% of the auctioneers' part.
-- **Against each auctioneer's own list:** the last full run (13:34 UTC) read every lot the 38 answering sites list, page by page, and
-  logs "lots read, in RJ" for each. Lots left out are other states, closed ones or sales without a date.
+- **Against each auctioneer's own list:** the last full run (13:34 UTC) paged through the lists of the 38 answering sites and
+  logs "lots read, in RJ" for each (known limits of two platforms are under Limits). Lots left out are other states, closed ones or sales without a date.
 - **By city:** the aggregators' pages were read for the state and Rio city only. Reading stopped when we found that both terms of use forbid
   automatic reading, though robots.txt allows it. No scraper was built and none should be without permission.
 

@@ -188,7 +188,7 @@ leilão de arte ou sem imóveis, julgado pela plataforma. O resumo está em `sou
 | Valdir Alexandre Gomes Teixeira | Regular | valdirteixeiraleiloeiro.com.br | fora do escopo |
 | Valmir Matos Da Silva | Irregular | - | site não achado |
 | Valéria Pontes Braga Kahn | Regular | mvleiloes.com.br | recusa |
-| Vera Lucia Bottrel Tostes | Regular | veratostesleiloes.com.br | **adicionada** |
+| Vera Lucia Bottrel Tostes | Regular | veratostesleiloes.com.br | fora do escopo |
 | Victor Alberto Severino Frazão | Regular | vincoleiloes.com.br | nada no RJ |
 | Victor Recoliano Mendes Ferreira | Regular | - | site não achado |
 | Walter Fonseca Rezende Filh0 | Regular | walterrezende.com.br | dá para ler |
