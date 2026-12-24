@@ -77,8 +77,8 @@ Measured on 24 Dec 2026, from a sample:
 | Passed | 0 | 5 |
 
 - An independent reviewer looked at 44 of them: everything that passed and the largest of the rest. In the editais there
-  was no photo among them: coats of arms, court stamps, ornaments, scanned text. The filter had wrongly dropped one real
-  photo, a house front whose number counted as text.
+  was no photo among them: coats of arms, court stamps, ornaments, scanned text. In a laudo, the filter had wrongly dropped
+  one real photo, a house front whose number counted as text.
 - All six real photos were in one laudo. One showed only the surroundings.
 - Every one of the laudos' listings already has photos in its ad. The 30 listings without a photo come from sites on whose
   sampled pages no laudo was found (LeilãoVip was not checked), so the stage would have published nothing.
