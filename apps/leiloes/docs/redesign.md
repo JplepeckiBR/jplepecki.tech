@@ -1,0 +1,45 @@
+# Valor de mercado, configurações e redesenho: andamento
+
+**Próximo passo:** quando o PR #28 entrar, descrever os campos novos de `market` e o `mudancas.json` em data-contract.md;
+depois da próxima atualização dos dados, conferir no ar os valores de mercado novos.
+
+| Etapa | Situação |
+|---|---|
+| Valor de mercado: diagnóstico, modelo, teste, confiança pelo erro | no ar no código (PR #30); os números novos chegam com a próxima atualização ([market-value.md](market-value.md)) |
+| Redesenho: Hoje, Explorar, Resumo, Ajustes, tela do imóvel | no ar (PR #32) |
+| Configurações dentro de Ajustes | no ar (PR #32) |
+| Campos novos de `market` em data-contract.md | depois do PR #28, que muda o mesmo arquivo |
+
+## As telas
+
+| Endereço | Tela |
+|---|---|
+| `/tools/leiloes/` | Hoje: quantos cabem no lance máximo, três números, os 3 melhores, próximo leilão, dica para a primeira visita |
+| `?tela=explorar`, ou qualquer busca (`?p=alto`, `?b=Leblon`) | Explorar: busca, busca pronta, ordem, filtros, lista |
+| `?tela=resumo` | Resumo do dia e de 7 dias, com o texto pronto para mandar |
+| `?tela=ajustes` | Configurações, idioma, como funciona, legenda, glossário, fontes |
+| `#id`, em qualquer uma | Tela do imóvel. Voltar devolve a mesma posição da lista |
+
+## Decisões
+
+- **Um veredito por imóvel** (`src/lib/leiloes/verdict.ts`): verde com folga, amarelo até 10% acima, vermelho acima,
+  cinza sem estimativa. Com confiança baixa a folga aparece como "incerto", nunca verde.
+- **"Cabe se vazio"** (decisão de produto, JP pode mudar): quase nenhum anúncio diz se há alguém morando, e um imóvel ocupado
+  vale bem menos para quem compra. Se a ocupação não é informada e o mínimo só cabe com o imóvel vazio, o sinal é meia
+  bolinha âmbar, não verde; a tela do imóvel mostra o máximo se estiver ocupado, e Hoje e Resumo dizem quantos dependem
+  disso. Verde fica para o que cabe dos dois jeitos ou é declarado vazio. A conta é a mesma, refeita com `ocupado`.
+- **"Hoje há N imóveis"** conta o estado todo, com confiança média ou alta: é a busca "Melhores negócios". Se nenhum
+  cabe, a tela diz isso e mostra os mais perto de caber.
+- "Top picks" virou "Melhores negócios" e "Flip rápido", "Revenda rápida". Os endereços (`?p=top`, `?p=flip`) não mudaram.
+- A ordem padrão é "Melhores primeiro", nunca o maior preço.
+- O preço da lista e a data ao lado são da mesma rodada. A tela do imóvel mostra também a outra data e o preço dela.
+- Campo vazio não aparece. Exceção: dívida que o anúncio não informa, porque muda o risco.
+- Novos, quedas e datas do Resumo são dos 15 bairros de alto padrão; os melhores são do estado todo. Nada conta como
+  novo antes de 24/12/2026, o dia seguinte ao começo dos dados.
+
+## Conferir
+
+```
+npm run test:leiloes && npm run build && node scripts/leiloes-check.mjs
+node scripts/leiloes-docs-shots.mjs   # refaz as imagens de "Como funciona"; depois, build de novo
+```

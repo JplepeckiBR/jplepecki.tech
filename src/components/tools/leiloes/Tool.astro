@@ -1,8 +1,5 @@
 ---
-// The whole page is drawn by app.ts; this is the frame it fills.
-import { HOWS, WHOS } from '../../../lib/leiloes/classify';
-import { HOLD_RANGE, DEFAULTS } from '../../../lib/leiloes/estimate';
-import { iconSvg, markSvg } from '../../../lib/leiloes/icons';
+// Four screens and the property screen. app.ts draws what is inside them; this is the frame.
 import { STRINGS, type Key } from '../../../lib/leiloes/i18n';
 import FilterDialog from './FilterDialog.astro';
 import Legend from './Legend.astro';
@@ -10,138 +7,115 @@ import T from './T.astro';
 import './leiloes.css';
 
 const pt = STRINGS.pt;
-const sorts = ['data', 'ajustado', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
-// The icon row: how it is sold, then who sells. The filters behind them are the dialog's own.
-const toggles = [
-  { field: 'hows', label: 'f_how' as Key, items: HOWS.map((v) => ({ v, name: `how_${v}` as Key, icon: iconSvg(v, 'desconhecido') })) },
-  { field: 'whos', label: 'f_who' as Key, items: WHOS.filter((v) => v !== 'desconhecido').map((v) => ({ v, name: `who_${v}` as Key, icon: markSvg(v) })) },
+const sorts = ['ajustado', 'data', 'retorno', 'desconto', 'preco', 'preco_desc'] as const;
+const tabs = [
+  { id: 'hoje', icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>' },
+  { id: 'explorar', icon: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' },
+  { id: 'resumo', icon: '<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4"/>' },
+  { id: 'ajustes', icon: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>' },
 ];
+const dialogs = [['legend', 'legend'], ['glossary', 'glossary'], ['presets', 'choosePreset']] as [string, Key][];
 ---
 
-<main id="main" class="lx desk-mat" data-lx>
+<main id="main" class="lx" data-lx>
+  <nav class="lx-tabs" data-i18n-label="nav" aria-label={pt.nav} data-tabs>
+    {tabs.map(({ id, icon }) => (
+      <button type="button" data-nav={id}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" set:html={icon} />
+        <T k={`nav_${id}` as Key} />
+      </button>
+    ))}
+  </nav>
+
   <div class="lx-wrap">
-    <header class="lx-sheet lx-top">
-      <div class="lx-top__row">
-        <h1><T k="title" /></h1>
-        <div class="lx-lang" role="group" data-i18n-label="language" aria-label={pt.language}>
-          <button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">PT</button>
-          <button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button>
-        </div>
-      </div>
-      <p class="lx-meta" data-updated role="status"><T k="loading" /></p>
-      <p class="lx-warn" data-stale hidden></p>
-      <div class="lx-top__links">
-        <button type="button" class="lx-link" data-open="legend" aria-haspopup="dialog"><T k="legend" /></button>
-        <button type="button" class="lx-link" data-open="glossary"><T k="glossary" /></button>
-        <button type="button" class="lx-link" data-open="settings"><T k="assumptions" /></button>
-        <a class="lx-link" href="/tools/leiloes/como-funciona/"><T k="howItWorks" /></a>
-      </div>
-    </header>
-
     <noscript><p class="lx-sheet">{pt.noscript}</p></noscript>
+    <p class="lx-warn" data-stale hidden></p>
+    <button type="button" class="lx-custom" data-custom hidden><T k="customSettings" /></button>
+    <div class="lx-empty" data-failure hidden></div>
 
-    <section class="lx-sheet lx-controls" data-controls>
-      <div class="lx-lead" role="group" data-i18n-label="presets" aria-label={pt.presets} data-lead></div>
-      <div class="lx-scroller">
-        <div class="lx-strip" role="group" data-i18n-label="presets" aria-label={pt.presets} data-presets></div>
-      </div>
-      <div class="lx-search">
-        <label class="sr-only" for="lx-q"><T k="search" /></label>
-        <input id="lx-q" type="search" autocomplete="off" enterkeyhint="search" data-i18n-ph="search" placeholder={pt.search} data-q />
-        <ul class="lx-suggest" data-suggest data-i18n-label="suggestions" aria-label={pt.suggestions} hidden></ul>
-      </div>
-      <div class="lx-scroller">
-        <div class="lx-strip" role="group" data-i18n-label="hoods" aria-label={pt.hoods} data-hoods></div>
-      </div>
-      <div class="lx-toggles">
-        {toggles.map((group) => (
-          <div class="lx-toggles__group" role="group" data-i18n-label={group.label} aria-label={pt[group.label]}>
-            {group.items.map(({ v, name, icon }) => (
-              <button type="button" class="lx-toggle" data-toggle={group.field} data-value={v} aria-pressed="false" data-i18n-label={name} aria-label={pt[name]}>
-                <span class="lx-toggle__icon" set:html={icon} />
-                <span data-i18n={`cap_${v}`}>{pt[`cap_${v}` as Key]}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div class="lx-hold">
-        <label for="lx-hold"><T k="holdLabel" /></label>
-        <input id="lx-hold" type="range" min={HOLD_RANGE[0]} max={HOLD_RANGE[1]} step="1" value={DEFAULTS.holdMonths} data-hold />
-        <output for="lx-hold" data-hold-out></output>
-        <p class="lx-hold__note" data-hold-note hidden></p>
-      </div>
-      <div class="lx-bar">
-        <button type="button" class="lx-btn" data-open="filters" aria-haspopup="dialog">
-          <T k="filters" /><span class="lx-badge" data-badge hidden></span>
-        </button>
-        <label class="lx-sort"><span class="sr-only"><T k="sort" /></span>
-          <select data-sort>
-            {sorts.map((s) => <option value={s} data-i18n={`sort_${s}`}>{pt[`sort_${s}`]}</option>)}
-          </select>
-        </label>
-      </div>
+    <section data-screen="hoje">
+      <p class="lx-meta" data-today role="status"><T k="loading" /></p>
+      <div data-hoje></div>
     </section>
 
-    <section class="lx-sheet lx-summary" data-summary hidden>
-      <div class="lx-summary__row">
-        <p class="lx-count" role="status" data-count></p>
-        <div class="lx-view" role="group" data-i18n-label="view" aria-label={pt.view}>
-          <button type="button" data-view="open" aria-pressed="true"><T k="view_open" /></button>
-          <button type="button" data-view="past" aria-pressed="false"><T k="view_past" /></button>
+    <section data-screen="explorar" hidden>
+      <div class="lx-explore__top">
+        <h1 tabindex="-1"><T k="nav_explorar" /></h1>
+        <div class="lx-search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <label class="sr-only" for="lx-q"><T k="search" /></label>
+          <input id="lx-q" type="search" autocomplete="off" enterkeyhint="search" data-i18n-ph="search" placeholder={pt.search} data-q />
+          <ul class="lx-suggest" data-suggest data-i18n-label="suggestions" aria-label={pt.suggestions} hidden></ul>
+        </div>
+        <div class="lx-bar">
+          <button type="button" class="lx-pillbtn lx-pillbtn--on" data-open="presets" aria-haspopup="dialog"><span data-preset-name></span> <span aria-hidden="true">▾</span></button>
+          <label class="lx-sort"><span class="sr-only"><T k="sort" /></span>
+            <select class="lx-pillbtn" data-sort>
+              {sorts.map((s) => <option value={s} data-i18n={`sort_${s}`}>{pt[`sort_${s}`]}</option>)}
+            </select>
+          </label>
+          <button type="button" class="lx-pillbtn" data-open="filters" aria-haspopup="dialog" data-badge><T k="filters" /></button>
         </div>
       </div>
-      <button type="button" class="lx-link lx-all" data-all hidden></button>
-      <div data-about></div>
+      <p class="lx-count" role="status" data-count></p>
+      <div data-notes></div>
+      <ul class="lx-list" data-list></ul>
+      <div class="lx-empty" data-empty hidden></div>
+      <button type="button" class="lx-btn lx-more" data-more hidden><T k="more" /></button>
     </section>
 
-    <div data-pinned></div>
-    <ul class="lx-list" data-list></ul>
-    <div class="lx-sheet lx-empty" data-empty hidden></div>
-    <button type="button" class="lx-btn lx-more" data-more hidden><T k="more" /></button>
+    <section data-screen="resumo" hidden data-resumo></section>
 
-    <footer class="lx-sheet lx-foot">
-      <p><T k="disclaimer" /></p>
-      <p class="lx-meta"><T k="privacy" /></p>
-      <details data-sources hidden>
-        <summary><T k="sourceList" /></summary>
-        <ul></ul>
-      </details>
-    </footer>
+    <section data-screen="ajustes" hidden>
+      <h1 tabindex="-1"><T k="nav_ajustes" /></h1>
+      <div class="lx-block">
+        <h2><T k="settings_title" /></h2>
+        <p><T k="assumptionsIntro" /></p>
+        <form novalidate data-settings></form>
+        <button type="button" class="lx-btn" data-reset><T k="reset" /></button>
+      </div>
+      <div class="lx-block">
+        <h2><T k="language" /></h2>
+        <div class="lx-seg" role="group" data-i18n-label="language" aria-label={pt.language}>
+          <button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">Português</button>
+          <button type="button" data-lang="en" aria-pressed="false" lang="en">English</button>
+        </div>
+      </div>
+      <div class="lx-block">
+        <h2><T k="aboutTool" /></h2>
+        <div class="lx-menu">
+          <a href="/tools/leiloes/como-funciona/"><T k="howItWorks" /></a>
+          <button type="button" data-open="legend" aria-haspopup="dialog"><T k="legend" /></button>
+          <button type="button" data-open="glossary" aria-haspopup="dialog"><T k="glossary" /></button>
+          <details data-sources hidden>
+            <summary><T k="sourceList" /></summary>
+            <p class="lx-meta" data-updated></p>
+            <ul></ul>
+          </details>
+        </div>
+        <p><T k="disclaimer" /></p>
+        <p class="lx-meta"><T k="privacy" /></p>
+      </div>
+    </section>
+
+    <article data-detail hidden></article>
   </div>
 
   <FilterDialog />
 
-  <dialog class="lx-dialog" data-dialog="settings" aria-labelledby="lx-settings-title">
-    <div class="lx-dialog__head">
-      <h2 id="lx-settings-title"><T k="assumptions" /></h2>
-      <button type="button" class="lx-btn" data-close><T k="close" /></button>
-    </div>
-    <form class="lx-dialog__body" novalidate>
-      <p><T k="assumptionsIntro" /></p>
-      <div data-settings></div>
-    </form>
-    <div class="lx-dialog__foot">
-      <button type="button" class="lx-btn" data-reset><T k="reset" /></button>
-      <button type="button" class="lx-btn lx-btn--solid" data-close><T k="close" /></button>
-    </div>
-  </dialog>
-
-  <dialog class="lx-dialog" data-dialog="legend" aria-labelledby="lx-legend-title">
-    <div class="lx-dialog__head">
-      <h2 id="lx-legend-title"><T k="legend" /></h2>
-      <button type="button" class="lx-btn" data-close><T k="close" /></button>
-    </div>
-    <div class="lx-dialog__body"><Legend /></div>
-  </dialog>
-
-  <dialog class="lx-dialog" data-dialog="glossary" aria-labelledby="lx-glossary-title">
-    <div class="lx-dialog__head">
-      <h2 id="lx-glossary-title"><T k="glossary" /></h2>
-      <button type="button" class="lx-btn" data-close><T k="close" /></button>
-    </div>
-    <div class="lx-dialog__body"><dl class="lx-glossary" data-glossary></dl></div>
-  </dialog>
+  {dialogs.map(([name, title]) => (
+    <dialog class="lx-dialog" data-dialog={name} aria-labelledby={`lx-${name}-title`}>
+      <div class="lx-dialog__head">
+        <h2 id={`lx-${name}-title`}><T k={title} /></h2>
+        <button type="button" class="lx-btn" data-close><T k="close" /></button>
+      </div>
+      <div class="lx-dialog__body">
+        {name === 'legend' && <Legend />}
+        {name === 'glossary' && <dl class="lx-glossary" data-glossary></dl>}
+        {name === 'presets' && <div class="lx-presets" data-presets></div>}
+      </div>
+    </dialog>
+  ))}
 
   <div id="lx-tip" class="lx-tip" role="tooltip" popover="manual"></div>
   <p class="lx-toast" role="status" data-toast></p>

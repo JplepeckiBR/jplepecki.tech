@@ -44,8 +44,8 @@ const listing = {
   bedrooms: 2,
   parking: 1,
   appraisal: 980000,
-  rounds: [{ n: 1, date: first, min: 980000 }, { n: 2, date: second, min: 590000 }],
-  price: 590000,
+  rounds: [{ n: 1, date: first, min: 980000 }, { n: 2, date: second, min: 480000 }],
+  price: 480000,
   price_round: 2,
   sale: 'leilao',
   modality: 'judicial',
@@ -57,11 +57,11 @@ const listing = {
   cartorio: 'Cartório de exemplo',
   edital_url: 'https://example.invalid/edital.pdf',
   photos: ['https://example.invalid/foto.svg'],
-  market: { ppm2: 12500, n: 140, level: 'bairro', source: 'Preço inventado', ref: '2026-11', basis: 'transaction' },
+  market: { ppm2: 12500, n: 140, level: 'bairro', source: 'Preço inventado', ref: '2026-11', basis: 'transaction', err: 14, err80: 30 },
   origin: { occupancy: 'edital', debts: 'edital', commission: 'edital', matricula: 'edital' },
   sources: [
-    { name: 'Leiloeiro Exemplo', url: 'https://example.invalid/lote', price_1: 980000, price_2: 590000, date_1: first, date_2: second },
-    { name: 'Agregador Exemplo', url: 'https://example.invalid/outro', price_2: 590000, date_2: second },
+    { name: 'Leiloeiro Exemplo', url: 'https://example.invalid/lote', price_1: 980000, price_2: 480000, date_1: first, date_2: second },
+    { name: 'Agregador Exemplo', url: 'https://example.invalid/outro', price_2: 480000, date_2: second },
   ],
   first_seen: day(-20),
 };
@@ -69,24 +69,33 @@ const data = JSON.stringify({
   updated: new Date().toISOString(),
   caixa_date: day(-1),
   sources: [{ name: 'Leiloeiro Exemplo', ok: true, count: 1 }],
-  listings: [listing],
+  listings: [
+    listing,
+    { ...listing, id: 'exemplo00002', neighbourhood: 'Flamengo', area_private: 64, appraisal: 640000, price: 520000, rounds: [{ n: 1, date: second, min: 520000 }], price_round: 1, debts: {}, photos: [] },
+    { ...listing, id: 'exemplo00003', neighbourhood: 'Copacabana', area_private: 95, appraisal: 1100000, price: 1100000, rounds: [{ n: 1, date: second, min: 1100000 }], price_round: 1, photos: [] },
+  ],
 });
 
+const HIDE = 'body > header, body > footer { display: none !important }';
 const browser = await chromium.launch();
 const shots = {};
 await mkdir(OUT, { recursive: true });
 
-async function open(url, height) {
+async function open(url, height, ready) {
   const context = await browser.newContext({ viewport: { width: 390, height }, deviceScaleFactor: 2, hasTouch: true, locale: 'pt-BR', reducedMotion: 'reduce' });
+  // The hint for a first visit is not part of the screens explained here.
+  await context.addInitScript(() => localStorage.setItem('leiloes.v2.dica', 'true'));
   const page = await context.newPage();
-  await page.route('**/data/leiloes/*.json', (route) => route.fulfill({ contentType: 'application/json', body: data }));
+  await page.route('**/data/leiloes/*.json', (route) => (route.request().url().endsWith('/leiloes.json')
+    ? route.fulfill({ contentType: 'application/json', body: data }) : route.fulfill({ status: 404 })));
   await page.route('https://example.invalid/**', (route) =>
     route.request().url().endsWith('.svg') ? route.fulfill({ contentType: 'image/svg+xml', body: PHOTO }) : route.abort());
   await page.goto(url);
-  await page.locator('.lx-card').first().waitFor();
+  await page.locator(ready).first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   // The site's skip link floats into pictures taller than the screen.
-  await page.addStyleTag({ content: '.skip-link { display: none }' });
+  await page.addStyleTag({ content: `.skip-link { display: none } ${HIDE}` });
+  await page.waitForTimeout(300);
   return page;
 }
 
@@ -94,11 +103,13 @@ async function open(url, height) {
  * Saves a picture of `target` and where each numbered marker goes, in percent of the picture.
  * A marker is [key, selector inside the target, where on that element: 0 left to 1 right].
  */
-async function shoot(name, page, target, markers) {
+async function shoot(name, page, target, markers, top = 0) {
   const node = page.locator(target);
-  await node.scrollIntoViewIfNeeded();
-  const png = await node.screenshot({ animations: 'disabled' });
+  await node.evaluate((el) => el.scrollIntoView({ block: 'start' }));
   const box = await node.boundingBox();
+  // `top` keeps only the first pixels of a long element.
+  if (top) box.height = Math.min(box.height, top);
+  const png = await page.screenshot({ animations: 'disabled', clip: box });
   const points = [];
   for (const [key, selector, across = 1] of markers) {
     const el = node.locator(selector).first();
@@ -116,55 +127,48 @@ async function shoot(name, page, target, markers) {
   console.log(`${name}: ${width}×${height}, ${points.length} markers`);
 }
 
-const card = `.lx-card[data-id="${id}"]`;
-
-let page = await open(`${PAGE}?p=tudo`, 844);
-await shoot('busca', page, '[data-controls]', [
-  ['presets', '[data-presets]', 0.99],
-  ['search', '.lx-search', 0.99],
-  ['hoods', '[data-hoods]', 0.99],
-  ['how', '.lx-toggles', 0.99],
-  ['hold', '.lx-hold', 0.6],
-  ['filters', '[data-open="filters"]', 0.96],
-  ['sort', '[data-sort]', 0.8],
-]);
-await shoot('cartao', page, card, [
-  ['place', '.lx-card__main h2', 1.3],
-  ['icon', '.lx-card__how', 0.1],
-  ['facts', '.lx-facts', 0.7],
-  ['bids', '.lx-maxbid', 0.95],
-  ['appraisal', '.lx-appraisal', 0.99],
-  ['return', '.lx-return', 0.85],
-  ['date', '.lx-date', 0.98],
-  ['occupancy', '.lx-occ', 1.2],
-  ['open', '.lx-actions > :first-child', 0.94],
+let page = await open(PAGE, 700, '[data-hoje] .lx-row');
+await page.addStyleTag({ content: '.lx { min-height: 700px !important; max-height: 700px; overflow: hidden }' });
+await shoot('hoje', page, '.lx', [
+  ['count', '[data-hoje] h1', 0.97],
+  ['numbers', '.lx-stats', 0.98],
+  ['row', '.lx-row__main', 0.9],
+  ['verdict', '.lx-row .lx-verdict', 0.98],
+  ['tabs', '[data-nav="resumo"]', 0.98],
 ]);
 await page.context().close();
 
-page = await open(`${PAGE}?p=tudo`, 844);
-await page.locator(`${card} .lx-actions button`).first().click();
-await page.locator(`${card} .lx-section[data-section="property"] > summary`).click(); // closed, to keep it short
-await page.locator(`${card} .lx-section[data-section="return"] > summary`).click();
-await shoot('detalhe', page, `${card} .lx-card__body`, [
-  ['sections', '.lx-section[data-section="property"] > summary', 0.45],
-  ['market', '.lx-estimate .lx-rows', 0.62],
-  ['costs', '.lx-costs', 0.62],
-  ['profit', '.lx-estimate > .lx-rows >> nth=1', 0.62],
-  ['max', '.lx-max', 0.9],
-  ['why', '.lx-estimate > h4 >> nth=1', 0.8],
+page = await open(`${PAGE}?p=alto`, 480, '[data-list] .lx-row');
+await page.addStyleTag({ content: '.lx-tabs { display: none !important } .lx { min-height: 0 !important; padding-bottom: 16px !important }' });
+await shoot('explorar', page, '.lx', [
+  ['search', '.lx-search', 0.97],
+  ['preset', '[data-open="presets"]', 0.92],
+  ['sort', '[data-sort]', 0.95],
+  ['filters', '[data-open="filters"]', 0.92],
 ]);
 await page.context().close();
 
-page = await open(`${PAGE}?p=tudo`, 1740);
-await page.locator('[data-open="filters"]').click();
-await shoot('filtros', page, '[data-dialog="filters"]', [
-  ['kind', 'fieldset >> nth=0', 0.5],
-  ['numbers', 'fieldset >> nth=1', 0.5],
-  ['sale', 'fieldset >> nth=3', 0.7],
-  ['occupancy', 'fieldset >> nth=5', 0.7],
-  ['min', '[name="discountMin"]', 0.96],
-  ['apply', '[data-see]', 0.96],
+page = await open(`${PAGE}#${id}`, 1000, '.lx-detail');
+await page.addStyleTag({ content: '.lx-detail__foot { position: static !important; margin-bottom: 0 !important } .lx { min-height: 0 !important; padding-bottom: 0 !important }' });
+await shoot('detalhe', page, '.lx', [
+  ['photo', '.lx-hero-photo .lx-photo__source', 0],
+  ['min', '.lx-hero__cell strong', 1],
+  ['max', '.lx-hero__max strong', 1.05],
+  ['confidence', '.lx-hero__conf', 1],
+  ['months', '.lx-hero__slider input', 0.98],
+  ['tiles', '.lx-tile >> nth=1', 0.95],
+  ['sections', '.lx-section > summary', 0.6],
+  ['actions', '.lx-detail__foot .lx-btn', 0.96],
 ]);
+await page.context().close();
+
+page = await open(`${PAGE}?tela=ajustes`, 700, '[data-settings] input');
+await page.addStyleTag({ content: '.lx-tabs { display: none !important }' });
+await shoot('ajustes', page, '.lx', [
+  ['reno', '.lx-reno', 0.98],
+  ['other', '[name="renovationPerM2"]', 0.97],
+  ['default', '.lx-field small', 0.4],
+], 500);
 await page.context().close();
 
 await writeFile(path.join(OUT, 'shots.json'), `${JSON.stringify(shots, null, 2)}\n`);
