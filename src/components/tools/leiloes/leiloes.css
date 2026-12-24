@@ -128,6 +128,9 @@
 .lx-photo__source { position: absolute; bottom: 0; left: 0; padding: 1px 6px; background: rgba(28, 31, 29, 0.84); color: #fff; font: 11px/1.5 var(--font-mono); }
 .lx-thumb .lx-photo__source { max-width: 100%; padding: 0 5px; overflow: hidden; border-radius: 0 8px 0 0; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 
+.lx-pictures-from { margin-top: 24px; }
+.lx-pictures-from a { color: inherit; }
+
 /* ---- explore ---- */
 .lx-explore__top { display: flex; flex-direction: column; gap: 10px; }
 .lx-search { position: relative; }

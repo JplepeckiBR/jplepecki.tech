@@ -183,7 +183,7 @@ function property(item: Item, c: DetailContext): Value[] {
   const m2 = (v?: number) => (v ? fmt.area(v, lang) : undefined);
   const num = (v?: number) => (v === undefined ? undefined : fmt.number(v, lang));
   const map = mapUrl(l);
-  const sources = [...new Set(safePhotos(l).map((u) => photoNote(u, l, lang)))].join(' ');
+  const sources = [...new Set(gallery(l, safePhotos(l)).all.filter((p) => p.source !== 'aerea').map((p) => photoNote(p.urls[0], l, lang)))].join(' ');
   return [
     rows(l, lang, [
       ['address', l.address], ['complement', l.complement], ['condo', l.condo], ['neighbourhood', l.neighbourhood],
