@@ -1,3 +1,5 @@
+import pytest
+
 from datetime import date
 
 from screener import dedupe, documents, fields, legal
@@ -138,3 +140,17 @@ def test_a_notice_with_no_street_is_the_auctioneers_own_lot():
     other = _ad(source="Portella Leilões", url="https://x.example/3", **same)
     other.address = ""
     assert len(dedupe.groups([own, other])) == 2
+
+
+@pytest.mark.parametrize("said", [
+    "O valor da avaliação não será atualizado na data do leilão.",
+    "Imóvel avaliado em R$ 500.000,00. O débito da execução será atualizado até a data do leilão.",
+    "Conforme a avaliação, o condomínio devido será atualizado no dia do leilão.",
+])
+def test_no_update_of_the_appraisal_is_read_into_a_denial_or_a_debt(said):
+    assert "avaliacao_atualizada" not in fields.flags(said)
+
+
+def test_only_a_quarter_seized():
+    said = "fica penhorado tão somente a proporção de 25% do imóvel objeto desta matrícula"
+    assert legal.warnings(documents.fold(said), registry=True) == ["penhora_parcial"]
