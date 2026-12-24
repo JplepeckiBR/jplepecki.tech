@@ -485,3 +485,12 @@ def test_an_opening_day_at_one_broker_and_a_deadline_at_another_are_flagged():
     b = _broker("Portella Leilões", complement="Sala 1", direct_sale=1, price_1=27_500.5, opens="2027-01-01")
     [record], _ = dedupe([a, b], NOW)
     assert "data_divergente" in record["flags"]
+
+
+def test_the_platform_s_price_of_today_outranks_a_lower_later_round():
+    today = _broker("Leiloeiro Público", direct_sale=1, current_price=True, price_1=90_000, matricula="8")
+    auction = _broker("Rafael Coutinho", price_1=100_000, price_2=50_000, date_1="2027-01-04 08:00",
+                      date_2="2027-02-04 08:00", matricula="8")
+    [record], _ = dedupe([today, auction], NOW)
+    assert record["price"] == 90_000 and "preco_divergente" in record["flags"]
+    assert [r["date"] for r in record["rounds"]] == ["2027-01-04 08:00", "2027-02-04 08:00"]

@@ -73,6 +73,9 @@ def parse_detail(html: str, lot: dict) -> Listing:
 
     x.appraisal = value("Valor de Avaliação")
     x.price_1 = value("Oferta Mínima")  # the current minimum; a later round's is not published
+    # Comprei's "Até <date>" is a rolling reference that stays a few days ahead, as the page itself warns: no deadline.
+    if direct and re.search(r"(?i)\bcomprei\b|refer[êe]nciais", page):
+        x.date_1, x.current_price = "", True
     status = re.search(r"Status: (.+?) Visitas", table)
     x.closed = is_closed(status.group(1) if status else lot["St"])
 

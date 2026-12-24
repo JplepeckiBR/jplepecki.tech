@@ -597,10 +597,12 @@ def _agreed_minimums(rounds: list[dict], lead: Listing, peers: list[Listing]) ->
     for r in rounds:
         n = r["n"]
         ads = [x for x in (lead, *peers) if len(_rounds(x)) == len(rounds)]
-        said = [(x, getattr(x, f"price_{n}")) for x in ads if getattr(x, f"price_{n}")]
-        # A direct sale's one price is its current one: it answers a last round that was only computed.
-        if _computed(lead, n) and n == len(rounds):
-            said += [(x, x.price_1) for x in peers if x.direct_sale and len(_rounds(x)) == 1 and x.price_1]
+        said = [(x, getattr(x, f"price_{n}")) for x in ads
+                if getattr(x, f"price_{n}") and (x is lead or x.date_1 or x.date_2 or x.source == "Caixa")]
+        # The platform's one price of today answers the last round an auctioneer lists, and a computed one.
+        if n == len(rounds):
+            said += [(x, x.price_1) for x in peers if len(_rounds(x)) == 1 and x.price_1
+                     and (x.current_price or x.direct_sale and _computed(lead, n))]
         if not r.get("min") or not said or not _differ([v for _, v in said], 0.005):
             continue
         r["min"] = max([v for x, v in said if x.source == "Caixa"] or [v for x, v in said if not _computed(x, n)]
@@ -721,15 +723,15 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
             ahead = [d for x in best if (d := getattr(x, f"date_{n}")) and not over(d, now)]
             dates_differ |= len({d[:10] for d in ahead}) > 1
         peers = [x for x in same_sale if x is not lead and x.share == lead.share]
-        # An ad with no date at all may be left over from another sale: it does not dispute a figure.
-        if _agreed_minimums(rounds, lead, [x for x in peers if x.date_1 or x.date_2 or x.source == "Caixa"]):
+        # An ad with no date at all may be left over from another sale: it does not set a figure.
+        if _agreed_minimums(rounds, lead, peers):
             disputed.add("price")
         put("rounds", rounds)
         price, n = price_of(rounds, now)
         put("price", price)
         put("price_round", n)
         # What each dated ad of this sale asks today, against what is shown.
-        asked = [price_of(_rounds(x), now)[0] for x in peers if x.date_1 or x.date_2]
+        asked = [price_of(_rounds(x), now)[0] for x in peers if x.date_1 or x.date_2 or x.direct_sale]
         if price and any(v and not _close(v, price, 0.005) for v in asked):
             disputed.add("price")
 
@@ -761,7 +763,8 @@ def merge(members: list[Listing], now: str | None = None) -> tuple[dict, bool]:
     flags = [f for x in best for f in x.flags]
     # A day proposals open is no deadline, yet another ad closing on another day still calls for a check.
     opening = {x.opens for x in best if x.opens}
-    if dates_differ or any(x.date_1 and x.date_1[:10] not in opening for x in best if opening):
+    if dates_differ or (opening and any(
+            not x.opens and (x.direct_sale or x.date_1 and x.date_1[:10] not in opening) for x in best)):
         flags.append("data_divergente")
     if record.get("share") and record["share"] < 100:
         flags.append("fracao")
