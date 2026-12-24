@@ -24,11 +24,11 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 | Imóvel em dois sites misturava preço e datas de dois leilões, uma vez de processos diferentes | Conferência de 151 anúncios com a página de origem | corrigido |
 | Fases de proposta (Rymer) viravam rodadas erradas; uma 2ª rodada que não existe (Grupo Lance) | Mesma conferência | corrigido |
 | Área do terreno, de servidão ou de parte alugada publicada como área do imóvel | Mesma conferência | corrigido em parte: a última conferência achou mais 3 áreas erradas |
-| Matrícula "47069-A" virava "47069", que é outro registro | Mesma conferência | corrigido em parte: ainda ocorre no Franco Leilões |
+| Matrícula "47069-A" virava "47069", que é outro registro | Mesma conferência | corrigido; nos dados das 15:08 UTC, também nos 2 imóveis do Franco Leilões |
 | "28/12/2026" mostrado como data da venda em 112 de 121 imóveis do Leiloeiro Público; é só uma referência | Conferência dos sites novos | corrigido; 3 imóveis ainda trazem essa data, por conferir |
 | As dívidas do D1Lance nunca eram lidas; em outro site, o sentido de uma dívida de condomínio saía invertido | Conferência dos sites novos | corrigido |
 | A segunda data dos leilões do Sold sumia | Conferência dos sites novos | corrigido |
-| O valor sugerido aparece como mínimo quando o site aceita menos (D1Lance) | Última conferência, 80 imóveis | aberto |
+| O valor sugerido aparece como mínimo quando o site aceita menos (D1Lance) | Última conferência, 80 imóveis | corrigido em 15 imóveis, nos dados das 15:08 UTC |
 | Avaliação de uma unidade usada para um lote de várias | Conferência de 151 anúncios | corrigido |
 | Logotipo ou capa no lugar da foto | Conferência de 151 anúncios | corrigido em parte: 9 fotos conhecidas ainda erradas |
 | Avaliações escritas no edital e não lidas (18 só no Rio Leilões) | Busca nos anúncios sem avaliação | corrigido |
@@ -47,7 +47,7 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 | Um apartamento de São Conrado aparecia na Gávea por causa do nome da rua | Mesma leitura | corrigido |
 | Penhora de uma parte e venda de uma parte eram confundidas | Revisor independente | corrigido |
 | O filtro de bairro ignorava a cidade: um "Flamengo" de Maricá contava como Rio | Revisão das telas | corrigido |
-| A atualização diária de 24/12 não rodou: o GitHub pula horários | Registro da atualização | corrigido com quatro horários por dia; falta ver funcionar |
+| A atualização diária de 24/12 não rodou: o GitHub pula horários | Registro da atualização | aberto: até 15:09 UTC, nenhum horário rodou sozinho; as atualizações foram iniciadas à mão |
 | Nove sites recusam os servidores do GitHub. Seus imóveis somem depois de 14 dias | Registro da atualização | aberto |
 | Um imóvel que parece repetido (Av. Rio Branco 142, mesmo preço até os centavos) e 3 pares com a mesma matrícula, por conferir | Busca por endereço, preço e matrícula iguais | aberto |
 
@@ -235,11 +235,11 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | A property on two sites mixed the price and dates of two auctions, once from different court cases | Comparing 151 listings with their source pages | fixed |
 | Proposal phases (Rymer) became wrong rounds; a second round that does not exist (Grupo Lance) | Same check | fixed |
 | Area of the land, an easement or a leased part published as the property's area | Same check | partly fixed: the last check found 3 more wrong areas |
-| Matrícula "47069-A" became "47069", which is a different record | Same check | partly fixed: still happens for Franco Leilões |
+| Matrícula "47069-A" became "47069", which is a different record | Same check | fixed; in the data of 15:08 UTC, also on the 2 Franco Leilões listings |
 | "28/12/2026" shown as the sale date on 112 of 121 Leiloeiro Público listings; it is only a reference | Check of the new sites | fixed; 3 listings still carry that date, to be checked |
 | D1Lance's debts were never read; on another site, the meaning of a condo debt came out reversed | Check of the new sites | fixed |
 | The second date of Sold's auctions was dropped | Check of the new sites | fixed |
-| The suggested value is shown as the minimum when the site accepts less (D1Lance) | Last check, 80 listings | open |
+| The suggested value is shown as the minimum when the site accepts less (D1Lance) | Last check, 80 listings | fixed on 15 listings, in the data of 15:08 UTC |
 | One unit's appraisal used for a lot of several units | Check of 151 listings | fixed |
 | Logo or cover art in place of the photo | Check of 151 listings | partly fixed: 9 known photos still wrong |
 | Appraisals written in the notice but not read (18 at Rio Leilões alone) | Searching listings without an appraisal | fixed |
@@ -258,7 +258,7 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | A São Conrado flat was filed under Gávea because of its street's name | Same reading | fixed |
 | Seizing a share and selling a share were confused | Independent reviewer | fixed |
 | The neighbourhood filter ignored the city: a "Flamengo" in Maricá counted as Rio | Review of the screens | fixed |
-| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | fixed with four times a day; not yet seen working |
+| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | open: by 15:09 UTC no scheduled time had run by itself; the refreshes were started by hand |
 | Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
 | One property that looks repeated (Av. Rio Branco 142, same price to the cent) and 3 pairs with the same matrícula, still to be checked | Searching for equal address, price and matrícula | open |
 
