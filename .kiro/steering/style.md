@@ -25,6 +25,17 @@ hero sections, bouncing hover effects.
 - Desktop home (≥1100px) is the desk. Below 1100px it is the callout map + parts list.
 - WCAG AA contrast, every object a real link or button, `prefers-reduced-motion` respected.
 
+## Light (added Dec 2026, branch redesign/workbench-v2)
+
+One bench lamp, up and to the left. Every shadow falls down and to the right; the mat has a warm pool
+of light, darker corners and fine grain (`.mat__light`). New objects follow the same light.
+
+## Projects on the mat
+
+Every "On site" project is an object on the home mat: a drawing in `ProjectSpecimen.astro`, a slot in
+`src/config/home-desk.json` and a line in `src/config/project-art.ts`. Handwriting from the reMarkable
+goes in `src/assets/notes/` (see its README).
+
 ## Tokens
 
 ink #0D0F0E · mat #2E5C48 · grid major rgba(255,255,255,.30)/100px · grid minor rgba(255,255,255,.13)/20px

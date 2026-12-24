@@ -18,12 +18,27 @@ import ProjectSpecimen from '../components/objects/ProjectSpecimen.astro';
 import { projectArt } from '../config/project-art';
 import ShadowSlot from '../components/objects/ShadowSlot.astro';
 import deskPositions from '../config/home-desk.json';
+import homeNotes from '../assets/notes/home.json';
 import { CAL_URL, SITE_NAME, SITE_TAGLINE } from '../config/site';
 import { getHomeData, optionalVisitorText, projectPageHref, projectTransitionName } from '../lib/content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 const data = await getHomeData();
 const { currentLoop, metrics, loopNumber, project, targets, shippedPosts, posts } = data;
+
+// Every project marked for the site sits on the mat. The one in the current loop is "on the bench";
+// the others take the slot reserved for them in home-desk.json.
+const slots = deskPositions.projects as Record<string, Record<string, string | number>>;
+const otherProjects = data.projects
+  .filter((entry) => entry.data.notionId !== project?.data.notionId && optionalVisitorText(entry.data.name))
+  .map((entry) => ({
+    entry,
+    href: projectPageHref(entry),
+    status: optionalVisitorText(entry.data.status)?.toLowerCase(),
+    slot: slots[entry.data.slug],
+  }));
+const talaria = data.projects.find((entry) => entry.data.slug === 'talaria');
+const mapX: Record<string, { x: number; y: number }> = { talaria: { x: 61, y: 74 }, 'leiloes-screener': { x: 88, y: 43 } };
 const projectHref = project ? projectPageHref(project) : undefined;
 const paddedLoopNumber = loopNumber?.toString().padStart(2, '0');
 const loopStage = optionalVisitorText(currentLoop?.data.stage)?.toLowerCase();
@@ -40,16 +55,23 @@ const positionStyle = (position: Record<string, string | number>) =>
     .map(([key, value]) => `${key}:${typeof value === 'number' ? `${value}px` : value}`)
     .join(';');
 
-const parts = [
-  { number: 1, name: 'Projects', hint: 'the board', href: '/projects', x: 49, y: 7 },
+const partRows = [
+  { name: 'Projects', hint: 'the board', href: '/projects', x: 49, y: 7 },
   project && projectHref
-    ? { number: 2, name: `On the bench: ${project.data.name}`, hint: metrics ? `${metrics.day}/${metrics.length}` : 'current loop', href: projectHref, x: 92, y: 7 }
+    ? { name: `On the bench: ${project.data.name}`, hint: metrics ? `${metrics.day}/${metrics.length}` : 'current loop', href: projectHref, x: 92, y: 7 }
     : undefined,
-  { number: 3, name: 'Posts', hint: 'notebook', href: '/posts', x: 92, y: 61 },
-  { number: 4, name: 'How I work', hint: 'the loop', href: '/loop', x: 42, y: 65 },
-  CAL_URL ? { number: 5, name: 'Book a call', hint: 'call pad', href: '/call', x: 76, y: 66 } : undefined,
-  { number: 6, name: 'Talaria', hint: 'coming later', dnp: true, tooltip: 'Talaria · coming later', x: 63, y: 72 },
-].filter(Boolean) as Array<{ number: number; name: string; hint: string; href?: string; dnp?: boolean; tooltip?: string; x?: number; y?: number }>;
+  ...otherProjects.map(({ entry, href, status }) => ({
+    name: entry.data.name,
+    hint: status ?? 'project',
+    href,
+    ...(mapX[entry.data.slug] ?? {}),
+  })),
+  { name: 'Posts', hint: 'notebook', href: '/posts', x: 92, y: 66 },
+  { name: 'How I work', hint: 'the loop', href: '/loop', x: 38, y: 68 },
+  CAL_URL ? { name: 'Book a call', hint: 'call pad', href: '/call', x: 76, y: 70 } : undefined,
+  talaria ? undefined : { name: 'Talaria', hint: 'coming later', dnp: true, tooltip: 'Talaria · coming later', x: 61, y: 74 },
+].filter(Boolean) as Array<{ name: string; hint: string; href?: string; dnp?: boolean; tooltip?: string; x?: number; y?: number }>;
+const parts = partRows.map((part, index) => ({ ...part, number: index + 1 }));
 
 const loopDescription = loopName && projectName && loopName !== projectName ? `${loopName} · ${projectName}` : loopName ?? projectName;
 ---
@@ -78,13 +100,14 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
         <Stain variant="mug" x={87} y={41} />
         <BenchEquipment />
         <KnifeScores />
-        <PencilNote text={'fan ON > 85 %RH\nfan OFF < 70'} x={51} y={49} rotation={-3} width={185} />
-        <PencilNote text="R2 = 10k ?" x={33} y={56} rotation={3} width={110} />
-        <PencilNote text="28 °C MAX" x={58} y={57} rotation={3} width={120} />
+        {homeNotes.map((note) => (
+          <PencilNote svg={`${note.id}.svg`} text={note.text} x={note.x} y={note.y} rotation={note.rotation} width={note.width} />
+        ))}
 
         <div class="desk-object home-pcb" style={positionStyle(deskPositions.pcb)}>
           <PcbNav
             currentProjectHref={projectHref}
+            talariaHref={talaria ? projectPageHref(talaria) : undefined}
             loopNumber={loopNumber}
             loopDay={metrics?.day}
             loopLength={metrics?.length}
@@ -125,13 +148,30 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
           <LoopCard width={deskPositions.loopCard.width} rotation={deskPositions.loopCard.rotation} />
         </div>
 
-        <div class="desk-object" style={positionStyle(deskPositions.shadowSlot)}>
-          <ShadowSlot
-            width={deskPositions.shadowSlot.width}
-            height={deskPositions.shadowSlot.height}
-            rotation={deskPositions.shadowSlot.rotation}
-          />
-        </div>
+        {otherProjects.filter(({ slot }) => slot).map(({ entry, href, status, slot }) => (
+          <div class="desk-object" style={positionStyle(slot)}>
+            <ProjectSpecimen
+              href={href}
+              name={entry.data.name}
+              art={projectArt(entry.data.slug)}
+              note={status}
+              actionLabel="open the project →"
+              transitionName={projectTransitionName(entry)}
+              width={Number(slot.width)}
+              rotation={Number(slot.rotation)}
+            />
+          </div>
+        ))}
+
+        {!talaria && (
+          <div class="desk-object" style={positionStyle(deskPositions.shadowSlot)}>
+            <ShadowSlot
+              width={deskPositions.shadowSlot.width}
+              height={deskPositions.shadowSlot.height}
+              rotation={deskPositions.shadowSlot.rotation}
+            />
+          </div>
+        )}
       </Mat>
 
       <div class="desk-controls">
@@ -170,7 +210,7 @@ const loopDescription = loopName && projectName && loopName !== projectName ? `$
         </div>
         <SocialPads size="sm" />
       </section>
-      <CalloutMap items={parts} />
+      <CalloutMap items={parts} built={otherProjects.map(({ entry }) => entry.data.slug)} />
       <PartsList items={parts} />
       {(loopDescription || Number.isFinite(postTarget) || targets.length > 0) && (
         <aside class="compact-readout" aria-label="Current loop status">

@@ -25,6 +25,7 @@ const rulerMarks = Array.from({ length: 13 }, (_, index) => index);
   </svg>
 
   <slot />
+  <div class="mat__light" aria-hidden="true"></div>
 </section>
 
 <style>
@@ -51,6 +52,28 @@ const rulerMarks = Array.from({ length: 13 }, (_, index) => index);
       inset 0 -8px 11px rgba(4, 14, 10, 0.12);
     content: '';
     pointer-events: none;
+  }
+
+  /* One bench lamp, up and to the left: a warm pool of light, darker corners, fine grain over everything. */
+  .mat__light {
+    position: absolute;
+    z-index: 7;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(ellipse 62% 58% at 36% 26%, rgba(255, 240, 205, 0.13), rgba(255, 240, 205, 0.04) 55%, transparent 78%),
+      radial-gradient(ellipse 95% 90% at 40% 34%, transparent 52%, rgba(3, 10, 7, 0.2) 82%, rgba(3, 10, 7, 0.42) 100%);
+    pointer-events: none;
+  }
+
+  .mat__light::after {
+    position: absolute;
+    inset: 0;
+    background-image: var(--texture-dark);
+    background-size: 220px 220px;
+    content: '';
+    mix-blend-mode: overlay;
+    opacity: 0.5;
   }
 
   .mat__ruler {

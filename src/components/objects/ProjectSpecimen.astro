@@ -8,7 +8,7 @@ import boardWearUrl from '../../assets/textures/board-wear.svg?url';
 import paperGrainUrl from '../../assets/textures/paper-grain.svg?url';
 import { clampRotation, cleanHref, cleanText } from './_shared';
 
-export type ProjectArt = 'vivarium' | 'tag';
+export type ProjectArt = 'vivarium' | 'talaria' | 'leiloes' | 'tag';
 
 interface Props {
   href: string;
@@ -18,6 +18,8 @@ interface Props {
   day?: number;
   length?: number;
   stage?: string;
+  /** Plain status line for projects that are not in a loop (e.g. "in progress"). */
+  note?: string;
   actionLabel?: string;
   transitionName?: string;
   rotation?: number;
@@ -34,6 +36,7 @@ const {
   day,
   length,
   stage,
+  note,
   actionLabel,
   transitionName,
   rotation = 1.5,
@@ -49,7 +52,22 @@ const safeAction = cleanText(actionLabel);
 const showDay = Number.isInteger(day) && Number.isInteger(length) && (day ?? 0) > 0 && (length ?? 0) >= (day ?? 0);
 const safeRotation = clampRotation(rotation, 1.5);
 const safeTransition = typeof transitionName === 'string' && /^[a-z][a-z0-9-]*$/.test(transitionName) ? transitionName : undefined;
-const statusParts = [safeLoop ? `LOOP ${safeLoop}` : undefined, safeStage].filter(Boolean).join(' · ');
+const safeNote = cleanText(note)?.toUpperCase();
+const statusParts = [safeLoop ? `LOOP ${safeLoop}` : undefined, safeStage].filter(Boolean).join(' · ') || safeNote || '';
+// Each drawing has its own footprint on the mat; the tag is cut to fit the name.
+const VIEW_BOX: Record<ProjectArt, string> = { vivarium: '0 0 300 250', tag: '0 0 300 250', talaria: '0 0 200 250', leiloes: '0 0 300 170' };
+const TAG_AT: Record<ProjectArt, string> = {
+  vivarium: 'translate(24 172) rotate(-2)',
+  tag: 'translate(38 96) rotate(-2) scale(1.15)',
+  talaria: 'translate(30 184) rotate(-2)',
+  leiloes: 'translate(128 108) rotate(-1.5)',
+};
+const statusChars = statusParts.length + (showDay ? 12 : 0);
+const tagWidth = art === 'vivarium' || art === 'tag'
+  ? 196
+  : Math.round(Math.min(196, Math.max(118, 26 + Math.max((safeName?.length ?? 0) * 7.3, statusChars * 5.5) + 16)));
+const tagPath = `M14 0H${tagWidth}V58H14L0 44V14Z`;
+const listRows = [0, 1, 2, 3, 4, 5, 6, 7];
 const uid = `specimen-${(safeTransition ?? safeName ?? 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-')}${asHeader ? '-header' : ''}`;
 const Tag = asHeader ? 'div' : 'a';
 ---
@@ -61,7 +79,7 @@ const Tag = asHeader ? 'div' : 'a';
     aria-label={asHeader ? undefined : `${safeName}: open the project`}
     style={`--object-width:${width}px;--object-rotation:${safeRotation}deg;${safeTransition ? `view-transition-name:${safeTransition};` : ''}`}
   >
-    <svg class="project-specimen__art" viewBox="0 0 300 250" aria-hidden="true" focusable="false">
+    <svg class="project-specimen__art" viewBox={VIEW_BOX[art]} aria-hidden="true" focusable="false">
       <defs>
         <pattern id={`${uid}-paper`} patternUnits="userSpaceOnUse" width="120" height="120">
           <image href={paperGrainUrl} width="120" height="120" />
@@ -117,11 +135,79 @@ const Tag = asHeader ? 'div' : 'a';
         </Fragment>
       )}
 
+
+      {art === 'talaria' && (
+        <Fragment>
+          <!-- TPU lace mount: four tabs that tuck under the laces. -->
+          <g class="specimen__part" transform="translate(100 98) rotate(-3)">
+            <rect class="pod__tab" x="-60" y="-30" width="30" height="15" rx="6" />
+            <rect class="pod__tab" x="30" y="-30" width="30" height="15" rx="6" />
+            <rect class="pod__tab" x="-60" y="15" width="30" height="15" rx="6" />
+            <rect class="pod__tab" x="30" y="15" width="30" height="15" rx="6" />
+          </g>
+          <!-- One flat shoelace, looped and crossing under the pod. -->
+          <g class="specimen__part specimen__lace">
+            <path class="lace__body" d="M22 164C50 122 130 92 152 50C168 20 126 6 100 6C74 6 32 20 48 50C70 92 150 122 178 164" />
+            <path class="lace__weave" d="M22 164C50 122 130 92 152 50C168 20 126 6 100 6C74 6 32 20 48 50C70 92 150 122 178 164" />
+            <path class="lace__aglet" d="M22 164l-9 14" />
+            <path class="lace__aglet" d="M178 164l9 14" />
+          </g>
+          <!-- Printed pod: sliding lid, USB-C window, arrow toward the toes. -->
+          <g class="specimen__part" transform="translate(100 98) rotate(-3)">
+            <rect class="pod__cradle" x="-44" y="-31" width="88" height="62" rx="12" />
+            <rect class="pod__shell" x="-36" y="-24" width="72" height="48" rx="9" />
+            <rect x="-36" y="-24" width="72" height="48" rx="9" fill={`url(#${uid}-paper)`} opacity="0.5" />
+            <rect class="pod__lid" x="-31" y="-19" width="60" height="38" rx="5" />
+            <path class="pod__layers" d="M-27-12h52M-27-6h52M-27 0h52M-27 6h52M-27 12h52" />
+            <path class="pod__arrow" d="M12 0h-26m9-8-9 8 9 8" />
+            <rect class="pod__usb" x="30" y="-8" width="7" height="16" rx="2.5" />
+            <path class="pod__highlight" d="M-28-22.5h56" />
+          </g>
+        </Fragment>
+      )}
+
+      {art === 'leiloes' && (
+        <Fragment>
+          <!-- Printed list of lots with one row circled in pencil. -->
+          <g class="specimen__part" transform="translate(14 12) rotate(-3)">
+            <rect class="list__paper" width="112" height="140" />
+            <rect width="112" height="140" fill={`url(#${uid}-paper)`} />
+            <rect class="list__head" x="10" y="12" width="58" height="5" />
+            <g class="list__rows">
+              {listRows.map((row) => (
+                <Fragment>
+                  <rect x="10" y={30 + row * 13} width={row % 3 === 1 ? 28 : 36} height="3" />
+                  <rect x="54" y={30 + row * 13} width="20" height="3" />
+                  <rect x={row % 2 ? 86 : 82} y={30 + row * 13} width={row % 2 ? 16 : 20} height="3" />
+                </Fragment>
+              ))}
+            </g>
+            <path class="list__pencil" d="M6 83c8-9 78-12 100-5 7 3 4 11-10 13-28 4-74 4-88-1-6-2-6-5-2-7" />
+            <path class="list__pencil" d="M97 100l4 5 8-11" />
+          </g>
+          <!-- Small wooden gavel resting across the page. -->
+          <g class="specimen__part" transform="translate(112 100) rotate(-29)">
+            <path class="gavel__handle" d="M0-4.4L94-5.8V5.8L0 4.4Q-7 0 0-4.4Z" />
+            <path class="gavel__grain" d="M6-1.6L90-2.8M10 2L88 2.6" />
+            <path class="gavel__ring" d="M12-4.6v9.2M17-4.7v9.4" />
+            <rect class="gavel__collar" x="88" y="-8.5" width="6" height="17" rx="2" />
+            <rect class="gavel__head" x="93" y="-35" width="38" height="70" rx="8" />
+            <rect class="gavel__shade" x="93" y="-35" width="38" height="11" rx="6" />
+            <rect class="gavel__shade" x="93" y="24" width="38" height="11" rx="6" />
+            <rect class="gavel__band" x="93" y="-24" width="38" height="4.5" />
+            <rect class="gavel__band" x="93" y="19.5" width="38" height="4.5" />
+            <rect class="gavel__sheen" x="100" y="-19" width="6" height="38" rx="3" />
+          </g>
+        </Fragment>
+      )}
+
       <!-- Paper specimen tag with a string loop; carries the only text on the object. -->
-      <g class="specimen__part specimen__tag" transform={art === 'vivarium' ? 'translate(24 172) rotate(-2)' : 'translate(38 96) rotate(-2) scale(1.15)'}>
+      <g class="specimen__part specimen__tag" transform={TAG_AT[art]}>
         {art === 'vivarium' && <path class="tag__string" d="M8 29C-8 20-10-4 2-22S22-46 18-62" />}
-        <path class="tag__paper" d="M14 0H196V58H14L0 44V14Z" />
-        <path d="M14 0H196V58H14L0 44V14Z" fill={`url(#${uid}-paper)`} />
+        {art === 'talaria' && <path class="tag__string" d="M8 29C-10 22-14 2-4-18S16-44 22-60" />}
+        {art === 'leiloes' && <path class="tag__string" d="M8 29C-8 24-14 10-8-4S6-22 4-30" />}
+        <path class="tag__paper" d={tagPath} />
+        <path d={tagPath} fill={`url(#${uid}-paper)`} />
         <circle class="tag__eyelet" cx="12" cy="29" r="5.2" />
         <circle class="tag__hole" cx="12" cy="29" r="2.6" />
         <text class="tag__name" x="26" y="24">{safeName.toUpperCase()}</text>
@@ -132,7 +218,7 @@ const Tag = asHeader ? 'div' : 'a';
             {showDay && <tspan>day <tspan data-live-loop-day>{day}/{length}</tspan></tspan>}
           </text>
         )}
-        {showDay && <circle class="tag__now" cx="186" cy="12" r="3.2" />}
+        {showDay && <circle class="tag__now" cx={tagWidth - 10} cy="12" r="3.2" />}
       </g>
     </svg>
     {!asHeader && safeAction && <span class="project-specimen__action">{safeAction}</span>}
@@ -172,7 +258,7 @@ const Tag = asHeader ? 'div' : 'a';
   }
 
   .specimen__part {
-    filter: drop-shadow(0 1.5px 1px rgba(4, 8, 6, 0.42)) drop-shadow(0 6px 8px rgba(4, 8, 6, 0.2));
+    filter: drop-shadow(0.5px 1.5px 1px rgba(4, 8, 6, 0.45)) drop-shadow(4px 8px 8px rgba(4, 8, 6, 0.26));
   }
 
   .specimen__lead {
@@ -201,6 +287,31 @@ const Tag = asHeader ? 'div' : 'a';
   .leaf__vein { fill: none; stroke: #86a660; stroke-width: 0.75; stroke-linecap: round; opacity: 0.4; }
   .leaf__edge-wear { fill: none; stroke: #8b7a45; stroke-width: 1.2; stroke-linecap: round; opacity: 0.35; }
 
+  .pod__tab { fill: #2b302e; stroke: #1b1f1d; stroke-width: 0.8; }
+  .pod__cradle { fill: #262b29; stroke: #171a19; stroke-width: 0.8; }
+  .pod__shell { fill: #d9d5c9; stroke: #b3aea0; stroke-width: 0.8; }
+  .pod__lid { fill: none; stroke: #b9b4a6; stroke-width: 0.9; }
+  .pod__layers { fill: none; stroke: #c6c1b3; stroke-width: 0.5; opacity: 0.7; }
+  .pod__arrow { fill: none; stroke: #9d988a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .pod__usb { fill: #151817; stroke: #8b908f; stroke-width: 0.8; }
+  .pod__highlight { fill: none; stroke: #fff; stroke-width: 1; stroke-linecap: round; opacity: 0.45; }
+  .lace__body { fill: none; stroke: #e4dfd0; stroke-width: 8.5; stroke-linecap: butt; }
+  .lace__weave { fill: none; stroke: #b9b29d; stroke-width: 8.5; stroke-dasharray: 1 3.2; opacity: 0.55; }
+  .lace__aglet { fill: none; stroke: #c9ccc8; stroke-width: 5.5; stroke-linecap: round; opacity: 0.92; }
+
+  .list__paper { fill: var(--paper-bright, #fbfaf6); }
+  .list__head { fill: #4a504c; }
+  .list__rows rect { fill: #b3aea1; }
+  .list__pencil { fill: none; stroke: #3c403e; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+  .gavel__handle { fill: #94633a; stroke: #5a3a1f; stroke-width: 0.8; }
+  .gavel__grain { fill: none; stroke: #6f4625; stroke-width: 0.7; opacity: 0.55; }
+  .gavel__ring { fill: none; stroke: #5a3a1f; stroke-width: 1.1; }
+  .gavel__collar { fill: #a5803f; stroke: #6f5527; stroke-width: 0.6; }
+  .gavel__head { fill: #7b4c2b; stroke: #4c2e17; stroke-width: 0.9; }
+  .gavel__shade { fill: #3d2412; opacity: 0.35; }
+  .gavel__band { fill: var(--copper); opacity: 0.9; }
+  .gavel__sheen { fill: #fff; opacity: 0.11; }
+
   .tag__string { fill: none; stroke: #d8cfb4; stroke-width: 1.2; stroke-linecap: round; }
   .tag__paper { fill: var(--paper); }
   .tag__eyelet { fill: none; stroke: #b9a77a; stroke-width: 2.4; }
@@ -212,6 +323,8 @@ const Tag = asHeader ? 'div' : 'a';
   .project-specimen--header {
     transform: rotate(var(--object-rotation));
   }
+
+  .project-specimen--header.project-specimen--talaria { width: min(calc(var(--object-width) * 0.68), 68%); margin-inline: auto; }
 
   @media (prefers-reduced-motion: reduce) {
     a.project-specimen:hover,

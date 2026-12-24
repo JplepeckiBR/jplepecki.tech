@@ -2,19 +2,25 @@
   {
     "id": "humidity-thresholds",
     "text": "fan ON > 85 %RH\nfan OFF < 70",
-    "x": 50.8,
-    "y": 50,
+    "x": 51,
+    "y": 49,
     "rotation": -3,
-    "width": 180,
-    "height": 52
+    "width": 185
   },
   {
     "id": "resistor-check",
     "text": "R2 = 10k ?",
-    "x": 3.3,
-    "y": 40.7,
+    "x": 33,
+    "y": 56,
     "rotation": 3,
-    "width": 110,
-    "height": 24
+    "width": 110
+  },
+  {
+    "id": "temperature-limit",
+    "text": "28 °C MAX",
+    "x": 58,
+    "y": 56.5,
+    "rotation": 3,
+    "width": 120
   }
 ]

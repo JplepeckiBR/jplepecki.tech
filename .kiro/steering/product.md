@@ -16,7 +16,8 @@ decisions. The site never says this. The work and the details show it.
 - Do not mention JP's family or family businesses.
 - Do not describe him as a "business student who builds" or a "walking contradiction". His only
   self-description is "Proudly a maker."
-- Projects shown publicly: only what Notion marks for the site. Talaria (formerly StrideSense) has no
-  page in v1. Never show firmware.
+- Projects shown publicly: only what Notion marks for the site ("On site"). Each one sits on the home
+  mat as its own drawn object. Talaria has a page since Dec 2026. Never show firmware, and nothing
+  about investors or partners.
 - Videos are embedded from external URLs, never committed.
 - No secrets in the repo. Real values live in Cloudflare and GitHub secrets only.
