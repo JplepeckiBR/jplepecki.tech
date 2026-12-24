@@ -1,29 +1,35 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** finish the audit on `leiloes/add-audit`: put the final error rates (80 new listings, in progress) in section 2 of `apps/leiloes/docs/audit.md`, have it reviewed, merge it. Then check that a scheduled refresh runs by itself.
+**Next step if this stops:** nothing is left to build. Check that a refresh starts by itself after 11:08 UTC on 25 Dec (PR 66), then answer the questions below.
 
 | # | Item | State | Session |
 |---|---|---|---|
 | 1 to 5, 9 | Appraisal, matrícula, presets, maximum bid, icons | live (PRs 21, 23, 24) | this one |
 | 10, 11 | More sites, photos with their source | live (PR 25) | round 3 |
-| | Accuracy fixes, legal warnings, two-phase sales | live since 24 Dec, 11:59 UTC (PRs 28, 47, 50, 52) | this one |
+| | Accuracy fixes, legal warnings, two-phase sales | live since 24 Dec, 15:08 UTC (PRs 28, 47, 50, 52, 65) | this one |
 | 14 | Market value | live (PR 30) | redesign |
-| 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51) | redesign |
-| 18 | Photos and coordinates | live (PR 45); pictures in notices tested, none usable; Mapillary waits for a token (PR 57) | photos |
-| 19 | Property facts (bathrooms, floor, year, fees) | live since 24 Dec, 15:08 UTC (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
-| 20 | Demo video filmed again on a profile listing | filmed on the 15:08 UTC data, `apps/leiloes/docs/video.md`; voice not judged by ear | facts |
-| 6, 12 | Demo video | live at `/tools/leiloes/como-funciona/#video` (PR 53) | round 3 |
-| | Daily refresh | four start times a day (PR 55); not yet seen working | this one |
-| 8 | Audit in Portuguese and English | last measurement running | this one |
-| 7 | Everything on GitHub | continuous | all |
+| 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51, 58) | redesign |
+| 18, 21 | Photos and coordinates; photos on the profile listings | live (PRs 45, 57, 61); Mapillary waits for a token | photos |
+| 19 | Property facts (bathrooms, floor, year, fees) | live (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
+| 20 | Demo video filmed again on a profile listing | live at `/tools/leiloes/como-funciona/#video` (PR 67), filmed on the 15:08 UTC data; voice not judged by ear | facts |
+| 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
+| | Daily refresh | works by hand; fix for the automatic start merged (PR 66), not yet seen working | this one |
+| 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
+| 7 | Everything on GitHub | done with this PR (68) | all |
 
-## Numbers (24 Dec, 11:59 UTC)
+## Numbers (24 Dec, 15:08 UTC)
 
-5,646 open listings from 48 sources, 38 of them answering GitHub. Known: private area 5,040, appraisal 5,380, matrícula 817, registry office 506, who pays old debts 457, occupancy 383. Coordinates by house number for 2,327 and near it for 695. Within the maximum bid: 6 in the state, all only if vacant; none of the 9 in the buyer's profile.
+5,646 open listings from 48 sources, 38 of them answering GitHub. Known: private area 5,038, appraisal 5,381, matrícula 818, registry office 506, who pays old debts 458, occupancy 385. Coordinates by house number for 2,329 and near it for 695. Facts: bedrooms 4,473, parking 2,230, year built 473, storeys 291, bathrooms 81, IPTU 25, floor 21, suites 13, condo fee 6. Caixa's list, 89% of the listings, states few of these.
+
+Pictures: the ad's own 5,369, marked illustrative 250, aerial view 12, none 15 (the page shows a pin).
+
+Within the maximum bid: 6 in the state, all only if vacant; none in the buyer's profile.
+
+What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to the lowest offer the site accepts; one LeilãoVip price went up from R$ 3,557,000 to R$ 4,000,000; 32 listings now say the seller may refuse the offer; 9 more show a lawsuit and 11 an appraisal to be updated; one dead ad left and one listing came in. No listing lost a photo of its own.
 
 ## Read this first
 
-**None of the 9 properties that fit the maximum bid survived a full reading of the notice** (24 Dec, data with the accuracy fixes): 3 were wrong and 6 doubtful. The causes were occupancy, appeals, part shares, clauses on the matrícula and an appraisal still to be updated. All 9 stop fitting if occupied. The reading was done by AI and is not legal advice. The page now says it is only a first calculation, and shows "cabe se vazio" and "folga curta" in amber.
+**None of the 9 properties that fit the maximum bid at 04:50 UTC survived a full reading of the notice** (24 Dec, data with the accuracy fixes): 3 were wrong and 6 doubtful. The causes were occupancy, appeals, part shares, clauses on the matrícula and an appraisal still to be updated. All 9 stop fitting if occupied. The reading was done by AI and is not legal advice. The page now says it is only a first calculation, and shows "cabe se vazio" and "folga curta" in amber.
 
 ## Decisions
 
@@ -45,12 +51,14 @@
 
 ## Known problems
 
-- Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings expire after 14 days.
-- Accuracy, measured on 151 auctioneer listings: 3.2% of values wrong, 4.3% missing; dates and rounds 12% wrong. New sites: 5% and 4%, dates half wrong. Measured before PR 28; not measured again yet.
-- About ten properties appeared twice after the new sites were added. PR 28 merges them; to be confirmed on the new data. One more pair is known and in progress.
+- Nine sources refuse GitHub's servers, so the daily run cannot read them: PW, MV, Destak, Silva, Fidalgo, NS, Portal Bayit, Erika Maciel, Teles. Their old listings are carried over without today's fixes and expire after 14 days. Example: MV's `63e5af0dc9f1` still lacks its warning of disputed possession.
+- Accuracy, last measured on 80 auctioneer listings nobody had checked (data of 11:59 UTC): 28 of 1,013 values wrong (2.8%, against 3.2% in the first check of 151) and 49 of 1,062 missing (4.6%, against 4.3%). These differences are too small to prove a change in the overall rate. Minimum bid wrong in 2 of 73, dates and rounds in 3 of 66. PR 65 fixed the causes it lists; areas and photos remain partly open. The 15:08 data was not measured again. AI did the checking.
+- Three pairs of listings share a matrícula and may be the same property; the page keeps them apart. Av. Rio Branco 142 also looks repeated.
 - "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
-- The refresh due 24 Dec, 08:40 UTC, never started: GitHub skips scheduled times. PR 55 adds three more a day; not yet seen working.
-- Five of the nine properties in the buyer's profile have no estimate (area or a reference price is missing).
+- No scheduled refresh has ever started: on 24 Dec the times 08:40, 11:10 and 13:50 UTC all passed without a run. GitHub drops most scheduled runs of this repo; the hourly deploy starts only 1 to 5 times a day. The fix (PR 66) lets each of those deploys start a refresh when the data is 20 hours old. Replayed on the real deploy times since 10 Nov, that gives a refresh every 26 hours (median), 36 at worst. The first one can only come after 11:08 UTC on 25 Dec.
+- Five of the 8 properties in the buyer's profile have no estimate: in 3 the expected error is too large, in 1 the area is missing, in 1 the reference price. The other 3 are far above their maximum bid.
+- Some ad pictures are only a map or a banner; the known ones are counted in the audit.
+- Not tested: a real phone, long-press on the icons, a screen reader, and anything after the RI Digital login.
 
 ## Corrections to what we assumed
 
@@ -64,6 +72,8 @@
 - Do you want street photos from Mapillary? It needs a free token saved as the secret `MAPILLARY_TOKEN`.
 - Please listen to the video before sharing it: the voice is synthetic and nobody has judged it by ear.
 - Do you have an RI Digital account to test one real order? Nothing after the login was tested.
+- There is no reference price for some cities and neighbourhoods, so those listings show no estimate. Do you know a source?
+- Nine auctioneers refuse GitHub's servers. Do you want to ask them for permission? PW matters most.
 
 ---
 
