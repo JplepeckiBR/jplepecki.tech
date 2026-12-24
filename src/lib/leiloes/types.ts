@@ -9,7 +9,8 @@ export interface Market {
   ppm2: number;
   /** Comparables behind ppm2. Absent when the source does not publish the count. */
   n?: number;
-  level: 'bairro' | 'cidade' | 'regiao';
+  /** 'rua': the listing's street (at its size when there are enough sales). 'faixa': its neighbourhood and size. */
+  level: 'rua' | 'faixa' | 'bairro' | 'cidade' | 'regiao';
   source: string;
   /** Reference month of the figure, YYYY-MM. */
   ref: string;
@@ -18,6 +19,8 @@ export interface Market {
   /** Page the figure comes from. */
   url?: string;
   area?: number; // typical m² in the reference sample
+  p25?: number; // quartiles of R$/m² in the reference sample
+  p75?: number;
   units?: number; // lots on sale at the same street number
 }
 
