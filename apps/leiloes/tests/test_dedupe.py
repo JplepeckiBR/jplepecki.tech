@@ -335,7 +335,7 @@ def test_terms_of_sale_all_come_from_the_offer_with_the_soonest_round():
     assert record["rounds"] == [{"n": 1, "date": "2026-12-28 08:00", "min": 600_000},
                                 {"n": 2, "date": "2027-01-27 08:00", "min": 450_000}]
     assert (record["price"], record["price_round"]) == (450_000, 2)
-    assert "appraisal" not in record and "modality" not in record  # the leading offer states neither
+    assert (record["appraisal"], record["modality"]) == (600_000, "extrajudicial")  # from the same sale
     assert record["sources"][0]["name"] == "Grupo Lance"
     assert "data_divergente" in record["flags"]
 
