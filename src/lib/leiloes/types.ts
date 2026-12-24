@@ -79,13 +79,13 @@ export interface Settings {
   itbi: number | null; // null: use the rate of the listing's city
   registry: number;
   renovationPerM2: number;
-  unknownDebts: number; // reserve, percent of the bid, when nobody says who pays
+  unknownDebts: number; // reserve, percent of the current minimum bid, when nobody says who pays
   annualIptu: number; // percent of market value
   condoPerM2Month: number;
   sellingCost: number; // broker, percent of the sale price
   holdMonths: number;
   hurdleMonth: number;
-  premiumPerFlag: number; // added to the total hurdle for each red flag
+  flagPremiumMonth: number; // points added to the monthly hurdle for each red flag
   evictionMonths: number; // extra hold when occupied
 }
 
@@ -93,6 +93,31 @@ export interface CostLine {
   key: 'bid' | 'commission' | 'itbi' | 'registry' | 'debts' | 'renovation' | 'holding' | 'selling';
   amount: number;
   assumed: boolean; // true when it rests on a setting instead of something the listing states
+}
+
+/** Every number of the maximum bid, in the order the sum is done. Percentages are plain numbers. */
+export interface MaxBidParts {
+  sellingPct: number;
+  saleNet: number; // market value less the selling cost
+  months: number; // X = baseMonths + evictionMonths
+  baseMonths: number;
+  evictionMonths: number; // 0 when not occupied
+  baseHurdleMonthPct: number;
+  flagCount: number;
+  premiumMonthPct: number; // per flag
+  hurdleMonthPct: number; // h = baseHurdleMonthPct + flagCount × premiumMonthPct
+  factor: number; // (1 + h)^X
+  presentValue: number; // saleNet / factor
+  debts: number; // fixed: stated amounts plus the reserve on the current minimum bid
+  renovation: number;
+  holding: number; // IPTU and condominium over X months
+  fixedCosts: number;
+  commissionPct: number;
+  itbiPct: number;
+  registryPct: number;
+  divisor: number; // 1 + commission + ITBI + registry
+  /** true: that number rests on a setting instead of something the listing states. */
+  assumed: Record<'sale' | 'months' | 'hurdle' | 'debts' | 'renovation' | 'holding' | 'commission' | 'itbi' | 'registry', boolean>;
 }
 
 export interface Estimate {
@@ -103,8 +128,13 @@ export interface Estimate {
   returnPct: number; // over the whole hold
   returnMonthPct: number;
   holdMonths: number;
-  hurdlePct: number;
-  maxBid: number; // 0 when no bid beats the hurdle
+  hurdlePct: number; // required return over the whole hold: factor − 1
+  /** returnMonthPct less the required monthly rate, flag premiums included. */
+  excessMonthPct: number;
+  /** 0 when no bid beats the hurdle. As trustworthy as the market value: read it with `confidence`. */
+  maxBid: number;
+  maxBidParts: MaxBidParts;
+  room: number; // maxBid − price
   redFlags: string[];
   confidence: Confidence;
   confidenceReasons: string[];

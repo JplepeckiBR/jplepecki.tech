@@ -15,8 +15,27 @@ navegador, e todos os números em "Premissas" podem ser mudados.
 3. **Retorno no período** = lucro ÷ dinheiro investido. Lucro é o valor de mercado menos todos os custos. O
    dinheiro investido é tudo, menos a corretagem (que sai do valor da própria venda). Mostramos também o
    equivalente por mês.
-4. **Meta** (o mínimo para valer a pena) = 1,1% ao mês, composto pelo período, **mais 5 pontos para cada alerta**.
-5. **Lance máximo** = o maior lance em que o retorno ainda alcança a meta. Se nenhum lance alcança, aparece zero.
+4. **Meta** (o mínimo para valer a pena): uma taxa ao mês `h` = 1,1% **mais 0,2 ponto para cada alerta**, composta
+   pelos `X` meses. `X` são os meses até vender, mais os meses para desocupar se o imóvel está ocupado.
+5. **Lance máximo**:
+
+   ```
+   lance máximo = (venda líquida ÷ (1 + h)^X − custos fixos) ÷ (1 + comissão + ITBI + registro)
+   ```
+
+   - **venda líquida** = valor de mercado × (1 − corretagem);
+   - **custos fixos** = dívidas que ficam com o comprador + reforma + IPTU e condomínio por `X` meses.
+
+   Nesse lance, venda líquida ÷ total investido = (1 + h)^X. Se a conta dá negativo, o lance máximo é zero.
+   A **folga** é o lance máximo menos o lance mínimo.
+
+A reserva para dívidas não informadas é uma porcentagem do **lance mínimo atual**, um valor fixo, e não do lance
+que se está calculando. Assim a conta pode ser refeita à mão.
+
+O lance máximo parte do valor de mercado: **se a confiança nesse valor é baixa, a do lance máximo também é**.
+
+**Retorno contra o risco** = retorno ao mês − `h`. É o que sobra acima do exigido para aquele imóvel, já contados os
+alertas. A ordem “Retorno vs. risco” usa este número.
 
 Sem área, preço ou preço de referência, **não há estimativa**. Nada é chutado.
 
@@ -28,15 +47,15 @@ Sem área, preço ou preço de referência, **não há estimativa**. Nada é chu
 | Comissão do leiloeiro | 5% | Vale a do edital. 5% é o usual, inclusive nos leilões e na [Licitação Aberta da Caixa](https://venda-imoveis.caixa.gov.br/editais/EA00750325CPVERE.PDF). Na [Venda Online e Compra Direta da Caixa](https://venda-imoveis.caixa.gov.br/editais/regras-VOL/comocomprar.pdf?v=01) não há comissão. Para venda direta de outros vendedores também consideramos zero: confira o edital |
 | ITBI | do município | Tabela abaixo |
 | Registro e cartório | 1% do lance | Aproximação. A tabela real é por faixas |
-| Dívidas não informadas | reserva de 5% do lance | Metade para IPTU, metade para condomínio. Se o anúncio traz o valor, usamos o valor |
+| Dívidas não informadas | reserva de 5% do lance mínimo atual | Metade para IPTU, metade para condomínio. Se o anúncio traz o valor, usamos o valor |
 | Reforma | R$ 1.200 por m² | Escolha nossa, para uma reforma simples: cerca de metade do custo de construir novo ([CUB-RJ](https://www.sinduscon-rio.com.br/wp/servicos/custo-unitario-basico/), R$ 2.484/m² em nov/2026). Não há índice oficial de reforma. Terreno não tem reforma |
 | IPTU | 0,5% do valor de mercado por ano | Aproximação |
 | Condomínio | R$ 12 por m² por mês | Aproximação. Não entra em casa fora de condomínio nem em terreno |
 | Corretagem na venda | 6% | O [CRECI-RJ cita de 5% a 6%](https://creci-rj.gov.br/corretor-de-imoveis-62-anos-de-bons-servicos-e-realizacao-de-sonhos/) |
-| Prazo até vender | 24 meses | Comprar, regularizar, reformar e vender costuma levar mais do que se planeja |
+| Prazo até vender | 24 meses (de 6 a 60) | Comprar, regularizar, reformar e vender costuma levar mais do que se planeja. Fora do intervalo, vale o limite |
 | Meses a mais se ocupado | 12 | Tempo para desocupar. Pode ser bem mais |
 | Meta mensal | 1,1% | Referência de uma aplicação sem risco |
-| Acréscimo por alerta | 5 pontos | Margem para o que pode dar errado |
+| Acréscimo por alerta | 0,2 ponto ao mês | Margem para o que pode dar errado. Somado à meta mensal, pesa mais quanto maior o prazo |
 
 ### ITBI por município
 
@@ -51,7 +70,7 @@ Conferido em fonte oficial em dezembro/2026 (os links estão em `src/lib/leiloes
 
 ## Alertas
 
-Cada um soma 5 pontos à meta:
+Cada um soma 0,2 ponto à meta mensal:
 
 - ocupação não informada
 - imóvel ocupado
@@ -106,7 +125,7 @@ condomínio. Preço de referência: R$ 6.000/m² (vendas registradas no ITBI, 2.
 | Comissão | 5% | R$ 11.000 |
 | ITBI | 3% | R$ 6.600 |
 | Registro | 1% | R$ 2.200 |
-| Dívidas | condomínio não informado: 2,5% | R$ 5.500 |
+| Dívidas | condomínio não informado: 2,5% do lance mínimo | R$ 5.500 |
 | Reforma | 70 × 1.200 | R$ 84.000 |
 | IPTU + condomínio | 36 meses × (175 + 840) | R$ 36.540 |
 | Corretagem na venda | 6% de 420.000 | R$ 25.200 |
@@ -114,9 +133,32 @@ condomínio. Preço de referência: R$ 6.000/m² (vendas registradas no ITBI, 2.
 | **Lucro** | 420.000 − 391.040 | **R$ 28.960** |
 
 - Retorno: 28.960 ÷ (391.040 − 25.200) = **7,9% em 36 meses** (24 + 12 porque está ocupado), ou 0,21% ao mês.
-- Meta: 1,1% ao mês por 36 meses = 48,3%, mais 10 pontos (dois alertas: ocupado e dívida) = **58,3%**.
-- **Lance máximo: cerca de R$ 115.600.** Ao lance mínimo de R$ 220.000, este imóvel não compensa, apesar de o
-  preço parecer pouco mais da metade do mercado.
+- Meta: 1,1% + 2 × 0,2 (dois alertas: ocupado e dívida) = **1,5% ao mês**; em 36 meses, 1,015^36 = 1,70914.
+- Retorno contra o risco: 0,21 − 1,5 = **−1,29 ponto ao mês**.
+
+O lance máximo, linha a linha:
+
+| Linha | Conta | Valor |
+|---|---|---|
+| Venda líquida | 420.000 − 6% | R$ 394.800 |
+| Trazida a hoje | 394.800 ÷ 1,70914 | R$ 230.993 |
+| Custos fixos | 5.500 + 84.000 + 36.540 | R$ 126.040 |
+| Sobra para o lance e as taxas | 230.993 − 126.040 | R$ 104.953 |
+| Divisor | 1 + 5% + 3% + 1% | 1,09 |
+| **Lance máximo** | 104.953 ÷ 1,09 | **R$ 96.288** |
+
+Ao lance mínimo de R$ 220.000 (folga de −R$ 123.712), este imóvel não compensa, apesar de o preço parecer pouco
+mais da metade do mercado.
+
+## Buscas que usam a conta
+
+- **Melhores opções** (a busca padrão): o lance mínimo cabe no lance máximo, confiança média ou alta, ordenados pelo
+  retorno contra o risco.
+- **Flip rápido**: o mesmo, com margem de 30% ou mais para o valor de mercado ((valor − lance mínimo) ÷ valor), venda
+  de banco ou extrajudicial, sem os ocupados, sem dívida declarada para o comprador e sem alerta no anúncio.
+
+A reforma pesa muito: com as premissas padrão, poucos imóveis passam. Em bairros baratos, R$ 1.200 por m² é uma
+parte grande do valor do imóvel; quem vai reformar menos deve mudar a premissa.
 
 ## O que a conta não vê
 
