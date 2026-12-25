@@ -12,7 +12,7 @@ Items 18, 21 and 24 of the brief. Started 24 Dec 2026.
 | Profile listings, and photos that do not vanish (item 21) | done: PR 61, merged 24 Dec 2026 |
 | Two pictures (item 24): street photo beside the ad's, more addresses placed | done: PR 73 |
 | Two pictures (item 24): card and property screen | done: PR 72 |
-| Two pictures (item 24): coverage measured after the next refresh | to do: fill the table under "At least two pictures" |
+| Two pictures (item 24): coverage measured after the next refresh | done: 67.8% of the listings, 7 of 8 in the profile (25 Dec 2026) |
 | Photos inside editais and laudos | tested, no usable pictures (below); kept on branch `leiloes/photos-documents` |
 
 ## The stages
@@ -46,12 +46,14 @@ neighbourhoods, apartments, houses and land.
 |---|---|---|---|---|---|---|
 | Before: refresh of 24 Dec 2026, 15:08 UTC | 5,646 | 3,435 (60.8%) | 2,196 | 15 | 8 | 6 |
 | Trial of this code on the same data, 24 Dec 2026, 22:42 UTC | 5,646 | 3,818 (67.6%) | 1,815 | 13 | 8 | 7 (87.5%) |
-| First refresh with this code | to measure | | | | | |
+| First automatic refresh with this code, 25 Dec 2026, 17:32 UTC (run 51810720080) | 5,693 | 3,862 (67.8%) | 1,814 | 17 | 8 | 7 (87.5%) |
 
-- 108 of the 3,818 reach two only with a picture the ad marks as illustrative.
-- The street photo reaches 1,087 listings (149 "rua", 938 "rua (próximo)") with 429 pictures, 32 MB. Nearly all of them already
+**The target of two for every listing is not met.** What limits it is the addresses, not the pictures.
+
+- In both runs 108 listings reach two only with a picture the ad marks as illustrative.
+- In the refresh the street photo reaches 1,100 listings (152 "rua", 948 "rua (próximo)"); in the trial 1,087, with 429 pictures, 32 MB. Nearly all of them already
   had the ad's photo and the aerial view, so it adds a third picture more often than a second one.
-- **1,811 of the 1,815 listings left with one picture have no usable position**: the ad names only the neighbourhood, or a number that no
+- **1,809 of the 1,814 listings left with one picture have no usable position**: the ad names only the neighbourhood, or a number that no
   register has. They show the ad's photo and, with an address, the map link. In the profile it is `b6811c509aa4`, Rua Redentor, whose ad and edital give no number.
 
 **The street photo** (`street.py`):
@@ -75,8 +77,11 @@ Add a row after each run that changes the stages. The numbers are in the run's l
 | Refresh | Open listings | 1. Ad's own photo | Ad's, marked illustrative | 2. Edital, laudo | 3. Another ad, building | 5. Aerial view | 6. Street | Map pin | Usable position |
 |---|---|---|---|---|---|---|---|---|---|
 | 24 Dec 2026, 11:59 UTC (run 51564535773) | 5,646 | 5,368 | 250 | left out | 0 | 16 | no token | 12 | 3,302 (58%) |
+| 25 Dec 2026, 17:32 UTC (run 51810720080) | 5,693 | 5,410 | 250 | left out | 0 | 5 | 11 | 17 | 3,735 (65.6%) |
 
-- Positions in that run: 2,327 at the exact number, 695 at a neighbour's door, 280 on the street, 1,931 only the
+- In the run of 25 Dec: 2,448 positions at the exact number, 819 at a neighbour's door, 468 on the street, 1,545 only the
+  neighbourhood, 413 none. Coordinates took 8 minutes and photos 8.5. No open listing lost its picture. Columns 1 to 6 count the first picture only.
+- Positions in the run of 24 Dec: 2,327 at the exact number, 695 at a neighbour's door, 280 on the street, 1,931 only the
   neighbourhood (never drawn), 413 none.
 - 535 of the 5,618 first photos were opened and are good pictures; no opened link was dead or a banner. The other 5,083
   are published unchecked: 4,951 are Caixa's and 132 are other sites'. 6 sites refused the check in this run, and each is
