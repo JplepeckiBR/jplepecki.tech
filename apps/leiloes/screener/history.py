@@ -20,7 +20,7 @@ NAME = "mudancas.json"
 KEEP = 8  # days
 # Raise it in the same PR that changes how prices or dates are read: the first run after that compares nothing,
 # because its differences are corrections of ours, not news.
-READING = 2
+READING = 3
 FALL = 0.99
 RIO = timezone(timedelta(hours=-3))
 

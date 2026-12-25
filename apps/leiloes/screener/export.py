@@ -149,7 +149,8 @@ def _restore_rounds(record: dict, lost: list[dict], now: str) -> None:
                   for n in (1, 2) if s.get(f"date_{n}")]
         if not rounds or all(over(r["date"], now) for r in rounds):
             continue
-        if asked and s.get("price_1") and s["price_1"] not in asked:
+        # Some auctioneers round to the real where the bank's list has cents.
+        if asked and s.get("price_1") and all(abs(s["price_1"] - p) > 1 for p in asked):
             continue  # the price changed since, so this may be another auction
         record["rounds"] = rounds
         return

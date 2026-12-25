@@ -47,8 +47,10 @@ Esta auditoria olha a ferramenta como faria um comprador desconfiado. Dezembro d
 | Um apartamento de São Conrado aparecia na Gávea por causa do nome da rua | Mesma leitura | corrigido |
 | Penhora de uma parte e venda de uma parte eram confundidas | Revisor independente | corrigido |
 | O filtro de bairro ignorava a cidade: um "Flamengo" de Maricá contava como Rio | Revisão das telas | corrigido |
-| A atualização diária de 24/12 não rodou: o GitHub pula horários | Registro da atualização | aberto: até 15:09 UTC, nenhum horário rodou sozinho; as atualizações foram iniciadas à mão |
+| A atualização diária de 24/12 não rodou: o GitHub pula horários | Registro da atualização | corrigido: em 25/12, às 15:57 UTC, a atualização completa rodou sozinha pela primeira vez. A hora varia |
 | Nove sites recusam os servidores do GitHub. Seus imóveis somem depois de 14 dias | Registro da atualização | aberto |
+| A Caixa também recusa o GitHub: a lista dela na página é a de 22/12, e são 5.029 dos 5.693 imóveis | Registro da atualização de 25/12 | aberto: a página mostra a data da lista, mas imóveis já vendidos podem continuar nela |
+| 69 imóveis da Caixa perderam a data e o preço do 2º leilão quando o site do leiloeiro não respondeu | Comparação dos dados de 24 e 25/12 | corrigido no programa; aparece na próxima atualização |
 | Um imóvel que parece repetido (Av. Rio Branco 142, mesmo preço até os centavos) e 3 pares com a mesma matrícula, por conferir | Busca por endereço, preço e matrícula iguais | aberto |
 
 **Não testado:** celular de verdade, toque longo nos ícones, pedido de matrícula depois do login e leitura de tela para cegos.
@@ -258,8 +260,10 @@ This audit looks at the tool the way a sceptical buyer would. December 2026.
 | A São Conrado flat was filed under Gávea because of its street's name | Same reading | fixed |
 | Seizing a share and selling a share were confused | Independent reviewer | fixed |
 | The neighbourhood filter ignored the city: a "Flamengo" in Maricá counted as Rio | Review of the screens | fixed |
-| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | open: by 15:09 UTC no scheduled time had run by itself; the refreshes were started by hand |
+| The daily refresh of 24 Dec never ran: GitHub skips scheduled times | Refresh log | fixed: on 25 Dec, at 15:57 UTC, the full refresh ran by itself for the first time. The hour varies |
 | Nine sites refuse GitHub's servers. Their listings vanish after 14 days | Refresh log | open |
+| Caixa refuses GitHub too: its list on the page is that of 22 Dec, and it makes up 5,029 of the 5,693 listings | Refresh log of 25 Dec | open: the page shows the list's date, but sold properties may still be on it |
+| 69 Caixa listings lost their date and second-round price when the auctioneer's site did not answer | Comparing the data of 24 and 25 Dec | fixed in the program; shows from the next refresh |
 | One property that looks repeated (Av. Rio Branco 142, same price to the cent) and 3 pairs with the same matrícula, still to be checked | Searching for equal address, price and matrícula | open |
 
 **Not tested:** a real phone, long-press on the icons, a matrícula order after login, and screen readers.
