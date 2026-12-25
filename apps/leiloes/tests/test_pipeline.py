@@ -201,8 +201,9 @@ def test_a_record_absorbed_by_a_merge_does_not_show_as_finished(monkeypatch, tmp
     assert len(load(tmp_path)["listings"]) == 1 and load(tmp_path, export.PAST)["listings"] == []
 
 
-def test_a_failing_auctioneer_keeps_its_rounds_on_the_bank_record(monkeypatch, tmp_path):
-    bank = {"bank_ref": "123", "price_1": 200_000.0, "date_1": ""}
+@pytest.mark.parametrize("listed", [200_000.0, 199_999.63])  # the bank has cents, the auctioneer rounds to the real
+def test_a_failing_auctioneer_keeps_its_rounds_on_the_bank_record(monkeypatch, tmp_path, listed):
+    bank = {"bank_ref": "123", "price_1": listed, "date_1": ""}
     b = lot(B, 1, bank_ref="123", price_1=200_000.0, price_2=150_000.0, date_2="2099-01-20 12:00")
     run(monkeypatch, tmp_path, {A: ok(lot(A, 1, **bank)), B: ok(b)})
     (before,) = load(tmp_path)["listings"]

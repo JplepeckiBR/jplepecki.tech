@@ -13,19 +13,20 @@ de cada ônus. Não há WhatsApp, pagamento nem senha de cartório em nenhum pas
 
 ## Quantos têm cópia grátis
 
-Dados de 24/12/2026, 15:08 UTC (5.646 imóveis abertos).
+Antes: dados de 24/12/2026, 15:08 UTC (5.646 imóveis abertos). Depois: primeira atualização com este código, 25/12/2026, 17:32 UTC (5.693).
 
 | | Com cópia grátis antes | Com a cópia da Caixa |
 |---|---|---|
-| Todos | 500 (9%) | 5.230 (93%) |
-| Só leiloeiros (sem os que só a Caixa anuncia) | 500 de 916 (55%) | igual |
+| Todos | 500 (9%) | 5.364 (94%) |
+| Só leiloeiros (sem os que só a Caixa anuncia) | 500 de 916 (55%) | 634 de 963 (66%) |
 | **Perfil do comprador** | **4 de 8** | **5 de 8** |
 
-A última coluna é a esperada: vira medida na primeira atualização com este código. A Caixa publica a cópia de cada imóvel
+A Caixa publica a cópia de cada imóvel
 num endereço com o número dele. A lista dela não traz esse link; montamos a partir do número. Conferência: os 118 links
 que leiloeiros já davam seguem essa forma, e em 36 imóveis sorteados as 36 cópias abriram e são do imóvel anunciado (pela rua
 ou pela área exata). O programa só lê as cópias da Caixa nos 15 bairros de `documents.PRIORITY` (Barra e arredores, orla da Zona Sul, Tijuca, Icaraí); nas outras, o
-botão abre a cópia e a página diz que não lemos a data.
+botão abre a cópia e a página diz que não lemos a data. Em 25/12 a Caixa recusou os servidores do GitHub (38 cópias), então a
+atualização diária também não lê as desses bairros; o link continua na página.
 
 Dos 8 imóveis do perfil, os 3 sem cópia: dois têm número e cartório, então o portal abre com eles copiados; o terceiro
 (Ipanema, Rafael Coutinho) não diz o número na página, e o site não deixa programas lerem os documentos.

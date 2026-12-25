@@ -1,6 +1,6 @@
 # Leilões Screener, second round (started 23 Dec 2026, 19:25, unattended)
 
-**Next step if this stops:** nothing is left to build. After the next full refresh, write in `sources.md` and `matricula.md` how many listings and free copies there are (item 23). Check that a full refresh runs by itself after 11:08 UTC on 25 Dec (PR 66); starting one by hand before then moves that time, then answer the questions below.
+**Next step if this stops:** nothing is left to build. After the refresh of 26 Dec, check that the 69 Nakakogue flats have their dates back (see Known problems), then answer the questions below.
 
 | # | Item | State | Session |
 |---|---|---|---|
@@ -14,7 +14,7 @@
 | 19 | Property facts (bathrooms, floor, year, fees) | live (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
 | 20 | Demo video filmed again on a profile listing | live at `/tools/leiloes/como-funciona/#video` (PR 67), filmed on the 15:08 UTC data; voice not judged by ear | facts |
 | 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
-| | Daily refresh | works by hand; first scheduled start seen 24 Dec, 15:54 UTC, skipped as the data was fresh; a full automatic refresh not yet seen | this one |
+| | Daily refresh | live; the first full run by itself was on 25 Dec, 15:57 to 17:33 UTC (run 51810720080): 5,693 open listings, both sites updated | this one |
 | 8 | Audit in Portuguese and English | live (PRs 60, 64), `apps/leiloes/docs/audit.md` | this one |
 | 22 | Renovation presets R$ 1,000 / 2,000 / 3,000, default 2,000 | live (PR 70); "Melhores negócios" goes from 6 to 1 and Flip rápido from 382 to 11 (`apps/leiloes/docs/estimate.md`) | items 22 and 23 |
 | 22, 23 | Matrícula: the seller's free copy first, then the portal with number and office copied | merged (PR 71); paid routes only documented (`apps/leiloes/docs/matricula.md`) | items 22 and 23 |
@@ -64,7 +64,9 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 - Accuracy, last measured on 80 auctioneer listings nobody had checked (data of 11:59 UTC): 28 of 1,013 values wrong (2.8%, against 3.2% in the first check of 151) and 49 of 1,062 missing (4.6%, against 4.3%). These differences are too small to prove a change in the overall rate. Minimum bid wrong in 2 of 73, dates and rounds in 3 of 66. PR 65 fixed the causes it lists; areas and photos remain partly open. The 15:08 data was not measured again. AI did the checking.
 - Three pairs of listings share a matrícula and may be the same property; the page keeps them apart. Av. Rio Branco 142 also looks repeated.
 - "28/12/2026" on Leiloeiro Público is a rolling reference, not a sale date.
-- A full automatic refresh has not been seen yet. On 24 Dec nothing had started by itself by 15:09 UTC, after the times 08:40, 11:10 and 13:50; the first scheduled run started at 15:54 and skipped the refresh, as it should, because the data was fresh. GitHub drops most scheduled runs of this repo; the hourly deploy starts only 1 to 5 times a day. The fix (PR 66) lets each of those deploys start a refresh when the data is 20 hours old. Replayed on the real deploy times since 10 Nov, that gives a refresh every 26 hours (median), 36 at worst. The first one can only come after 11:08 UTC on 25 Dec.
+- **Caixa refuses GitHub's servers.** Its list on the page is still the file of 22 Dec, so 5,029 of the 5,693 listings do not change from day to day; the page shows that date. Properties Caixa has since sold or withdrawn stay on the page: the 14-day limit does not apply, because the run counts the committed file as a good answer. A new list has to be downloaded in a browser and committed (`apps/leiloes/screener/scrapers/caixa.py`). The program could not read Caixa's matrícula copies on GitHub either (38 refused); the links to them are still shown.
+- On 25 Dec Nakakogue did not answer, and 69 flats it sells for Caixa lost their dates and second-round price, because it rounds prices to the real and Caixa lists cents. Fixed in the code; replayed on that day's data, all 69 came back. The page shows it from the next refresh, which lists no changes of price or date, so that these corrections do not pass for news.
+- The refresh does not start at a fixed hour: GitHub drops most scheduled runs of this repo, so scheduled deploys can start it too, once the data is 20 hours old (PR 66). Replayed on the real deploy times since 10 Nov, that gives a refresh every 26 hours (median), 36 at worst.
 - Five of the 8 properties in the buyer's profile have no estimate: in 3 the expected error is too large, in 1 the area is missing, in 1 the reference price. The other 3 are far above their maximum bid.
 - Some ad pictures are only a map or a banner; the known ones are counted in the audit.
 - Not tested: a real phone, long-press on the icons, a screen reader, and anything after the RI Digital login.
@@ -88,7 +90,7 @@ What the 15:08 refresh changed against 11:59: 15 D1Lance minimums went down to t
 
 # Leilões Screener v2 (started 23 Dec 2026, unattended)
 
-**Next step if this stops:** check that the workflow "leiloes-refresh" ran by itself (daily, 08:40 UTC), then point the README of `leiloes-screener` here.
+**Next step if this stops:** nothing; all of it is live and the daily refresh runs by itself. Later work is in the section above.
 
 | Milestone | State |
 |---|---|
@@ -151,7 +153,7 @@ Read but with nothing open in RJ: Emgea, Erika Maciel Leiloeira, Façanha Leilõ
 - **First run on GitHub (started by hand, 24 Dec 2026, 00:03 UTC):** worked in 1h05, published 5,500 open properties and redeployed the site.
 - **Nine auctioneers refuse GitHub's servers** but answered from the laptop: PW, MV, Destak, Silva, Fidalgo, NS, Bayit, Erika Maciel and Teles. This is not worked around. Their last listings stay for up to 14 days and then drop out. Only PW (118), MV (13), Destak (10) and Silva (1) had open ones, and PW's are also on Caixa's list.
 - **Bug found by that run:** 118 properties on both PW and Caixa lost their dates and second-round price when PW failed. Fixed; the next run restores them.
-- **First scheduled run:** not yet seen (08:40 UTC every day).
+- **First full run by itself:** 25 Dec 2026, 15:57 UTC, started by the schedule, 1h36, 5,693 open listings (5,646 the day before). The site was redeployed and both addresses serve the new data.
 
 ## Decisions
 

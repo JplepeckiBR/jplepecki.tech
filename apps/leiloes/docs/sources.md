@@ -9,7 +9,7 @@
 | Coverage against two aggregators | measured, below |
 | New readable sources | 16 auctioneers added |
 | "Fontes não lidas" on the page | in Ajustes, 42 links (`src/lib/leiloes/unread.ts`) |
-| Coverage after, on live data | **waits for the next full refresh** (after 11:08 UTC, 25 Dec) |
+| Coverage after, on live data | measured on the refresh of 25 Dec 2026, below |
 
 ## Inventory
 
@@ -44,6 +44,8 @@ way and may repeat a property, so the share is a guide, not an exact figure.
   27 auctioneers and 4 platforms that refuse us explain part of it; how much cannot be known without reading them.
 - **After:** the 16 added sites had 22 open lots on 24 Dec. Six are adverts of one piece of land we already had
   (Campo Grande, matrícula 47,112). By address about 15 of the other 16 look new: 0.3% of the total, 1.6% of the auctioneers' part.
+- **Measured on 25 Dec (17:32 UTC):** 5,693 open listings, 963 of them from auctioneers and banks other than Caixa's own list (916 before). All 16 added sites
+  answered GitHub. They are in 18 listings, 16 of which nobody else has. Against the aggregators' counts of 24 Dec, not taken again: 92% of Nexus, 87% of Spy.
 - **Against each auctioneer's own list:** the last full run (13:34 UTC) paged through the lists of the 38 answering sites and
   logs "lots read, in RJ" for each (known limits of two platforms are under Limits). Lots left out are other states, closed ones or sales without a date.
 - **By city:** the aggregators' pages were read for the state and Rio city only. Reading stopped when we found that both terms of use forbid
