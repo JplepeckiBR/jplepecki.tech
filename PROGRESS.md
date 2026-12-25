@@ -10,7 +10,7 @@
 | 14 | Market value | live (PR 30) | redesign |
 | 13, 15, 17 | Settings, redesign, buyer's profile, previews | live (PRs 32 to 38, 42 to 44, 49, 51, 58) | redesign |
 | 18, 21 | Photos and coordinates; photos on the profile listings | live (PRs 45, 57, 61) | photos |
-| 24 | At least two pictures per listing: Mapillary street photos, aerial view on the card, more addresses placed | merged 24 Dec (PRs 72, 73); shows after the next refresh, whose coverage is still to be recorded in `apps/leiloes/docs/photos.md` | photos |
+| 24 | At least two pictures per listing: Mapillary street photos, aerial view on the card, more addresses placed | live since 25 Dec, 17:32 UTC (PRs 72, 73); 67.8% of the listings have two or more, 7 of 8 in the profile (`apps/leiloes/docs/photos.md`) | photos |
 | 19 | Property facts (bathrooms, floor, year, fees) | live (PRs 62, 63); coverage in `apps/leiloes/docs/fields.md` | facts |
 | 20 | Demo video filmed again on a profile listing | live at `/tools/leiloes/como-funciona/#video` (PR 67), filmed on the 15:08 UTC data; voice not judged by ear | facts |
 | 6, 12 | Demo video, first version | replaced by item 20 (PR 53) | round 3 |
