@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-25T17:32+00:00",
+ "updated": "2026-12-26T15:41+00:00",
  "rules": 11,
- "listings": 5693,
- "past": 439,
- "merged": 349,
+ "listings": 5701,
+ "past": 487,
+ "merged": 493,
  "fill": {
-  "area": 97.6,
+  "area": 97.5,
   "kind": 99.5,
   "price": 99.7,
-  "dates": 13.5,
+  "dates": 14.8,
   "occupancy": 7.3,
-  "bedrooms": 78.7,
+  "bedrooms": 78.6,
   "suites": 0.3,
   "bathrooms": 1.5,
   "parking": 39.4,
@@ -28,7 +28,7 @@
    "count": 20,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 20,
    "fill": {
     "area": 100.0,
@@ -54,7 +54,7 @@
    "count": 16,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 16,
    "fill": {
     "area": 100.0,
@@ -80,7 +80,7 @@
    "count": 1,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 0.0,
@@ -106,7 +106,7 @@
    "count": 9,
    "open": 6,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 9,
    "fill": {
     "area": 83.3,
@@ -132,7 +132,7 @@
    "count": 22,
    "open": 9,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 22,
    "fill": {
     "area": 55.6,
@@ -158,7 +158,7 @@
    "count": 3,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 3,
    "fill": {
     "area": 100.0,
@@ -184,13 +184,13 @@
    "count": 5029,
    "open": 5029,
    "note": "arquivo da Caixa de 22/12/2026; o site não entregou a lista agora (Blocked)",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 5029,
    "fill": {
     "area": 99.9,
     "kind": 100.0,
     "price": 100.0,
-    "dates": 4.6,
+    "dates": 5.9,
     "occupancy": 1.6,
     "bedrooms": 87.8,
     "suites": 0.0,
@@ -210,7 +210,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -236,7 +236,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -262,7 +262,7 @@
    "count": 16,
    "open": 16,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 16,
    "fill": {
     "area": 81.2,
@@ -288,7 +288,7 @@
    "count": 6,
    "open": 5,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 6,
    "fill": {
     "area": 60.0,
@@ -314,7 +314,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -366,7 +366,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 0.0,
@@ -444,7 +444,7 @@
    "count": 19,
    "open": 19,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 19,
    "fill": {
     "area": 52.6,
@@ -470,7 +470,7 @@
    "count": 0,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 0,
    "fill": {
     "area": 0.0,
@@ -522,7 +522,7 @@
    "count": 80,
    "open": 79,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 80,
    "fill": {
     "area": 100.0,
@@ -548,7 +548,7 @@
    "count": 30,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 30,
    "fill": {
     "area": 100.0,
@@ -574,7 +574,7 @@
    "count": 5,
    "open": 3,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 5,
    "fill": {
     "area": 66.7,
@@ -600,7 +600,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 2,
    "fill": {
     "area": 100.0,
@@ -626,7 +626,7 @@
    "count": 0,
    "open": 0,
    "note": "nenhum lote no RJ hoje",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 0,
    "fill": {
     "area": 0.0,
@@ -652,7 +652,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -675,26 +675,26 @@
   {
    "name": "Grupo Lance",
    "ok": true,
-   "count": 26,
-   "open": 26,
+   "count": 24,
+   "open": 24,
    "note": "",
-   "last_ok": "2026-12-25",
-   "last_ok_count": 26,
+   "last_ok": "2026-12-26",
+   "last_ok_count": 24,
    "fill": {
-    "area": 92.3,
+    "area": 91.7,
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 30.8,
-    "bedrooms": 23.1,
-    "suites": 3.8,
+    "occupancy": 25.0,
+    "bedrooms": 25.0,
+    "suites": 4.2,
     "bathrooms": 0.0,
-    "parking": 11.5,
+    "parking": 12.5,
     "floor": 0.0,
     "condo_fee": 0.0,
     "iptu": 0.0,
-    "built": 3.8,
-    "neighbourhood": 96.2,
+    "built": 4.2,
+    "neighbourhood": 95.8,
     "photo": 100.0
    }
   },
@@ -704,7 +704,7 @@
    "count": 20,
    "open": 8,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 20,
    "fill": {
     "area": 100.0,
@@ -730,7 +730,7 @@
    "count": 3,
    "open": 3,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 3,
    "fill": {
     "area": 33.3,
@@ -756,7 +756,7 @@
    "count": 13,
    "open": 13,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 13,
    "fill": {
     "area": 0.0,
@@ -782,7 +782,7 @@
    "count": 7,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 7,
    "fill": {
     "area": 0.0,
@@ -808,14 +808,14 @@
    "count": 121,
    "open": 121,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 121,
    "fill": {
-    "area": 78.5,
-    "kind": 94.2,
+    "area": 77.7,
+    "kind": 93.4,
     "price": 100.0,
-    "dates": 57.0,
-    "occupancy": 24.0,
+    "dates": 55.4,
+    "occupancy": 22.3,
     "bedrooms": 6.6,
     "suites": 0.8,
     "bathrooms": 1.7,
@@ -834,7 +834,7 @@
    "count": 21,
    "open": 21,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 21,
    "fill": {
     "area": 33.3,
@@ -860,7 +860,7 @@
    "count": 45,
    "open": 44,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 45,
    "fill": {
     "area": 95.5,
@@ -886,7 +886,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -938,7 +938,7 @@
    "count": 3,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 3,
    "fill": {
     "area": 0.0,
@@ -964,14 +964,14 @@
    "count": 81,
    "open": 81,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 81,
    "fill": {
     "area": 97.5,
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 86.4,
+    "occupancy": 87.7,
     "bedrooms": 0.0,
     "suites": 0.0,
     "bathrooms": 0.0,
@@ -987,25 +987,25 @@
   {
    "name": "Mondaini Leilões",
    "ok": true,
-   "count": 11,
-   "open": 8,
+   "count": 64,
+   "open": 61,
    "note": "",
-   "last_ok": "2026-12-25",
-   "last_ok_count": 11,
+   "last_ok": "2026-12-26",
+   "last_ok_count": 64,
    "fill": {
-    "area": 50.0,
+    "area": 78.7,
     "kind": 100.0,
     "price": 100.0,
     "dates": 100.0,
-    "occupancy": 12.5,
-    "bedrooms": 25.0,
-    "suites": 12.5,
-    "bathrooms": 0.0,
-    "parking": 37.5,
-    "floor": 0.0,
+    "occupancy": 55.7,
+    "bedrooms": 4.9,
+    "suites": 1.6,
+    "bathrooms": 1.6,
+    "parking": 49.2,
+    "floor": 1.6,
     "condo_fee": 0.0,
-    "iptu": 0.0,
-    "built": 37.5,
+    "iptu": 3.3,
+    "built": 11.5,
     "neighbourhood": 100.0,
     "photo": 100.0
    }
@@ -1038,17 +1038,17 @@
   },
   {
    "name": "Nakakogue Leilões",
-   "ok": false,
-   "count": 0,
+   "ok": true,
+   "count": 103,
    "open": 103,
-   "note": "erro: ConnectTimeout: timed out",
-   "last_ok": "2026-12-24",
+   "note": "",
+   "last_ok": "2026-12-26",
    "last_ok_count": 103,
    "fill": {
     "area": 100.0,
     "kind": 100.0,
     "price": 100.0,
-    "dates": 33.0,
+    "dates": 100.0,
     "occupancy": 0.0,
     "bedrooms": 85.4,
     "suites": 0.0,
@@ -1057,7 +1057,7 @@
     "floor": 0.0,
     "condo_fee": 0.0,
     "iptu": 0.0,
-    "built": 18.4,
+    "built": 17.5,
     "neighbourhood": 100.0,
     "photo": 100.0
    }
@@ -1068,7 +1068,7 @@
    "count": 2,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 2,
    "fill": {
     "area": 0.0,
@@ -1094,7 +1094,7 @@
    "count": 25,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 25,
    "fill": {
     "area": 0.0,
@@ -1146,7 +1146,7 @@
    "count": 49,
    "open": 48,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 49,
    "fill": {
     "area": 87.5,
@@ -1172,7 +1172,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 2,
    "fill": {
     "area": 100.0,
@@ -1224,7 +1224,7 @@
    "count": 41,
    "open": 38,
    "note": "1 anúncio(s) de www.kwara.com.br dão página inexistente",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 41,
    "fill": {
     "area": 100.0,
@@ -1240,7 +1240,7 @@
     "condo_fee": 2.6,
     "iptu": 34.2,
     "built": 0.0,
-    "neighbourhood": 92.1,
+    "neighbourhood": 100.0,
     "photo": 100.0
    }
   },
@@ -1250,7 +1250,7 @@
    "count": 25,
    "open": 24,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 25,
    "fill": {
     "area": 70.8,
@@ -1274,25 +1274,25 @@
    "name": "Rafael Coutinho",
    "ok": true,
    "count": 140,
-   "open": 138,
+   "open": 137,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 140,
    "fill": {
-    "area": 87.0,
-    "kind": 98.6,
+    "area": 86.9,
+    "kind": 97.8,
     "price": 100.0,
-    "dates": 84.1,
-    "occupancy": 56.5,
-    "bedrooms": 11.6,
-    "suites": 1.4,
+    "dates": 82.5,
+    "occupancy": 54.7,
+    "bedrooms": 11.7,
+    "suites": 1.5,
     "bathrooms": 2.2,
     "parking": 5.8,
     "floor": 5.1,
     "condo_fee": 0.0,
     "iptu": 0.0,
     "built": 2.2,
-    "neighbourhood": 90.6,
+    "neighbourhood": 90.5,
     "photo": 100.0
    }
   },
@@ -1302,7 +1302,7 @@
    "count": 6,
    "open": 6,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 6,
    "fill": {
     "area": 83.3,
@@ -1328,7 +1328,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 2,
    "fill": {
     "area": 100.0,
@@ -1354,7 +1354,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -1380,7 +1380,7 @@
    "count": 23,
    "open": 23,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 23,
    "fill": {
     "area": 82.6,
@@ -1406,7 +1406,7 @@
    "count": 2,
    "open": 2,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 2,
    "fill": {
     "area": 50.0,
@@ -1432,7 +1432,7 @@
    "count": 22,
    "open": 22,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 22,
    "fill": {
     "area": 86.4,
@@ -1458,7 +1458,7 @@
    "count": 7,
    "open": 7,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 7,
    "fill": {
     "area": 85.7,
@@ -1484,7 +1484,7 @@
    "count": 19,
    "open": 19,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 19,
    "fill": {
     "area": 5.3,
@@ -1510,7 +1510,7 @@
    "count": 1,
    "open": 1,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 1,
    "fill": {
     "area": 100.0,
@@ -1536,7 +1536,7 @@
    "count": 34,
    "open": 14,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 34,
    "fill": {
     "area": 92.9,
@@ -1585,11 +1585,11 @@
   {
    "name": "Sindicato dos Leiloeiros RJ",
    "ok": true,
-   "count": 339,
+   "count": 334,
    "open": 50,
    "note": "",
-   "last_ok": "2026-12-25",
-   "last_ok_count": 339,
+   "last_ok": "2026-12-26",
+   "last_ok_count": 334,
    "fill": {
     "area": 82.0,
     "kind": 98.0,
@@ -1614,7 +1614,7 @@
    "count": 37,
    "open": 37,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 37,
    "fill": {
     "area": 97.3,
@@ -1666,7 +1666,7 @@
    "count": 2,
    "open": 0,
    "note": "",
-   "last_ok": "2026-12-25",
+   "last_ok": "2026-12-26",
    "last_ok_count": 2,
    "fill": {
     "area": 0.0,
@@ -2190,6 +2190,104 @@
     "nenhuma": 17
    },
    "possible_duplicates": 3
+  },
+  {
+   "updated": "2026-12-26T15:41+00:00",
+   "listings": 5701,
+   "past": 487,
+   "merged": 493,
+   "sources": {
+    "Alexandre Costa Leilões": 20,
+    "Alexandro Leiloeiro": 16,
+    "Ana Lúcia Leiloeira": 1,
+    "BSP Leilões": 9,
+    "Biasi Leilões": 22,
+    "Brites Leiloeiro": 3,
+    "Caixa": 5029,
+    "Camila Leilões": 1,
+    "Carlo Ferrari Leilões": 1,
+    "D1Lance": 16,
+    "De Paula Leilões": 6,
+    "Deonízia Leilões": 1,
+    "Destak Leilões": 0,
+    "Edgar Carvalho": 1,
+    "Emgea": 0,
+    "Erika Maciel Leiloeira": 0,
+    "Fabiano Ayupp": 19,
+    "Façanha Leilões": 0,
+    "Fidalgo Leilões": 0,
+    "Franco Leilões": 80,
+    "Frazão Leilões": 30,
+    "Frederico Leilões": 5,
+    "Fábio Leilões": 2,
+    "Gilson Leilões": 0,
+    "Giordano Leilões": 1,
+    "Grupo Lance": 24,
+    "Gustavo Lourenço": 20,
+    "HD Leilões": 3,
+    "Lance no Leilão": 13,
+    "Leiloeira Silvani": 7,
+    "Leiloeiro Público": 121,
+    "Leilão Brasil": 21,
+    "LeilãoVip": 45,
+    "Leilões JÁ": 1,
+    "MV Leilões": 0,
+    "Marcos Costa Leiloeiro": 3,
+    "Mega Leilões": 81,
+    "Mondaini Leilões": 64,
+    "NS Leilões": 0,
+    "Nakakogue Leilões": 103,
+    "Octavio Vianna": 2,
+    "Onildo Bastos": 25,
+    "PW Leilões": 0,
+    "Paulo Botelho": 49,
+    "Pedro Castro Leilões": 2,
+    "Portal Bayit": 0,
+    "Portal Zuk": 41,
+    "Portella Leilões": 25,
+    "Rafael Coutinho": 140,
+    "Ricardo Corrêa Leilões": 6,
+    "Ricart Leilões": 2,
+    "Rigolon Leilões": 1,
+    "Rio Leilões": 23,
+    "Rodrigo Costa": 2,
+    "Rymer Leilões": 22,
+    "Schulmann Leilões": 7,
+    "Seu Imóvel BB": 19,
+    "Sevidanes Leiloeira": 1,
+    "Silas e Anderson Leiloeiros": 34,
+    "Silva Leilões": 0,
+    "Sindicato dos Leiloeiros RJ": 334,
+    "Sold": 37,
+    "Teles Leilões": 0,
+    "Tostes Leiloeiro": 2
+   },
+   "fill": {
+    "area": 97.5,
+    "kind": 99.5,
+    "price": 99.7,
+    "dates": 14.8,
+    "occupancy": 7.3,
+    "bedrooms": 78.6,
+    "suites": 0.3,
+    "bathrooms": 1.5,
+    "parking": 39.4,
+    "floor": 0.4,
+    "condo_fee": 0.1,
+    "iptu": 0.4,
+    "built": 9.9,
+    "neighbourhood": 98.7,
+    "photo": 99.6
+   },
+   "photos": {
+    "anuncio": 5418,
+    "ilustrativa": 252,
+    "rua": 2,
+    "rua_proxima": 7,
+    "aerea": 5,
+    "nenhuma": 17
+   },
+   "possible_duplicates": 6
   }
  ],
  "missing_ads": [
@@ -2197,35 +2295,35 @@
  ],
  "photos": {
   "stages": {
-   "anuncio": 5410,
-   "ilustrativa": 250,
-   "rua": 3,
-   "rua_proxima": 8,
+   "anuncio": 5418,
+   "ilustrativa": 252,
+   "rua": 2,
+   "rua_proxima": 7,
    "aerea": 5,
    "nenhuma": 17
   },
-  "verified": 550,
-  "links": 5671,
+  "verified": 549,
+  "links": 5679,
   "geo": {
-   "numero": 2448,
+   "numero": 2451,
    "sem": 413,
    "proximo": 819,
-   "bairro": 1545,
-   "rua": 468
+   "bairro": 1551,
+   "rua": 467
   },
   "street": {
-   "rua_proxima": 948,
-   "rua": 152,
-   "sem": 2635
+   "rua_proxima": 947,
+   "rua": 156,
+   "sem": 2634
   },
   "pictures": {
    "0": 17,
-   "1": 1814,
-   "2+": 3862
+   "1": 1820,
+   "2+": 3864
   },
   "checked": {
    "recusado": 6,
-   "ok": 21
+   "ok": 2
   },
   "restored": [],
   "lost": {},
@@ -2286,7 +2384,7 @@
    "Tostes Leiloeiro": 1
   }
  },
- "possible_duplicates": 3,
+ "possible_duplicates": 6,
  "possible_duplicates_in_catalogues": 0,
  "possible_duplicate_pairs": [
   [
@@ -2303,6 +2401,21 @@
    "35e1b55dd141",
    "6f5241fcf354",
    "matrícula"
+  ],
+  [
+   "3d56831f9092",
+   "dbf4c65f2e0c",
+   "unidade"
+  ],
+  [
+   "63029a7750d0",
+   "c9179224bcdd",
+   "unidade"
+  ],
+  [
+   "a1c74f0b456c",
+   "e58279c02361",
+   "unidade"
   ]
  ]
 }
