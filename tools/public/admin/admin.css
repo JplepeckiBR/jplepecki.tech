@@ -120,6 +120,7 @@ em { font-style: normal; color: var(--text-muted); font-size: 13px; }
 
 /* ---- activity --------------------------------------------------------------- */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.stats.three { grid-template-columns: repeat(3, 1fr); }
 .stat { background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 10px 6px; text-align: center; }
 .stat b { display: block; font-family: var(--font-mono); font-size: 22px; color: var(--text); }
 .stat span { font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); }

@@ -20,7 +20,7 @@ const HOUR = 3600 * 1000;
 const MAX_PER_HOUR = 30; // all visitors together: stops a bot from filling the database
 
 // name: no longer on the form, still accepted from copies of the page cached before it was removed.
-const LIMITS = { name: 120, email: 254, purpose: 80, details: 2000 };
+const LIMITS = { name: 120, email: 254, purpose: 80, details: 2000, visit_id: 64 };
 
 // 303 makes the browser follow with a GET, so refreshing the calendar never re-sends the form.
 const seeOther = (location) => new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } });
@@ -43,8 +43,8 @@ export async function onRequestPost({ request, env }) {
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM call_requests WHERE at > ?').bind(now - HOUR).first();
     if (n >= MAX_PER_HOUR) return seeOther(NOT_SAVED_URL);
 
-    await env.DB.prepare('INSERT INTO call_requests (name, email, purpose, details, at) VALUES (?, ?, ?, ?, ?)')
-      .bind(row.name, row.email, row.purpose, row.details, now)
+    await env.DB.prepare('INSERT INTO call_requests (name, email, purpose, details, visit_id, at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(row.name, row.email, row.purpose, row.details, row.visit_id || null, now)
       .run();
     return seeOther(calendarFor(row.email));
   } catch (e) {

@@ -7,7 +7,7 @@ database or a server-side rule lives here.
 | Tool | Admin | Public |
 | --- | --- | --- |
 | Countdown (time-locked envelopes with photos and videos) | `/admin/` | `/l/<SECRET_PATH>` only |
-| Call requests (purpose and details from jplepecki.tech/call) | `/admin/#calls` | `POST /api/call` |
+| Call requests (purpose and details from jplepecki.tech/call) | `/admin/#calls` | `POST /api/call`, `POST /api/call-visit` |
 
 ## How the countdown stays locked
 
@@ -37,6 +37,7 @@ functions/          Cloudflare Pages Functions (server)
   api/her/          her API (needs x-key header = SECRET_PATH)
   api/admin/        admin API (cookie session)
   api/call.js       saves the jplepecki.tech/call form, then redirects to the booking calendar
+  api/call-visit.js anonymous totals for /call, plus visit details for people who tick the sharing box (kept 90 days)
   media/            signed photo/video streaming from R2
   l/[key].js        the secret link
 lib/core.js         shared helpers (HMAC tokens, cookies)

@@ -1,4 +1,5 @@
 // Admin API: login, envelopes CRUD, chunked photo/video upload to R2, activity log, settings.
+import { KEEP_DAYS } from '../call-visit.js';
 import { TEXT_KEYS } from '../../../public/her/texts.js';
 import { json, notFound, makeToken, mediaUrl, isAdmin, getConfig, getAdminHash, hashPassword, verifyAdminPassword } from '../../../lib/core.js';
 
@@ -304,7 +305,8 @@ export async function onRequest({ request, env, params }) {
       env.DB.prepare(
         'SELECT c.*, d.nickname, d.who FROM consents c LEFT JOIN devices d ON d.device_id = c.device_id ORDER BY c.at DESC',
       ).all(),
-      env.DB.prepare('SELECT device_id, session_id, kind, entry_id, data, at FROM analytics ORDER BY at ASC LIMIT 20000').all(),
+      // The newest 20,000, then back in time order below.
+      env.DB.prepare('SELECT device_id, session_id, kind, entry_id, data, at FROM analytics ORDER BY at DESC LIMIT 20000').all(),
       env.DB.prepare('SELECT id, title FROM entries').all(),
       env.DB.prepare('SELECT device_id, nickname, who FROM devices').all(),
       env.DB.prepare("SELECT id, entry_id FROM media WHERE type LIKE 'video/%' ORDER BY position, id").all(),
@@ -325,7 +327,7 @@ export async function onRequest({ request, env, params }) {
     const devices = new Map();
     const videoLast = new Map(); // session|entry|video -> stats
 
-    for (const r of rows.results) {
+    for (const r of rows.results.reverse()) {
       let data = {};
       try {
         data = JSON.parse(r.data || '{}');
@@ -361,7 +363,7 @@ export async function onRequest({ request, env, params }) {
       d.first = Math.min(d.first, s.start);
       d.last = Math.max(d.last, s.end);
       if (s.info) d.info = s.info;
-      if (s.geo && !s.geo.denied) d.geo = s.geo;
+      if (s.geo && (s.geo.lat || !d.geo?.lat)) d.geo = s.geo;
     }
 
     const videos = {};
@@ -399,12 +401,29 @@ export async function onRequest({ request, env, params }) {
   // ---- call requests (jplepecki.tech/call) -----------------------------------
   if (route === 'calls' && method === 'GET') {
     const { results } = await env.DB.prepare('SELECT * FROM call_requests ORDER BY at DESC LIMIT 200').all();
-    return json({ calls: results });
+    await env.DB.prepare('DELETE FROM call_visits WHERE last_at < ?').bind(now - KEEP_DAYS * 86400 * 1000).run();
+    const [visits, counts] = await Promise.all([
+      env.DB.prepare('SELECT * FROM call_visits ORDER BY last_at DESC LIMIT 500').all(),
+      env.DB.prepare("SELECT kind, SUM(n) AS n FROM call_counts WHERE day >= date('now', '-30 days') GROUP BY kind").all(),
+    ]);
+    const monthAgo = now - 30 * 86400 * 1000;
+    return json({
+      calls: results,
+      visits: visits.results.map((v) => ({ ...v, data: JSON.parse(v.data), net: JSON.parse(v.net) })),
+      last30: {
+        ...Object.fromEntries(counts.results.map((c) => [c.kind, c.n])),
+        sent: results.filter((c) => c.at > monthAgo).length,
+      },
+    });
   }
 
   const callMatch = route.match(/^calls\/(\d+)$/);
   if (callMatch && method === 'DELETE') {
-    await env.DB.prepare('DELETE FROM call_requests WHERE id = ?').bind(Number(callMatch[1])).run();
+    const id = Number(callMatch[1]);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM call_visits WHERE visit_id = (SELECT visit_id FROM call_requests WHERE id = ?)').bind(id),
+      env.DB.prepare('DELETE FROM call_requests WHERE id = ?').bind(id),
+    ]);
     return json({ ok: true });
   }
 

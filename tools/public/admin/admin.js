@@ -921,6 +921,39 @@ function place(net) {
   return [net.city, net.region, net.country].filter(Boolean).join(', ') || null;
 }
 
+// Phones hand out different things. Say so, or a missing line looks like a bug.
+const isApple = (label) => /iPhone|iPad|Safari/.test(label || '');
+function missing(label, chrome = 'not shared by this browser') {
+  return isApple(label) ? 'Apple never shares this with websites' : chrome;
+}
+function browserVersion(ua = '') {
+  const m = ua.match(/(?:Version|CriOS|FxiOS|Chrome|Firefox|Edg)\/(\d+(?:\.\d+)?)/);
+  return m ? m[1] : '';
+}
+// Shared by her Activity tab and the Calls tab. `i` is the device info, `net` what Cloudflare knows.
+function deviceRows(i, net, label) {
+  return [
+    ['area', place(net) || 'unknown'],
+    ['network', net?.isp],
+    ['screen', i.screen ? `${i.screen.w}×${i.screen.h} @${i.screen.dpr}x` : null],
+    ['model', i.ua_hints?.model || missing(label)],
+    ['browser', [label, browserVersion(i.ua_full || net?.ua_full)].filter(Boolean).join(' ')],
+    ['os version', i.ua_hints?.platformVersion ? `${i.ua_hints.platform} ${i.ua_hints.platformVersion}` : missing(label)],
+    ['language', (i.languages || []).join(', ')],
+    ['time zone', i.tz],
+    ['battery', i.battery ? `${i.battery.level}%${i.battery.charging ? ' · charging' : ''}` : missing(label)],
+    ['connection', i.connection ? [i.connection.type, i.connection.effective].filter(Boolean).join(' · ') : missing(label)],
+    ['theme', i.dark === undefined ? null : i.dark ? 'dark mode' : 'light mode'],
+  ];
+}
+function preciseText(geo, asked) {
+  if (geo?.lat) return `${geo.lat.toFixed(4)}, ${geo.lon.toFixed(4)} (±${geo.accuracy_m} m)`;
+  if (!asked) return "she didn't tick the location box";
+  if (geo?.reason === 'blocked') return 'she ticked the box, then the phone said no';
+  if (geo?.reason) return `the phone couldn't find it (${geo.reason})`;
+  return 'ticked, not received yet; asks again on her next visit';
+}
+
 async function loadAnalytics() {
   const a = await api('analytics');
   const out = [];
@@ -938,7 +971,9 @@ async function loadAnalytics() {
             (x) =>
               `<p><span class="consent-pill ${x.choice}">${x.choice === 'full' ? 'track everything' : 'just the basics'}</span> ${
                 x.choice === 'full' ? (x.precise ? '· precise location on' : '· precise location off') : ''
-              }<br><span class="muted">${escapeHtml(displayName(x.nickname, x.who, x.device))} · chosen ${escapeHtml(when(x.at))}</span></p>`,
+              }<br><span class="muted">${escapeHtml(displayName(x.nickname, x.who, x.device))} · chosen ${escapeHtml(when(x.at))}${
+                x.choice === 'full' ? '' : '<br>So for this device you only get visits, opens and password tries. No time on page, videos, device or location.'
+              }</span></p>`,
           )
           .join('')
       : '<p class="muted">She hasn\'t opened the page yet, so no choice has been made.</p>'
@@ -997,22 +1032,14 @@ async function loadAnalytics() {
   out.push(`<div class="an-card"><h3>Devices</h3>${a.devices
     .map((d) => {
       const i = d.info || {};
-      const geo = d.geo && d.geo.lat ? `${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)} (±${d.geo.accuracy_m} m)` : null;
+      const asked = c.find((x) => x.device_id === d.device_id)?.precise;
       return `<div class="session"><p><b>${escapeHtml(nameOf(d.device_id, i))}</b></p>${kv([
-        ['area', place(i.net)],
-        ['network', i.net?.isp],
-        ['precise', geo],
         ['sessions', `${d.sessions} · ${dur(d.active_ms)} total`],
         ['first / last', `${when(d.first)} → ${when(d.last)}`],
-        ['screen', i.screen ? `${i.screen.w}×${i.screen.h} @${i.screen.dpr}x` : null],
-        ['os version', i.ua_hints?.platformVersion ? `${i.ua_hints.platform} ${i.ua_hints.platformVersion}` : null],
-        ['language', (i.languages || []).join(', ')],
-        ['time zone', i.tz],
-        ['battery', i.battery ? `${i.battery.level}%${i.battery.charging ? ' · charging' : ''}` : null],
-        ['connection', i.connection ? [i.connection.type, i.connection.effective].filter(Boolean).join(' · ') : null],
-        ['theme', i.dark === undefined ? null : i.dark ? 'dark mode' : 'light mode'],
+        ['precise', preciseText(d.geo, asked)],
+        ...deviceRows(i, i.net, i.device),
         ['home screen app', i.standalone ? 'yes' : null],
-      ])}${geo ? `<p><a href="https://www.openstreetmap.org/?mlat=${d.geo.lat}&mlon=${d.geo.lon}#map=15/${d.geo.lat}/${d.geo.lon}" target="_blank" rel="noopener">open map</a></p>` : ''}</div>`;
+      ])}${d.geo?.lat ? `<p><a href="https://www.openstreetmap.org/?mlat=${d.geo.lat}&mlon=${d.geo.lon}#map=15/${d.geo.lat}/${d.geo.lon}" target="_blank" rel="noopener">open map</a></p>` : ''}</div>`;
     })
     .join('')}</div>`);
 
@@ -1108,22 +1135,48 @@ $('#clear-activity').addEventListener('click', async () => {
 // ---------------------------------------------------------------- call requests
 
 // Strangers write this text, so every value goes through escapeHtml before it reaches the page.
+const FIELD = { email: 'email', purpose: 'purpose', details: 'details' };
+function visitDetails(v, visits) {
+  const d = v.data || {};
+  const nth = visits.filter((x) => x.visitor_id === v.visitor_id && x.first_at <= v.first_at).length;
+  return kv([
+    ['came', `${when(v.first_at)}${nth > 1 ? ` · visit #${nth}` : ''}`],
+    ['from', d.referrer || 'typed the link or came from an app'],
+    ['time on page', d.active_ms ? `${dur(d.active_ms)} active · ${dur(d.wall_ms || 0)} open` : null],
+    ['filled in', (d.fields || []).map((f) => FIELD[f]).filter(Boolean).join(', ') || 'nothing'],
+    ['scrolled', d.scroll_max === undefined ? null : `${Number(d.scroll_max)}%`],
+    ['their time', d.local_time],
+    ...deviceRows(d.info || {}, v.net, v.net?.device),
+  ]);
+}
+
 async function loadCalls() {
-  const { calls } = await api('calls');
+  const { calls, visits, last30 } = await api('calls');
+  const byId = new Map(visits.map((v) => [v.visit_id, v]));
+  const used = new Set(calls.map((c) => c.visit_id));
+  const left = visits.filter((v) => !used.has(v.visit_id));
   const box = $('#calls');
-  box.innerHTML = calls.length
-    ? calls
-        .map(
-          (c) => `<article class="an-card" data-id="${c.id}">
+  box.innerHTML = `<div class="stats three">${[['opened page', last30.view], ['started form', last30.start], ['sent', last30.sent]]
+    .map(([l, n]) => `<div class="stat"><b>${Number(n) || 0}</b><span>${l}</span></div>`)
+    .join('')}</div><p class="muted">Last 30 days, everyone. Below, visit details only show for people who ticked the sharing box.</p>
+    ${calls.length
+      ? calls
+        .map((c) => {
+          const v = byId.get(c.visit_id);
+          return `<article class="an-card" data-id="${c.id}">
         <h3>${escapeHtml(c.purpose)}</h3>
         <p>${c.name ? `<b>${escapeHtml(c.name)}</b> · ` : ''}<a href="mailto:${encodeURIComponent(c.email).replace('%40', '@')}">${escapeHtml(c.email)}</a></p>
         ${c.details ? `<p class="call-details">${escapeHtml(c.details)}</p>` : '<p class="muted">No details added.</p>'}
+        ${v ? `<details class="session"><summary>Their visit <span>· ${escapeHtml(place(v.net) || 'unknown area')} · ${escapeHtml(v.net.device || '')}</span></summary>${visitDetails(v, visits)}</details>` : '<p class="muted">Visit not shared.</p>'}
         <div class="actions-row"><span class="muted call-when">Sent ${escapeHtml(when(c.at))}</span>
           <button class="btn ghost small danger-text" type="button">Delete</button></div>
-      </article>`,
-        )
+      </article>`;
+        })
         .join('')
-    : '<p class="muted">No requests yet.</p>';
+      : '<p class="muted">No requests yet.</p>'}
+    ${left.length ? `<div class="an-card"><h3>Looked but didn't send</h3>${left
+      .map((v) => `<details class="session"><summary>${escapeHtml(when(v.first_at))} <span>· ${escapeHtml(place(v.net) || 'unknown area')} · ${escapeHtml(v.net.device || '')}</span></summary>${visitDetails(v, visits)}</details>`)
+      .join('')}</div>` : ''}`;
   for (const btn of $$('button', box)) {
     btn.addEventListener('click', async () => {
       const card = btn.closest('[data-id]');

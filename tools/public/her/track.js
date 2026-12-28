@@ -128,7 +128,10 @@ export function createTracker({ key, precise }) {
     (entries) => {
       for (const e of entries) {
         const id = Number(e.target.dataset.entryId);
-        if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+        // An opened envelope full of photos is taller than the phone, so it can never be 60%
+        // visible. Filling half the screen counts too.
+        const looking = e.isIntersecting && (e.intersectionRatio >= 0.6 || e.intersectionRect.height >= innerHeight / 2);
+        if (looking) {
           if (!onScreen.has(id)) onScreen.set(id, Date.now());
         } else if (onScreen.has(id)) {
           dwell[id] = (dwell[id] || 0) + (Date.now() - onScreen.get(id));
@@ -136,7 +139,7 @@ export function createTracker({ key, precise }) {
         }
       }
     },
-    { threshold: [0, 0.6] },
+    { threshold: Array.from({ length: 41 }, (_, i) => i / 40) },
   );
 
   function watchEnvelope(el, entryId) {
@@ -148,6 +151,11 @@ export function createTracker({ key, precise }) {
   function emitVideo(id) {
     const v = videos[id];
     if (!v) return;
+    // Bank the time of a video that's still playing, or closing the page mid-video loses it.
+    if (v.lastWall) {
+      v.playMs += Date.now() - v.lastWall;
+      v.lastWall = Date.now();
+    }
     const duration = v.el.duration && Number.isFinite(v.el.duration) ? v.el.duration : null;
     push(
       'video',
@@ -179,9 +187,8 @@ export function createTracker({ key, precise }) {
     });
     el.addEventListener('pause', () => {
       if (!el.ended) v.pauses++;
-      if (v.lastWall) v.playMs += Date.now() - v.lastWall;
-      v.lastWall = 0;
       emitVideo(mediaId);
+      v.lastWall = 0;
     });
     // Before the first play, the only seek is the page jumping to the preview frame.
     el.addEventListener('seeked', () => v.plays && v.seeks++);
@@ -211,13 +218,17 @@ export function createTracker({ key, precise }) {
         push('geo', { lat: p.coords.latitude, lon: p.coords.longitude, accuracy_m: Math.round(p.coords.accuracy) });
         flush();
       },
-      () => push('geo', { denied: true }),
+      (err) => {
+        push('geo', { denied: true, reason: { 1: 'blocked', 2: 'unavailable', 3: 'timeout' }[err.code] || null });
+        flush();
+      },
       { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 },
     );
   }
 
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
+    for (const [id, v] of Object.entries(videos)) if (!v.el.paused) emitVideo(id);
     ping();
     flush();
   }, 20000);

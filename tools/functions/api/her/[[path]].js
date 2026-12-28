@@ -199,8 +199,9 @@ export async function onRequest({ request, env, params }) {
       return json({ status: 'wrong', message: entry.wrong_message || textOf(await settings(env), 'wrong') });
     }
 
-    const opened = await env.DB.prepare("SELECT 1 FROM events WHERE entry_id = ? AND kind = 'open' LIMIT 1")
-      .bind(entry.id)
+    // First open on each device, so a friend opening it first doesn't hide hers.
+    const opened = await env.DB.prepare("SELECT 1 FROM events WHERE entry_id = ? AND kind = 'open' AND device_id IS ? LIMIT 1")
+      .bind(entry.id, deviceIdOf(request))
       .first();
     if (!opened) await log(previewMode, env, request, entry.id, 'open');
 

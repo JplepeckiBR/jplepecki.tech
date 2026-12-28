@@ -19,5 +19,8 @@ export async function onRequestGet({ request, env, params }) {
   res.headers.set('cache-control', 'no-store');
   res.headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
   res.headers.set('referrer-policy', 'no-referrer');
+  // The site-wide rule in public/_headers turns location off. Her page needs it for the
+  // "share my precise location" box; the phone still asks her before giving anything.
+  res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
   return res;
 }
