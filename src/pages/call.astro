@@ -1,9 +1,10 @@
 ---
 import SiteHeader from '../components/layout/SiteHeader.astro';
-import { CALL_FORM_URL, CALL_PURPOSES, CAL_URL, CONTACT_EMAIL, EMAIL_URL } from '../config/site';
+import { CALL_FORM_URL, CALL_PURPOSES, CALL_VISIT_URL, CAL_URL, CONTACT_EMAIL, EMAIL_URL } from '../config/site';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
-// A plain form post, no client JS. The server (tools/functions/api/call.js) saves the answers and
+// A plain form post that works without client JS; the script at the bottom only does the visit sharing.
+// The server (tools/functions/api/call.js) saves the answers and
 // redirects to CAL_URL with the email filled in, or back to #not-saved, which CSS reveals with :target.
 ---
 
@@ -23,7 +24,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <a href={EMAIL_URL}>{CONTACT_EMAIL}</a>.
         </p>
 
-        <form action={CALL_FORM_URL} method="post">
+        <form action={CALL_FORM_URL} method="post" id="call-form" data-visit-url={CALL_VISIT_URL}>
           <label>Your email
             <input name="email" type="email" autocomplete="email" maxlength="254" required />
           </label>
@@ -39,6 +40,23 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div class="trap" aria-hidden="true">
             <label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
           </div>
+          <div class="share" id="share" hidden>
+            <label class="share__box">
+              <input type="checkbox" id="share-box" />
+              <span>Also share how I use this page with JP (optional)</span>
+            </label>
+            <details>
+              <summary>What that includes</summary>
+              <ul>
+                <li>when you came, how long you stayed, how far you scrolled, and whether you've been here before</li>
+                <li>which boxes you filled in, never what you typed before sending</li>
+                <li>the page you came from</li>
+                <li>your approximate location (city and network), from your internet connection</li>
+                <li>your device: model, browser, screen, language, time zone, battery, connection</li>
+              </ul>
+              <p>If you send the form, this is linked to your request. It's deleted after 90 days, or right away if you untick the box. Without it, this page only adds to a daily count of visits that says nothing about you.</p>
+            </details>
+          </div>
           <div class="send">
             <button type="submit">Next: pick a time →</button>
             <p>On the next page you choose a time and add your name. Only JP sees your answers.</p>
@@ -47,6 +65,113 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </div>
   </main>
+
+  <script>
+    // Nothing about a visitor leaves this page until they tick the box. Before that, only two
+    // anonymous totals are sent: "someone opened the page" and "someone started the form".
+    const form = document.querySelector<HTMLFormElement>('#call-form')!;
+    const share = document.querySelector<HTMLElement>('#share')!;
+    const box = document.querySelector<HTMLInputElement>('#share-box')!;
+    const url = form.dataset.visitUrl!;
+    const STORE = 'call:visitor';
+    const post = (body: object) => {
+      // text/plain keeps this a simple request, so the browser needs no CORS round trip.
+      const text = JSON.stringify(body);
+      if (!navigator.sendBeacon?.(url, text)) fetch(url, { method: 'POST', body: text, mode: 'no-cors', keepalive: true }).catch(() => {});
+    };
+    const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const read = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
+
+    const visitId = uid();
+    const opened = Date.now();
+    let visitor = read(); // only there if they ticked the box on an earlier visit
+    let info: object | null = null;
+    let active = 0;
+    let since = document.visibilityState === 'visible' ? Date.now() : 0;
+    let scrollMax = 0;
+
+    async function deviceInfo() {
+      const n = navigator as any;
+      const out: any = {
+        screen: { w: screen.width, h: screen.height, dpr: devicePixelRatio },
+        dark: matchMedia('(prefers-color-scheme: dark)').matches,
+        languages: [...(n.languages || [n.language])],
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        connection: n.connection ? { type: n.connection.type || null, effective: n.connection.effectiveType || null } : null,
+      };
+      // Safari has neither of these two.
+      try { out.ua_hints = await n.userAgentData?.getHighEntropyValues(['model', 'platform', 'platformVersion']); } catch { /* refused */ }
+      try {
+        const b = await n.getBattery?.();
+        if (b) out.battery = { level: Math.round(b.level * 100), charging: b.charging };
+      } catch { /* refused */ }
+      return out;
+    }
+
+    function send() {
+      if (!visitor || !info) return;
+      if (since) {
+        active += Date.now() - since;
+        since = document.visibilityState === 'visible' ? Date.now() : 0;
+      }
+      const filled = ['email', 'purpose', 'details'].filter((name) => (form.elements.namedItem(name) as HTMLInputElement).value.trim());
+      post({
+        visit_id: visitId,
+        visitor_id: visitor,
+        data: { info, active_ms: active, wall_ms: Date.now() - opened, scroll_max: scrollMax, fields: filled, referrer: document.referrer || null, local_time: new Date().toString() },
+      });
+    }
+
+    function setVisitField(on: boolean) {
+      form.querySelector('[name=visit_id]')?.remove();
+      if (!on) return;
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'visit_id';
+      input.value = visitId;
+      form.append(input);
+    }
+
+    async function start() {
+      setVisitField(true);
+      info ||= await deviceInfo();
+      send(); // does nothing if the box was unticked meanwhile
+    }
+
+    box.checked = Boolean(visitor);
+    share.hidden = false;
+    box.addEventListener('change', () => {
+      if (box.checked) {
+        visitor = uid();
+        try { localStorage.setItem(STORE, visitor); } catch { /* private mode: this visit only */ }
+        start();
+      } else {
+        if (visitor) post({ forget: visitor });
+        visitor = null;
+        try { localStorage.removeItem(STORE); } catch { /* private mode */ }
+        setVisitField(false);
+      }
+    });
+
+    post({ count: 'view' });
+    let startedForm = false;
+    form.addEventListener('input', (e) => {
+      if (startedForm || e.target === box) return;
+      startedForm = true;
+      post({ count: 'start' });
+    });
+    addEventListener('scroll', () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (max > 0) scrollMax = Math.max(scrollMax, Math.min(100, Math.round((scrollY / max) * 100)));
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') send();
+      else since = Date.now();
+    });
+    addEventListener('pagehide', send);
+    setInterval(() => { if (document.visibilityState === 'visible') send(); }, 20000);
+    if (visitor) start();
+  </script>
 </BaseLayout>
 
 <style>
@@ -117,6 +242,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .send p { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }
   .not-saved { display: none; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--danger); font-size: 16px; line-height: 1.45; }
   .not-saved:target { display: block; }
+  .share { display: grid; }
+  .share__box { display: flex; min-height: 44px; align-items: center; gap: 10px; cursor: pointer; }
+  .share__box input { width: 22px; min-height: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--text-on-paper); }
+  .share summary { min-height: 32px; font: 13px/1.6 var(--font-mono); cursor: pointer; }
+  .share ul { margin: 4px 0 8px; padding-left: 20px; }
+  .share li, .share details p { font-size: 15px; line-height: 1.45; }
+  .share details p { margin: 0; }
   /* Off-screen rather than display:none, which some bots skip. */
   .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   @media (min-width: 700px) {
