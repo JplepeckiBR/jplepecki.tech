@@ -37,6 +37,7 @@ function validatedHttpsUrl(value: unknown): string | undefined {
 export const CAL_URL = validatedHttpsUrl(import.meta.env.CAL_URL) ?? DEFAULT_CAL_URL;
 
 export const CALL_FORM_URL = 'https://tools.jplepecki.tech/api/call';
+export const CALL_VISIT_URL = 'https://tools.jplepecki.tech/api/call-visit';
 
 // The "What's the call about?" menu on /call. Edit freely: the server stores whatever was chosen.
 export const CALL_PURPOSES = [
