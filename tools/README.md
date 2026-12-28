@@ -16,6 +16,9 @@ database or a server-side rule lives here.
 - Photos and videos live in R2, one row each in the `media` table (any number per envelope, ordered by
   `position`). `functions/media` streams them only with a signed token, valid 12 to 24 hours, that is
   issued after the unlock time and password check. Range requests are supported (iPhone Safari needs them).
+- Uploads: up to 4 parts at once (`admin.js`), and big videos are shrunk to 1080p on the phone while
+  they upload (`public/admin/shrink.js`, using Mediabunny in `public/admin/vendor/`). If shrinking
+  isn't possible or fails, the original goes up.
 - The secret link is 128 bits of randomness. A wrong key returns the same 404 as any missing page.
   Everything sends `noindex`, and `robots.txt` disallows all.
 - Admin is a single password, chosen on the first visit to `/admin/` and stored as a PBKDF2 hash in D1

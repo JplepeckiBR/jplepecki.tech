@@ -100,7 +100,7 @@ export async function onRequest({ request, env, params }) {
       env.DB.prepare('SELECT * FROM entries ORDER BY unlock_at ASC, id ASC').all(),
       env.DB.prepare('SELECT key, value FROM settings').all(),
       env.DB.prepare('SELECT entry_id, kind, COUNT(*) AS n FROM events WHERE entry_id IS NOT NULL GROUP BY entry_id, kind').all(),
-      env.DB.prepare('SELECT id, entry_id, type, size FROM media ORDER BY position, id').all(),
+      env.DB.prepare('SELECT id, entry_id, type, size, position FROM media ORDER BY position, id').all(),
     ]);
     const tally = {};
     for (const c of counts.results) (tally[c.entry_id] ||= {})[c.kind] = c.n;
@@ -219,12 +219,14 @@ export async function onRequest({ request, env, params }) {
     const n = Number(url.searchParams.get('n'));
     if (!key?.startsWith('countdown/') || !uploadId || !(n >= 1)) return json({ error: 'bad part' }, 400);
     const mpu = env.MEDIA.resumeMultipartUpload(key, uploadId);
-    const part = await mpu.uploadPart(n, await request.arrayBuffer());
+    // Pass the bytes straight on to R2 as they arrive instead of waiting for the whole part.
+    const body = request.headers.get('content-length') ? request.body : await request.arrayBuffer();
+    const part = await mpu.uploadPart(n, body);
     return json({ partNumber: part.partNumber, etag: part.etag });
   }
 
   if (route === 'upload/complete' && method === 'POST') {
-    const { key, uploadId, parts, entryId, width, height } = await readJson(request);
+    const { key, uploadId, parts, entryId, width, height, position } = await readJson(request);
     if (!key?.startsWith('countdown/')) return json({ error: 'bad key' }, 400);
     const id = Number(entryId);
     // The phone may retry this after losing the reply, so finishing twice must be harmless.
@@ -241,9 +243,9 @@ export async function onRequest({ request, env, params }) {
     const px = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
     await env.DB.prepare(
       `INSERT OR IGNORE INTO media (entry_id, key, type, size, width, height, position, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(position), 0) + 1 FROM media WHERE entry_id = ?1), ?7)`,
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?8, (SELECT COALESCE(MAX(position), 0) + 1 FROM media WHERE entry_id = ?1)), ?7)`,
     )
-      .bind(id, key, done.httpMetadata?.contentType || 'video/mp4', done.size, px(width), px(height), now)
+      .bind(id, key, done.httpMetadata?.contentType || 'video/mp4', done.size, px(width), px(height), now, px(position))
       .run();
     return json({ ok: true, media: await listMedia(env, cfg, id) });
   }

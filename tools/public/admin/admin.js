@@ -231,7 +231,8 @@ function setMedia(entryId, media) {
   const li = entryEl(entryId);
   if (!li) return;
   renderHead(li, entry, nextIdOf());
-  renderTiles(li, entry);
+  // Links are only fetched when the envelope is opened; until then there's nothing to draw.
+  if (media.every((m) => m.url)) renderTiles(li, entry);
 }
 
 async function showMedia(entryId) {
@@ -292,7 +293,9 @@ function buildTile(m, entryId) {
     [next[i], next[i + step]] = [next[i + step], next[i]];
     setMedia(entryId, next);
     try {
-      await api(`entries/${entryId}/media`, { method: 'PUT', body: { ids: next.map((x) => x.id) } });
+      const res = await api(`entries/${entryId}/media`, { method: 'PUT', body: { ids: next.map((x) => x.id) } });
+      const pos = new Map(res.media.map((x) => [x.id, x.position]));
+      for (const x of current(entryId).media) x.position = pos.get(x.id) ?? x.position;
     } catch (err) {
       setMedia(entryId, before);
       toast(err.message, true);
@@ -330,7 +333,7 @@ function buildEntry(entry, nextId) {
   });
 
   form.addEventListener('input', (e) => {
-    if (e.target.type === 'file') return;
+    if (e.target.type === 'file' || e.target.name === 'shrink') return;
     setDirty(form, true);
     if (e.target.name === 'date' || e.target.name === 'time') updateLocalHint(form);
   });
@@ -370,6 +373,11 @@ function buildEntry(entry, nextId) {
     const files = [...e.target.files]; // copy first: clearing the input empties the live list
     e.target.value = '';
     addUploads(entry.id, files);
+  });
+  form.shrink.checked = shrinkOn();
+  form.shrink.addEventListener('change', () => {
+    try { localStorage.setItem('countdown:shrink', form.shrink.checked ? '1' : '0'); } catch { /* private mode */ }
+    for (const box of $$('input[name=shrink]')) box.checked = form.shrink.checked;
   });
   renderUploads(entry.id, li);
 
@@ -436,10 +444,37 @@ $('#add-entry').addEventListener('click', async () => {
 
 // ---------------------------------------------------------------- upload
 
-// One queue for all envelopes, one file at a time: on hotel wifi, parallel uploads just
-// make every file slower and more likely to fail. A failed file never stops the rest.
-let uploads = []; // { id, entryId, file, state: 'waiting' | 'active' | 'failed', pct, text }
-let working = false;
+// One queue for all envelopes. Up to 4 parts travel at once, whatever file they belong to:
+// each part ends with a wait for the server's answer, and with only one in the air the
+// connection sits idle during every one of those waits. A failed file never stops the rest.
+let uploads = []; // { id, entryId, file, position, state: 'waiting' | 'active' | 'failed', pct, text }
+const MAX_PARTS = 4;
+const MAX_PHOTOS = 3;
+const MAX_VIDEOS = 1; // the phone has one video chip, and one video already fills all 4 slots
+let doneCount = 0;
+let wakeLock = null;
+
+function shrinkOn() {
+  try { return localStorage.getItem('countdown:shrink') !== '0'; } catch { return true; }
+}
+
+// Lets `max` jobs run at once; the rest wait in line.
+function limiter(max) {
+  let free = max;
+  const line = [];
+  return async (fn) => {
+    if (free > 0) free--;
+    else await new Promise((go) => line.push(go));
+    try {
+      return await fn();
+    } finally {
+      if (line.length) line.shift()();
+      else free++;
+    }
+  };
+}
+const partSlot = limiter(MAX_PARTS);
+const photoSlot = limiter(1); // decoding several 48 MP photos together can crash Safari
 let uploadId = 0;
 
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm)$/i;
@@ -451,7 +486,15 @@ function addUploads(entryId, files) {
   const good = files.filter((f) => (isVideoFile(f) || isPhotoFile(f)) && f.size <= 4 * 1024 ** 3);
   const bad = files.length - good.length;
   if (bad) toast(`${count(bad, 'file')} skipped: only photos and videos up to 4 GB`, true);
-  for (const file of good) uploads.push({ id: ++uploadId, entryId, file, state: 'waiting', pct: 0, text: 'waiting' });
+  // Files finish in any order, so each gets its place now: she sees them in the order picked.
+  let position = Math.max(
+    0,
+    ...(current(entryId)?.media || []).map((m) => m.position || 0),
+    ...uploads.filter((u) => u.entryId === entryId).map((u) => u.position),
+  );
+  for (const file of good) {
+    uploads.push({ id: ++uploadId, entryId, file, position: ++position, state: 'waiting', pct: 0, text: 'waiting' });
+  }
   renderUploads(entryId);
   runQueue();
 }
@@ -485,6 +528,7 @@ function renderUploads(entryId, li = entryEl(entryId)) {
         });
         dismiss.addEventListener('click', () => {
           uploads = uploads.filter((x) => x !== u);
+          u.sender?.abort();
           renderUploads(entryId);
         });
         row.append(acts);
@@ -502,40 +546,52 @@ function paintUpload(u) {
   $('.progress-text', u.row).textContent = u.text;
 }
 
-async function runQueue() {
-  if (working) return;
-  working = true;
-  // Keep the phone awake; iOS pauses uploads when the screen locks. The lock is lost
-  // whenever the tab is hidden, so ask again before each file.
-  let lock = null;
-  let done = 0;
-  try {
-    for (let u; (u = uploads.find((x) => x.state === 'waiting')); ) {
-      if (!lock || lock.released) {
-        try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
-      }
-      u.state = 'active';
-      renderUploads(u.entryId);
-      try {
-        const media = await sendFile(u);
-        uploads = uploads.filter((x) => x !== u);
-        setMedia(u.entryId, media);
-        done++;
-      } catch (err) {
-        u.state = 'failed';
-        u.pct = 0;
-        u.text = err.message;
-      }
-      if (!current(u.entryId)) uploads = uploads.filter((x) => x !== u); // envelope deleted meanwhile
-      renderUploads(u.entryId);
-    }
-  } finally {
-    working = false;
-    lock?.release?.().catch?.(() => {});
+async function keepAwake() {
+  // iOS pauses uploads when the screen locks. The lock is lost whenever the tab is hidden.
+  if (wakeLock && !wakeLock.released) return;
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && uploads.some((u) => u.state === 'active')) keepAwake();
+});
+
+function runQueue() {
+  const active = (test) => uploads.filter((u) => u.state === 'active' && test(u.file)).length;
+  const next = (test) => uploads.find((u) => u.state === 'waiting' && test(u.file));
+  for (const [test, max] of [[(f) => !isVideoFile(f), MAX_PHOTOS], [isVideoFile, MAX_VIDEOS]]) {
+    for (let u; active(test) < max && (u = next(test)); ) runOne(u);
   }
+  if (uploads.some((u) => u.state === 'active')) return void keepAwake();
+  wakeLock?.release?.().catch?.(() => {});
+  wakeLock = null;
   const failed = uploads.filter((u) => u.state === 'failed').length;
-  if (failed) toast(`${done} uploaded, ${failed} failed`, true);
-  else if (done) toast(`${count(done, 'file')} uploaded`);
+  if (failed) toast(`${doneCount} uploaded, ${failed} failed`, true);
+  else if (doneCount) toast(`${count(doneCount, 'file')} uploaded`);
+  doneCount = 0;
+}
+
+async function runOne(u) {
+  u.state = 'active';
+  renderUploads(u.entryId);
+  try {
+    const { key, media } = await sendFile(u);
+    uploads = uploads.filter((x) => x !== u);
+    const entry = current(u.entryId);
+    const added = media.find((m) => m.key === key);
+    // Add only the new file: with several finishing together, an older reply could
+    // otherwise overwrite a newer list.
+    if (entry && added) {
+      setMedia(u.entryId, [...entry.media.filter((m) => m.id !== added.id), added].sort((a, b) => a.position - b.position || a.id - b.id));
+    }
+    doneCount++;
+  } catch (err) {
+    u.state = 'failed';
+    u.pct = 0;
+    u.text = err.message;
+  }
+  if (!current(u.entryId)) uploads = uploads.filter((x) => x !== u); // envelope deleted meanwhile
+  renderUploads(u.entryId);
+  runQueue();
 }
 
 async function withRetry(u, what, fn) {
@@ -551,34 +607,173 @@ async function withRetry(u, what, fn) {
   }
 }
 
-async function sendFile(u) {
-  u.text = 'preparing…';
-  paintUpload(u);
-  const { blob, name, type, width, height } = isVideoFile(u.file) ? await prepareVideo(u.file) : await preparePhoto(u.file);
-  const total = Math.max(1, Math.ceil(blob.size / CHUNK));
-  const started = await withRetry(u, 'start', () =>
-    api('upload/start', { method: 'POST', body: { entryId: u.entryId, filename: name, type } }),
-  );
-  try {
-    const parts = [];
-    const t0 = Date.now();
-    for (let n = 1; n <= total; n++) {
-      const chunk = blob.slice((n - 1) * CHUNK, Math.min(n * CHUNK, blob.size));
-      const q = new URLSearchParams({ key: started.key, uploadId: started.uploadId, n: String(n) });
-      parts.push(await withRetry(u, `part ${n}`, () => api(`upload/part?${q}`, { method: 'PUT', raw: chunk })));
-      const sent = Math.min(n * CHUNK, blob.size);
-      const eta = Math.round((blob.size - sent) / (sent / ((Date.now() - t0) / 1000)));
-      u.pct = (sent / blob.size) * 100;
-      u.text = `${mb(sent)} of ${mb(blob.size)}${n < total ? ` · ${eta > 60 ? `${Math.ceil(eta / 60)} min` : `${eta}s`} left` : ''}`;
+// fetch() can't report upload progress, XMLHttpRequest can.
+function putPart(query, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    let stall;
+    // Phones that switch networks can leave a request hanging forever.
+    const alive = () => {
+      clearTimeout(stall);
+      stall = setTimeout(() => xhr.abort(), 60000);
+    };
+    const fail = (msg) => {
+      clearTimeout(stall);
+      onProgress(0);
+      reject(new Error(msg));
+    };
+    xhr.open('PUT', `/api/admin/upload/part?${query}`);
+    xhr.upload.onprogress = (e) => {
+      alive();
+      onProgress(e.loaded);
+    };
+    xhr.onerror = () => fail('Connection lost.');
+    xhr.onabort = () => fail('Connection stalled.');
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* error page */ }
+      if (xhr.status === 401) {
+        showLogin();
+        return fail('Signed out.');
+      }
+      if (xhr.status !== 200) return fail(data.error || `Request failed (${xhr.status})`);
+      clearTimeout(stall);
+      onProgress(blob.size);
+      resolve(data);
+    };
+    alive();
+    xhr.send(blob);
+  });
+}
+
+// One file on its way to R2. Remembers finished parts, so "Try again" continues from there.
+function createSender(u, name, type) {
+  const parts = new Map(); // n -> receipt from R2
+  const sent = new Map(); // n -> bytes sent
+  let started = null;
+  let dead = false;
+  const sender = {
+    onBytes: () => {},
+    bytes: () => [...sent.values()].reduce((a, b) => a + b, 0),
+    async start() {
+      dead = false;
+      started ||= await withRetry(u, 'start', () =>
+        api('upload/start', { method: 'POST', body: { entryId: u.entryId, filename: name, type } }),
+      );
+    },
+    send: (n, blob) =>
+      partSlot(async () => {
+        if (parts.has(n)) return;
+        if (dead) throw new Error('Upload stopped.');
+        try {
+          const q = new URLSearchParams({ ...started, n: String(n) });
+          parts.set(n, await withRetry(u, `part ${n}`, () =>
+            putPart(q, blob, (b) => {
+              sent.set(n, b);
+              sender.onBytes();
+            }),
+          ));
+        } catch (err) {
+          dead = true; // the other parts of this file stop too
+          err.network = true;
+          throw err;
+        }
+      }),
+    async finish(dims) {
+      u.text = 'finishing…';
       paintUpload(u);
-    }
-    const res = await withRetry(u, 'finish', () =>
-      api('upload/complete', { method: 'POST', body: { ...started, parts, entryId: u.entryId, width, height } }),
-    );
-    return res.media;
+      const list = [...parts].sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+      const res = await withRetry(u, 'finish', () =>
+        api('upload/complete', { method: 'POST', body: { ...started, parts: list, entryId: u.entryId, position: u.position, ...dims } }),
+      );
+      return { key: started.key, media: res.media };
+    },
+    abort() {
+      dead = true;
+      if (started) api('upload/abort', { method: 'POST', body: started }).catch(() => {});
+    },
+  };
+  return sender;
+}
+
+const mbps = (bytes, ms) => `${((bytes * 8) / 1e6 / Math.max(0.5, ms / 1000)).toFixed(1)} Mbps`;
+
+async function sendFile(u) {
+  if (!u.ready) {
+    u.text = 'preparing…';
+    paintUpload(u);
+    if (isVideoFile(u.file)) {
+      if (shrinkOn()) {
+        const res = await sendShrunk(u);
+        if (res) return res;
+      }
+      u.ready = await prepareVideo(u.file);
+    } else u.ready = await photoSlot(() => preparePhoto(u.file));
+  }
+  const { blob, name, type, width, height } = u.ready;
+  const sender = (u.sender ||= createSender(u, name, type));
+  await sender.start();
+  const t0 = Date.now();
+  const before = sender.bytes();
+  sender.onBytes = () => {
+    const sent = Math.min(sender.bytes(), blob.size);
+    const ms = Date.now() - t0;
+    const eta = Math.round(((blob.size - sent) * ms) / Math.max(1, sent - before) / 1000);
+    u.pct = (sent / blob.size) * 100;
+    u.text = `${mb(sent)} of ${mb(blob.size)} · ${mbps(sent - before, ms)}`;
+    if (sent < blob.size && ms > 3000) u.text += ` · ${eta > 60 ? `${Math.ceil(eta / 60)} min` : `${eta}s`} left`;
+    paintUpload(u);
+  };
+  const jobs = [];
+  for (let n = 1; n <= Math.max(1, Math.ceil(blob.size / CHUNK)); n++) {
+    jobs.push(sender.send(n, blob.slice((n - 1) * CHUNK, n * CHUNK)));
+  }
+  // Wait for every part to settle, so a retry never races parts that are still going.
+  const failed = (await Promise.allSettled(jobs)).filter((r) => r.status === 'rejected').map((r) => r.reason);
+  if (failed.length) throw failed.find((e) => e.network) || failed[0];
+  return sender.finish({ width, height });
+}
+
+// Shrinks and uploads at the same time. Returns null when the original should go up instead:
+// already small, unsupported browser, or anything going wrong while converting.
+async function sendShrunk(u) {
+  let sender;
+  try {
+    const { planShrink, shrink } = await import('/admin/shrink.js');
+    const plan = await planShrink(u.file);
+    if (!plan) return null;
+    sender = createSender(u, 'video.mp4', 'video/mp4');
+    await sender.start();
+    let progress = 0;
+    let made = 0;
+    const t0 = Date.now();
+    const paint = () => {
+      const sent = Math.min(sender.bytes(), made);
+      // Size of the finished file, estimated from what's been made so far.
+      const total = progress ? made / progress : u.file.size;
+      // Half the bar is shrinking, half is sending, so it moves from the first second.
+      u.pct = progress * 50 + Math.min(50, (sent / total) * 50);
+      u.text = progress < 1
+        ? `shrinking ${Math.floor(progress * 100)}% · ${mb(sent)} sent`
+        : `${mb(sent)} of ${mb(made)} · was ${mb(u.file.size)} · ${mbps(sent, Date.now() - t0)}`;
+      paintUpload(u);
+    };
+    sender.onBytes = paint;
+    const dims = await shrink(plan, {
+      partSize: 5 * 1024 * 1024, // R2's minimum, so sending starts early
+      sendPart: (blob, n) => sender.send(n, blob),
+      onProgress: (p, bytes) => {
+        progress = p;
+        made = bytes;
+        paint();
+      },
+    });
+    return await sender.finish(dims);
   } catch (err) {
-    api('upload/abort', { method: 'POST', body: started }).catch(() => {});
-    throw err;
+    sender?.abort();
+    if (err.network || err.message === 'Signed out.') throw err;
+    console.warn('Shrinking failed, sending the original:', err);
+    return null;
   }
 }
 
