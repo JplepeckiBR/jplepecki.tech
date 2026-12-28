@@ -1,6 +1,6 @@
-// Admin API: login, envelopes CRUD, chunked video upload to R2, activity log, settings.
+// Admin API: login, envelopes CRUD, chunked photo/video upload to R2, activity log, settings.
 import { TEXT_KEYS } from '../../../public/her/texts.js';
-import { json, notFound, makeToken, isAdmin, getConfig, getAdminHash, hashPassword, verifyAdminPassword } from '../../../lib/core.js';
+import { json, notFound, makeToken, mediaUrl, isAdmin, getConfig, getAdminHash, hashPassword, verifyAdminPassword } from '../../../lib/core.js';
 
 const SESSION_DAYS = 45;
 const ENTRY_FIELDS = ['title', 'unlock_at', 'password', 'body', 'early_message', 'wrong_message'];
@@ -33,8 +33,12 @@ function cleanEntry(input) {
   return out;
 }
 
-async function deleteVideo(env, key) {
-  if (key) await env.MEDIA.delete(key).catch(() => {});
+// Photos and videos only. SVG is out because it can carry scripts.
+const mediaType = (t) => (/^(image|video)\/[a-z0-9.+-]+$/i.test(t) && !/svg/i.test(t) ? t.toLowerCase() : null);
+
+async function listMedia(env, cfg, entryId) {
+  const { results } = await env.DB.prepare('SELECT * FROM media WHERE entry_id = ? ORDER BY position, id').bind(entryId).all();
+  return Promise.all(results.map(async (m) => ({ ...m, url: await mediaUrl(cfg.sessionSecret, m.key) })));
 }
 
 export async function onRequest({ request, env, params }) {
@@ -92,10 +96,11 @@ export async function onRequest({ request, env, params }) {
 
   // ---- overview ----------------------------------------------------------
   if (route === 'state' && method === 'GET') {
-    const [entries, settings, counts] = await Promise.all([
+    const [entries, settings, counts, media] = await Promise.all([
       env.DB.prepare('SELECT * FROM entries ORDER BY unlock_at ASC, id ASC').all(),
       env.DB.prepare('SELECT key, value FROM settings').all(),
       env.DB.prepare('SELECT entry_id, kind, COUNT(*) AS n FROM events WHERE entry_id IS NOT NULL GROUP BY entry_id, kind').all(),
+      env.DB.prepare('SELECT id, entry_id, type, size FROM media ORDER BY position, id').all(),
     ]);
     const tally = {};
     for (const c of counts.results) (tally[c.entry_id] ||= {})[c.kind] = c.n;
@@ -103,7 +108,11 @@ export async function onRequest({ request, env, params }) {
       now,
       secret_path: cfg.secretPath,
       settings: Object.fromEntries(settings.results.filter((r) => !r.key.startsWith('_')).map((r) => [r.key, r.value])),
-      entries: entries.results.map((e) => ({ ...e, events: tally[e.id] || {} })),
+      entries: entries.results.map((e) => ({
+        ...e,
+        events: tally[e.id] || {},
+        media: media.results.filter((m) => m.entry_id === e.id),
+      })),
     });
   }
 
@@ -123,7 +132,7 @@ export async function onRequest({ request, env, params }) {
     )
       .bind(row.title, row.unlock_at, row.password, row.body, row.early_message, row.wrong_message, now, now)
       .first();
-    return json({ entry: { ...res, events: {} } });
+    return json({ entry: { ...res, events: {}, media: [] } });
   }
 
   const entryMatch = route.match(/^entries\/(\d+)$/);
@@ -149,8 +158,10 @@ export async function onRequest({ request, env, params }) {
     }
 
     if (method === 'DELETE') {
-      await deleteVideo(env, existing.video_key);
+      const { results } = await env.DB.prepare('SELECT key FROM media WHERE entry_id = ?').bind(id).all();
+      if (results.length) await env.MEDIA.delete(results.map((m) => m.key)).catch(() => {});
       await env.DB.batch([
+        env.DB.prepare('DELETE FROM media WHERE entry_id = ?').bind(id),
         env.DB.prepare('DELETE FROM entries WHERE id = ?').bind(id),
         env.DB.prepare('DELETE FROM events WHERE entry_id = ?').bind(id),
       ]);
@@ -158,14 +169,32 @@ export async function onRequest({ request, env, params }) {
     }
   }
 
-  const videoDelete = route.match(/^entries\/(\d+)\/video$/);
-  if (videoDelete && method === 'DELETE') {
-    const id = Number(videoDelete[1]);
-    const e = await env.DB.prepare('SELECT video_key FROM entries WHERE id = ?').bind(id).first();
-    if (e) await deleteVideo(env, e.video_key);
-    await env.DB.prepare('UPDATE entries SET video_key = NULL, video_type = NULL, video_size = NULL, updated_at = ? WHERE id = ?')
-      .bind(now, id)
-      .run();
+  // ---- photos and videos in an envelope -------------------------------------
+  const mediaList = route.match(/^entries\/(\d+)\/media$/);
+  if (mediaList && method === 'GET') {
+    return json({ media: await listMedia(env, cfg, Number(mediaList[1])) });
+  }
+  // New order: { ids: [3, 1, 2] }. Ids from other envelopes are ignored by the WHERE.
+  if (mediaList && method === 'PUT') {
+    const { ids } = await readJson(request);
+    if (!Array.isArray(ids) || !ids.length) return json({ error: 'bad order' }, 400);
+    const id = Number(mediaList[1]);
+    await env.DB.batch(
+      ids.map((m, i) => env.DB.prepare('UPDATE media SET position = ? WHERE id = ? AND entry_id = ?').bind(i + 1, Number(m), id)),
+    );
+    return json({ media: await listMedia(env, cfg, id) });
+  }
+
+  const mediaMatch = route.match(/^media\/(\d+)$/);
+  if (mediaMatch && method === 'DELETE') {
+    const m = await env.DB.prepare('SELECT * FROM media WHERE id = ?').bind(Number(mediaMatch[1])).first();
+    if (m) {
+      await env.MEDIA.delete(m.key).catch(() => {});
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM media WHERE id = ?').bind(m.id),
+        env.DB.prepare('UPDATE entries SET video_key = NULL, video_type = NULL, video_size = NULL WHERE video_key = ?').bind(m.key),
+      ]);
+    }
     return json({ ok: true });
   }
 
@@ -178,7 +207,8 @@ export async function onRequest({ request, env, params }) {
     if (!e) return json({ error: 'Envelope not found.' }, 404);
     const ext = (String(filename || '').match(/\.([a-z0-9]{2,5})$/i) || [, 'mp4'])[1].toLowerCase();
     const key = `countdown/${e.id}-${crypto.randomUUID()}.${ext}`;
-    const contentType = String(type || '') || (ext === 'mov' ? 'video/quicktime' : 'video/mp4');
+    const contentType = mediaType(String(type || '') || (ext === 'mov' ? 'video/quicktime' : 'video/mp4'));
+    if (!contentType) return json({ error: 'Only photos and videos.' }, 400);
     const mpu = await env.MEDIA.createMultipartUpload(key, { httpMetadata: { contentType } });
     return json({ key, uploadId: mpu.uploadId });
   }
@@ -194,18 +224,28 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (route === 'upload/complete' && method === 'POST') {
-    const { key, uploadId, parts, entryId, type, size } = await readJson(request);
+    const { key, uploadId, parts, entryId, width, height } = await readJson(request);
     if (!key?.startsWith('countdown/')) return json({ error: 'bad key' }, 400);
-    const mpu = env.MEDIA.resumeMultipartUpload(key, uploadId);
-    await mpu.complete(parts);
     const id = Number(entryId);
-    const old = await env.DB.prepare('SELECT video_key FROM entries WHERE id = ?').bind(id).first();
-    await env.DB.prepare('UPDATE entries SET video_key = ?, video_type = ?, video_size = ?, updated_at = ? WHERE id = ?')
-      .bind(key, String(type || 'video/mp4'), Number(size) || null, now, id)
+    // The phone may retry this after losing the reply, so finishing twice must be harmless.
+    let done = await env.MEDIA.head(key);
+    if (!done) {
+      await env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts);
+      done = await env.MEDIA.head(key);
+    }
+    const entry = await env.DB.prepare('SELECT id FROM entries WHERE id = ?').bind(id).first();
+    if (!entry) {
+      await env.MEDIA.delete(key).catch(() => {});
+      return json({ error: 'Envelope was deleted.' }, 404);
+    }
+    const px = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO media (entry_id, key, type, size, width, height, position, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT COALESCE(MAX(position), 0) + 1 FROM media WHERE entry_id = ?1), ?7)`,
+    )
+      .bind(id, key, done.httpMetadata?.contentType || 'video/mp4', done.size, px(width), px(height), now)
       .run();
-    if (old?.video_key && old.video_key !== key) await deleteVideo(env, old.video_key);
-    const t = await makeToken(cfg.sessionSecret, `media:${key}`, 12 * 3600 * 1000);
-    return json({ ok: true, preview: `/media/${encodeURIComponent(key)}?t=${encodeURIComponent(t)}` });
+    return json({ ok: true, media: await listMedia(env, cfg, id) });
   }
 
   if (route === 'upload/abort' && method === 'POST') {
@@ -214,14 +254,6 @@ export async function onRequest({ request, env, params }) {
       await env.MEDIA.resumeMultipartUpload(key, uploadId).abort().catch(() => {});
     }
     return json({ ok: true });
-  }
-
-  const preview = route.match(/^entries\/(\d+)\/preview$/);
-  if (preview && method === 'GET') {
-    const e = await env.DB.prepare('SELECT video_key FROM entries WHERE id = ?').bind(Number(preview[1])).first();
-    if (!e?.video_key) return json({ url: null });
-    const t = await makeToken(cfg.sessionSecret, `media:${e.video_key}`, 6 * 3600 * 1000);
-    return json({ url: `/media/${encodeURIComponent(e.video_key)}?t=${encodeURIComponent(t)}` });
   }
 
   // ---- activity ------------------------------------------------------------
@@ -266,19 +298,30 @@ export async function onRequest({ request, env, params }) {
 
   // ---- opt-in analytics summary ----------------------------------------------
   if (route === 'analytics' && method === 'GET') {
-    const [consents, rows, entries, named] = await Promise.all([
+    const [consents, rows, entries, named, vids] = await Promise.all([
       env.DB.prepare(
         'SELECT c.*, d.nickname, d.who FROM consents c LEFT JOIN devices d ON d.device_id = c.device_id ORDER BY c.at DESC',
       ).all(),
       env.DB.prepare('SELECT device_id, session_id, kind, entry_id, data, at FROM analytics ORDER BY at ASC LIMIT 20000').all(),
       env.DB.prepare('SELECT id, title FROM entries').all(),
       env.DB.prepare('SELECT device_id, nickname, who FROM devices').all(),
+      env.DB.prepare("SELECT id, entry_id FROM media WHERE type LIKE 'video/%' ORDER BY position, id").all(),
     ]);
     const names = Object.fromEntries(named.results.map((d) => [d.device_id, { nickname: d.nickname, who: d.who }]));
     const titles = Object.fromEntries(entries.results.map((e) => [e.id, e.title]));
+    const videosOf = {}; // entry id -> its video ids, in the order she sees them
+    for (const v of vids.results) (videosOf[v.entry_id] ||= []).push(v.id);
+    // Events from before envelopes could hold several videos carry no media_id: they mean the oldest one.
+    const mediaIdOf = (r, data) => data.media_id || (videosOf[r.entry_id] ? Math.min(...videosOf[r.entry_id]) : 0);
+    const videoTitle = (entryId, mediaId) => {
+      const list = videosOf[entryId] || [];
+      const title = titles[entryId] || 'Untitled';
+      if (!list.includes(mediaId)) return mediaId ? `${title} · removed video` : title;
+      return list.length > 1 ? `${title} · video ${list.indexOf(mediaId) + 1}` : title;
+    };
     const sessions = new Map();
     const devices = new Map();
-    const videoLast = new Map(); // session|entry -> stats
+    const videoLast = new Map(); // session|entry|video -> stats
 
     for (const r of rows.results) {
       let data = {};
@@ -299,7 +342,10 @@ export async function onRequest({ request, env, params }) {
         s.dwell = data.dwell || s.dwell;
       }
       if (r.kind === 'geo') s.geo = data;
-      if (r.kind === 'video' && r.entry_id) videoLast.set(`${r.session_id}|${r.entry_id}`, { entry_id: r.entry_id, at: r.at, ...data });
+      if (r.kind === 'video' && r.entry_id) {
+        const media_id = mediaIdOf(r, data);
+        videoLast.set(`${r.session_id}|${r.entry_id}|${media_id}`, { ...data, entry_id: r.entry_id, media_id, at: r.at });
+      }
     }
 
     for (const s of sessions.values()) {
@@ -318,7 +364,7 @@ export async function onRequest({ request, env, params }) {
 
     const videos = {};
     for (const v of videoLast.values()) {
-      const a = (videos[v.entry_id] ||= { entry_id: v.entry_id, title: titles[v.entry_id] || 'Untitled', sessions: 0, plays: 0, finishes: 0, play_time_s: 0, max_pct: 0, seeks: 0, pauses: 0, fullscreen: false, last: 0 });
+      const a = (videos[`${v.entry_id}|${v.media_id}`] ||= { entry_id: v.entry_id, title: videoTitle(v.entry_id, v.media_id), sessions: 0, plays: 0, finishes: 0, play_time_s: 0, max_pct: 0, seeks: 0, pauses: 0, fullscreen: false, last: 0 });
       a.sessions++;
       a.plays += v.plays || 0;
       a.finishes += v.finishes || 0;

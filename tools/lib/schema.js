@@ -67,6 +67,18 @@ export const SCHEMA = [
   at       INTEGER NOT NULL
 )`,
   `CREATE INDEX IF NOT EXISTS call_requests_at ON call_requests (at DESC)`,
+  `CREATE TABLE IF NOT EXISTS media (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry_id    INTEGER NOT NULL,
+  key         TEXT    NOT NULL UNIQUE,
+  type        TEXT    NOT NULL,
+  size        INTEGER,
+  width       INTEGER,
+  height      INTEGER,
+  position    INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL
+)`,
+  `CREATE INDEX IF NOT EXISTS media_entry ON media (entry_id, position)`,
 ];
 
 // Column additions for databases created before the column existed. Each runs once;

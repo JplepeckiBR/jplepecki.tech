@@ -53,6 +53,16 @@ export async function makeToken(secret, scope, ttlMs) {
   return `${exp}.${await sign(secret, `${scope}|${exp}`)}`;
 }
 
+// Signed link to a file in R2, valid for 12 to 24 hours. The expiry is rounded to a 12-hour
+// step so the same file keeps the same URL for a while and the browser can cache it;
+// otherwise every page load would download all the photos again.
+const HALF_DAY = 12 * 3600 * 1000;
+export async function mediaUrl(secret, key) {
+  const exp = (Math.floor(Date.now() / HALF_DAY) + 2) * HALF_DAY;
+  const t = `${exp}.${await sign(secret, `media:${key}|${exp}`)}`;
+  return `/media/${encodeURIComponent(key)}?t=${encodeURIComponent(t)}`;
+}
+
 export async function checkToken(secret, scope, token) {
   if (!token || !token.includes('.')) return false;
   const [exp, sig] = token.split('.');
@@ -102,6 +112,18 @@ export async function getConfig(env) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM settings WHERE key = 'villa_text' AND value = ''"),
       env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_mig_texts_v1', '1')"),
+    ]);
+  }
+  // Each envelope used to hold one video in its own row. Copy those into the media table once.
+  const migMedia = await env.DB.prepare("SELECT 1 FROM settings WHERE key = '_mig_media_v1'").first();
+  if (!migMedia) {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO media (entry_id, key, type, size, position, created_at)
+         SELECT id, video_key, COALESCE(NULLIF(video_type, ''), 'video/mp4'), video_size, 1, updated_at
+         FROM entries WHERE video_key IS NOT NULL`,
+      ),
+      env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('_mig_media_v1', '1')"),
     ]);
   }
   const { results } = await env.DB.prepare(

@@ -6,14 +6,15 @@ database or a server-side rule lives here.
 
 | Tool | Admin | Public |
 | --- | --- | --- |
-| Countdown (time-locked envelopes with video) | `/admin/` | `/l/<SECRET_PATH>` only |
+| Countdown (time-locked envelopes with photos and videos) | `/admin/` | `/l/<SECRET_PATH>` only |
 | Call requests (purpose and details from jplepecki.tech/call) | `/admin/#calls` | `POST /api/call` |
 
 ## How the countdown stays locked
 
 - The **server** decides whether an envelope is open (`functions/api/her`). The countdown in her
   browser is decoration; the page source never contains locked messages or video links.
-- Videos live in R2 and are streamed by `functions/media` only with a 12-hour signed token that is
+- Photos and videos live in R2, one row each in the `media` table (any number per envelope, ordered by
+  `position`). `functions/media` streams them only with a signed token, valid 12 to 24 hours, that is
   issued after the unlock time and password check. Range requests are supported (iPhone Safari needs them).
 - The secret link is 128 bits of randomness. A wrong key returns the same 404 as any missing page.
   Everything sends `noindex`, and `robots.txt` disallows all.
@@ -33,7 +34,7 @@ functions/          Cloudflare Pages Functions (server)
   api/her/          her API (needs x-key header = SECRET_PATH)
   api/admin/        admin API (cookie session)
   api/call.js       saves the jplepecki.tech/call form, then redirects to the booking calendar
-  media/            signed video streaming from R2
+  media/            signed photo/video streaming from R2
   l/[key].js        the secret link
 lib/core.js         shared helpers (HMAC tokens, cookies)
 migrations/         D1 schema
@@ -61,5 +62,5 @@ Open http://localhost:8788/admin/, choose a password, and get her link from the 
 
 ## Deploy
 
-Cloudflare Pages Git integration: project `jp-tools`, production branch `main`, root directory
-`tools`, no build command, output `public`. Every push to `main` deploys. See `docs/HOSTING-PLAN.md`.
+Cloudflare Pages Git integration: project `jp-tools`, production branch `tools/countdown`, root directory
+`tools`, no build command, output `public`. Every push to `tools/countdown` deploys. See `docs/HOSTING-PLAN.md`.

@@ -124,8 +124,32 @@ html, body { overflow-x: clip; }
 .envelope.open .sealed { display: none; }
 .letter .body { font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 .letter .body:empty { display: none; }
-.video { margin: 4px -8px 18px; background: #000; border-radius: var(--radius); overflow: hidden; }
-.video video { width: 100%; max-height: 75vh; }
+/* Photo prints two per row, videos across the full width. */
+.media { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px -8px 18px; }
+.print {
+  display: block; min-width: 0; padding: 6px; border: 0; cursor: zoom-in;
+  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 8px -3px rgba(0, 0, 0, 0.25);
+}
+.print img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #e9e5da; }
+.print.wide { grid-column: 1 / -1; }
+.print.wide img { aspect-ratio: var(--ratio, 1.333); }
+.video { grid-column: 1 / -1; background: #000; border-radius: var(--radius); overflow: hidden; }
+.video video { width: 100%; max-height: 75vh; min-height: 180px; }
+
+.viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0d0f0e; color: #fff; overflow: hidden; }
+.viewer::backdrop { background: #0d0f0e; }
+.viewer-track { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.viewer-track::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; height: 100%; display: grid; place-items: center; scroll-snap-align: center; scroll-snap-stop: always; }
+.slide img { width: 100%; height: 100dvh; object-fit: contain; }
+.viewer-count { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); font-size: 13px; }
+.viewer-btn { position: absolute; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+.viewer-close { top: max(10px, env(safe-area-inset-top)); right: 12px; }
+.viewer-prev, .viewer-next { top: calc(50% - 23px); }
+.viewer-prev { left: 12px; }
+.viewer-next { right: 12px; }
+/* Fingers swipe; the side buttons would only cover the photo. */
+@media (hover: none) { .viewer-prev, .viewer-next { display: none; } }
 
 .signoff { margin: 36px 6px 0; text-align: center; font-style: italic; font-size: 18px; color: var(--text); white-space: pre-line; }
 

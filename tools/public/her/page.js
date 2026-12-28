@@ -80,19 +80,138 @@ function showReply(card, kind, text, meta = '') {
   box.style.animation = '';
 }
 
+// ---- photos and videos ---------------------------------------------------------
+// Videos load only when she scrolls near them, so a full envelope doesn't eat her data.
+const nearScreen = new IntersectionObserver(
+  (hits) => {
+    for (const h of hits) {
+      if (!h.isIntersecting) continue;
+      nearScreen.unobserve(h.target);
+      h.target.src = h.target.dataset.src;
+    }
+  },
+  { rootMargin: '600px 0px' },
+);
+
+function renderMedia(card, entry) {
+  const box = $('.media', card.el);
+  const media = entry.media || [];
+  const photos = media.filter((m) => m.type.startsWith('image/'));
+  card.videos = [];
+  box.replaceChildren();
+  let run = 0; // photos in a row since the last video
+  media.forEach((m, i) => {
+    if (m.type.startsWith('image/')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'print';
+      const n = photos.indexOf(m);
+      btn.setAttribute('aria-label', `Photo ${n + 1} of ${photos.length}, open full screen`);
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.alt = '';
+      img.src = m.url;
+      btn.append(img);
+      // Photos sit two per row. With an odd number in a row, the first takes the full width.
+      let end = i;
+      while (media[end + 1]?.type.startsWith('image/')) end++;
+      if (run === 0 && (end - i + 1) % 2 === 1) {
+        btn.classList.add('wide');
+        if (m.width && m.height) btn.style.setProperty('--ratio', Math.max(0.75, m.width / m.height));
+      }
+      run++;
+      btn.addEventListener('click', () => openViewer(photos, n));
+      box.append(btn);
+      return;
+    }
+    run = 0;
+    const wrap = document.createElement('div');
+    wrap.className = 'video';
+    const v = document.createElement('video');
+    v.controls = true;
+    v.playsInline = true;
+    v.preload = 'metadata';
+    if (m.width && m.height) v.style.aspectRatio = `${m.width} / ${m.height}`;
+    // #t makes iPhones show the first frame instead of a black box.
+    v.dataset.src = `${m.url}#t=0.05`;
+    v.addEventListener('play', () => {
+      for (const other of document.querySelectorAll('video')) if (other !== v) other.pause();
+    });
+    wrap.append(v);
+    box.append(wrap);
+    nearScreen.observe(v);
+    card.videos.push({ el: v, id: m.id });
+    if (tracker) tracker.watchVideo(v, entry.id, m.id);
+  });
+  box.hidden = media.length === 0;
+}
+
+// Full-screen photos: swipe (native scroll snapping), arrow keys, or the side buttons.
+const viewer = $('#viewer');
+const track = $('.viewer-track', viewer);
+let shown = 0;
+const goTo = (i, smooth = true) =>
+  track.scrollTo({ left: i * track.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+
+function syncViewer() {
+  const total = track.children.length;
+  $('.viewer-count', viewer).textContent = `${shown + 1} / ${total}`;
+  $('.viewer-count', viewer).hidden = total < 2;
+  $('.viewer-prev', viewer).hidden = shown === 0;
+  $('.viewer-next', viewer).hidden = shown >= total - 1;
+}
+
+function openViewer(photos, index) {
+  track.replaceChildren(
+    ...photos.map((p, i) => {
+      const fig = document.createElement('div');
+      fig.className = 'slide';
+      const img = document.createElement('img');
+      img.alt = `Photo ${i + 1} of ${photos.length}`;
+      img.loading = Math.abs(i - index) < 2 ? 'eager' : 'lazy';
+      img.src = p.url;
+      fig.append(img);
+      return fig;
+    }),
+  );
+  shown = index;
+  viewer.showModal();
+  document.body.style.overflow = 'hidden';
+  goTo(index, false);
+  syncViewer();
+}
+track.addEventListener(
+  'scroll',
+  () => {
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    if (i !== shown && track.children[i]) {
+      shown = i;
+      syncViewer();
+    }
+  },
+  { passive: true },
+);
+$('.viewer-close', viewer).addEventListener('click', () => viewer.close());
+$('.viewer-prev', viewer).addEventListener('click', () => goTo(shown - 1));
+$('.viewer-next', viewer).addEventListener('click', () => goTo(shown + 1));
+viewer.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  goTo(shown + (e.key === 'ArrowRight' ? 1 : -1));
+});
+viewer.addEventListener('close', () => {
+  document.body.style.overflow = '';
+  track.replaceChildren();
+});
+addEventListener('resize', () => viewer.open && goTo(shown, false)); // phone rotated
+
 function openLetter(card, entry) {
   card.el.classList.remove('ready');
   card.el.classList.add('open');
   $('.letter', card.el).hidden = false;
   $('.body', card.el).textContent = entry.body || '';
-  if (entry.video) {
-    const wrap = $('.video', card.el);
-    const v = $('video', wrap);
-    v.src = entry.video.url;
-    wrap.hidden = false;
-    card.video = v;
-    if (tracker) tracker.watchVideo(v, entry.id);
-  }
+  renderMedia(card, entry);
   card.opened = true;
 }
 
@@ -177,7 +296,7 @@ function startTracking(precise) {
   tracker = createTracker({ key: KEY, precise });
   for (const card of cards.values()) {
     tracker.watchEnvelope(card.el, card.entry.id);
-    if (card.video) tracker.watchVideo(card.video, card.entry.id);
+    for (const v of card.videos || []) tracker.watchVideo(v.el, card.entry.id, v.id);
   }
 }
 

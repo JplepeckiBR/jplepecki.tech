@@ -164,7 +164,7 @@ function renderHead(li, entry, nextId) {
   $('.entry-title', li).textContent = entry.title || 'Untitled envelope';
   $('.entry-when', li).textContent = `${fmtShort(entry.unlock_at, HER_TZ)} · ${relative(entry.unlock_at)}`;
   const flags = [];
-  flags.push(entry.video_key ? 'video' : '<span class="warn">no video</span>');
+  flags.push(mediaSummary(entry.media) || '<span class="warn">no photos or videos</span>');
   flags.push(entry.password ? `pw “${escapeHtml(entry.password)}”` : 'no password');
   if (entry.events.early) flags.push(`<span class="warn">${entry.events.early} early ${entry.events.early === 1 ? 'try' : 'tries'}</span>`);
   if (entry.events.wrong) flags.push(`${entry.events.wrong} wrong`);
@@ -213,20 +213,104 @@ function readEditor(form) {
   };
 }
 
-async function showVideo(li, entry) {
-  const v = $('video', li);
-  const has = Boolean(entry.video_key);
-  $('.video-empty', li).hidden = has;
-  $('.remove-video', li).hidden = !has;
-  $('.file-label', li).textContent = has ? 'Replace video' : 'Upload video';
-  v.hidden = !has;
-  if (has && v.dataset.key !== entry.video_key) {
-    const { url } = await api(`entries/${entry.id}/preview`);
-    v.src = url;
-    v.dataset.key = entry.video_key;
-  } else if (!has) {
-    v.removeAttribute('src');
+const isPhoto = (m) => m.type.startsWith('image/');
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function mediaSummary(media) {
+  const photos = media.filter(isPhoto).length;
+  const videos = media.length - photos;
+  return [photos && count(photos, 'photo'), videos && count(videos, 'video')].filter(Boolean).join(' · ');
+}
+
+const entryEl = (id) => $(`.entry[data-id="${id}"]`);
+
+// Looks the envelope up by id each time: saving rebuilds the list while uploads keep running.
+function setMedia(entryId, media) {
+  const entry = current(entryId);
+  if (!entry) return;
+  entry.media = media;
+  const li = entryEl(entryId);
+  if (!li) return;
+  renderHead(li, entry, nextIdOf());
+  renderTiles(li, entry);
+}
+
+async function showMedia(entryId) {
+  if (!current(entryId).media.length) return setMedia(entryId, []);
+  const { media } = await api(`entries/${entryId}/media`);
+  setMedia(entryId, media);
+}
+
+function renderTiles(li, entry) {
+  const { media } = entry;
+  const total = media.reduce((n, m) => n + (m.size || 0), 0);
+  $('.media-note', li).textContent = media.length
+    ? `${mediaSummary(media)} · ${mb(total)}. She sees them in this order.`
+    : 'Nothing here yet. Pick as many photos and videos as you want at once.';
+  $('.file-label', li).textContent = media.length ? 'Add more' : 'Add photos & videos';
+  const grid = $('.tiles', li);
+  const old = new Map($$('.tile', grid).map((t) => [Number(t.dataset.id), t]));
+  grid.replaceChildren(
+    ...media.map((m, i) => {
+      // Reuse tiles so a playing video or loaded photo doesn't reload after every upload.
+      const tile = old.get(m.id) || buildTile(m, entry.id);
+      $('.earlier', tile).disabled = i === 0;
+      $('.later', tile).disabled = i === media.length - 1;
+      $('.tile-n', tile).textContent = i + 1;
+      return tile;
+    }),
+  );
+}
+
+function buildTile(m, entryId) {
+  const li = document.createElement('li');
+  li.className = 'tile';
+  li.dataset.id = m.id;
+  const view = document.createElement(isPhoto(m) ? 'img' : 'video');
+  if (isPhoto(m)) {
+    view.loading = 'lazy';
+    view.alt = '';
+    view.src = m.url;
+  } else {
+    view.controls = true;
+    view.playsInline = true;
+    view.preload = 'metadata';
+    view.src = `${m.url}#t=0.05`;
   }
+  const bar = document.createElement('div');
+  bar.className = 'tile-bar';
+  bar.innerHTML = `<button type="button" class="earlier" aria-label="Move earlier">←</button>
+    <span class="tile-n mono"></span>
+    <button type="button" class="later" aria-label="Move later">→</button>
+    <button type="button" class="remove" aria-label="Remove">×</button>`;
+  li.append(view, bar);
+
+  const move = async (step) => {
+    const before = current(entryId).media;
+    const i = before.findIndex((x) => x.id === m.id);
+    const next = [...before];
+    if (!next[i + step]) return;
+    [next[i], next[i + step]] = [next[i + step], next[i]];
+    setMedia(entryId, next);
+    try {
+      await api(`entries/${entryId}/media`, { method: 'PUT', body: { ids: next.map((x) => x.id) } });
+    } catch (err) {
+      setMedia(entryId, before);
+      toast(err.message, true);
+    }
+  };
+  $('.earlier', li).addEventListener('click', () => move(-1));
+  $('.later', li).addEventListener('click', () => move(1));
+  $('.remove', li).addEventListener('click', async () => {
+    if (!confirm(`Remove this ${isPhoto(m) ? 'photo' : 'video'}? The file is deleted.`)) return;
+    try {
+      await api(`media/${m.id}`, { method: 'DELETE' });
+      setMedia(entryId, current(entryId).media.filter((x) => x.id !== m.id));
+      toast('Removed');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+  return li;
 }
 
 function buildEntry(entry, nextId) {
@@ -242,7 +326,7 @@ function buildEntry(entry, nextId) {
     form.hidden = !open;
     head.setAttribute('aria-expanded', String(open));
     li.classList.toggle('expanded', open);
-    if (open) showVideo(li, current(entry.id)).catch((e) => toast(e.message, true));
+    if (open) showMedia(entry.id).catch((e) => toast(e.message, true));
   });
 
   form.addEventListener('input', (e) => {
@@ -270,10 +354,11 @@ function buildEntry(entry, nextId) {
 
   $('.delete', form).addEventListener('click', async () => {
     const e = current(entry.id);
-    if (!confirm(`Delete “${e.title || 'Untitled envelope'}”${e.video_key ? ' and its video' : ''}? This can't be undone.`)) return;
+    if (!confirm(`Delete “${e.title || 'Untitled envelope'}”${e.media.length ? ` and its ${mediaSummary(e.media).replace(' · ', ' and ')}` : ''}? This can't be undone.`)) return;
     try {
       await api(`entries/${entry.id}`, { method: 'DELETE' });
       state.entries = state.entries.filter((x) => x.id !== entry.id);
+      dropUploads(entry.id);
       renderList();
       toast('Deleted');
     } catch (err) {
@@ -281,24 +366,12 @@ function buildEntry(entry, nextId) {
     }
   });
 
-  $('.remove-video', form).addEventListener('click', async () => {
-    if (!confirm('Remove this video? The file is deleted.')) return;
-    try {
-      await api(`entries/${entry.id}/video`, { method: 'DELETE' });
-      Object.assign(current(entry.id), { video_key: null, video_type: null, video_size: null });
-      await showVideo(li, current(entry.id));
-      renderHead(li, current(entry.id), nextIdOf());
-      toast('Video removed');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
-
   $('input[type=file]', form).addEventListener('change', (e) => {
-    const file = e.target.files[0];
+    const files = [...e.target.files]; // copy first: clearing the input empties the live list
     e.target.value = '';
-    if (file) upload(li, entry.id, file);
+    addUploads(entry.id, files);
   });
+  renderUploads(entry.id, li);
 
   return li;
 }
@@ -363,70 +436,202 @@ $('#add-entry').addEventListener('click', async () => {
 
 // ---------------------------------------------------------------- upload
 
-async function upload(li, entryId, file) {
-  if (!file.type.startsWith('video/') && !/\.(mov|mp4|m4v|webm)$/i.test(file.name)) {
-    return toast('That is not a video file.', true);
-  }
-  if (file.size > 4 * 1024 ** 3) return toast('Over 4 GB. Trim or compress it first.', true);
+// One queue for all envelopes, one file at a time: on hotel wifi, parallel uploads just
+// make every file slower and more likely to fail. A failed file never stops the rest.
+let uploads = []; // { id, entryId, file, state: 'waiting' | 'active' | 'failed', pct, text }
+let working = false;
+let uploadId = 0;
 
-  const box = $('.progress', li);
-  const bar = $('.bar', box);
-  const text = $('.progress-text', box);
-  const fileBtn = $('.file-btn', li);
-  box.hidden = false;
-  fileBtn.style.pointerEvents = 'none';
-  fileBtn.style.opacity = '0.5';
+const VIDEO_EXT = /\.(mov|mp4|m4v|webm)$/i;
+const PHOTO_EXT = /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i;
+const isVideoFile = (f) => f.type.startsWith('video/') || (!f.type && VIDEO_EXT.test(f.name));
+const isPhotoFile = (f) => (f.type.startsWith('image/') && !/svg/.test(f.type)) || (!f.type && PHOTO_EXT.test(f.name));
 
-  // Keep the phone awake; iOS pauses uploads when the screen locks.
+function addUploads(entryId, files) {
+  const good = files.filter((f) => (isVideoFile(f) || isPhotoFile(f)) && f.size <= 4 * 1024 ** 3);
+  const bad = files.length - good.length;
+  if (bad) toast(`${count(bad, 'file')} skipped: only photos and videos up to 4 GB`, true);
+  for (const file of good) uploads.push({ id: ++uploadId, entryId, file, state: 'waiting', pct: 0, text: 'waiting' });
+  renderUploads(entryId);
+  runQueue();
+}
+
+function dropUploads(entryId) {
+  uploads = uploads.filter((u) => u.entryId !== entryId || u.state === 'active');
+}
+
+function renderUploads(entryId, li = entryEl(entryId)) {
+  if (!li) return;
+  const mine = uploads.filter((u) => u.entryId === entryId);
+  const box = $('.uploads', li);
+  box.hidden = mine.length === 0;
+  $('.uploads-note', box).hidden = !mine.some((u) => u.state !== 'failed');
+  $('.uploads-list', box).replaceChildren(
+    ...mine.map((u) => {
+      const row = document.createElement('li');
+      row.className = `upload ${u.state}`;
+      row.innerHTML = `<p class="upload-name"></p><p class="mono progress-text"></p>
+        <div class="progress"><div class="bar"></div></div>`;
+      $('.upload-name', row).textContent = u.file.name;
+      if (u.state === 'failed') {
+        const acts = document.createElement('div');
+        acts.className = 'actions-row';
+        acts.innerHTML = '<button type="button" class="btn small">Try again</button><button type="button" class="btn small ghost">Dismiss</button>';
+        const [retry, dismiss] = $$('button', acts);
+        retry.addEventListener('click', () => {
+          Object.assign(u, { state: 'waiting', pct: 0, text: 'waiting' });
+          renderUploads(entryId);
+          runQueue();
+        });
+        dismiss.addEventListener('click', () => {
+          uploads = uploads.filter((x) => x !== u);
+          renderUploads(entryId);
+        });
+        row.append(acts);
+      }
+      u.row = row;
+      paintUpload(u);
+      return row;
+    }),
+  );
+}
+
+function paintUpload(u) {
+  if (!u.row) return;
+  $('.bar', u.row).style.width = `${u.pct}%`;
+  $('.progress-text', u.row).textContent = u.text;
+}
+
+async function runQueue() {
+  if (working) return;
+  working = true;
+  // Keep the phone awake; iOS pauses uploads when the screen locks. The lock is lost
+  // whenever the tab is hidden, so ask again before each file.
   let lock = null;
-  try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
-
-  const total = Math.max(1, Math.ceil(file.size / CHUNK));
-  let started;
+  let done = 0;
   try {
-    text.textContent = 'Starting upload… keep this screen open';
-    started = await api('upload/start', { method: 'POST', body: { entryId, filename: file.name, type: file.type } });
+    for (let u; (u = uploads.find((x) => x.state === 'waiting')); ) {
+      if (!lock || lock.released) {
+        try { lock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ }
+      }
+      u.state = 'active';
+      renderUploads(u.entryId);
+      try {
+        const media = await sendFile(u);
+        uploads = uploads.filter((x) => x !== u);
+        setMedia(u.entryId, media);
+        done++;
+      } catch (err) {
+        u.state = 'failed';
+        u.pct = 0;
+        u.text = err.message;
+      }
+      if (!current(u.entryId)) uploads = uploads.filter((x) => x !== u); // envelope deleted meanwhile
+      renderUploads(u.entryId);
+    }
+  } finally {
+    working = false;
+    lock?.release?.().catch?.(() => {});
+  }
+  const failed = uploads.filter((u) => u.state === 'failed').length;
+  if (failed) toast(`${done} uploaded, ${failed} failed`, true);
+  else if (done) toast(`${count(done, 'file')} uploaded`);
+}
+
+async function withRetry(u, what, fn) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= 5 || err.message === 'Signed out.') throw err;
+      u.text = `connection hiccup, retrying ${what} (${attempt}/4)…`;
+      paintUpload(u);
+      await sleep(1500 * attempt);
+    }
+  }
+}
+
+async function sendFile(u) {
+  u.text = 'preparing…';
+  paintUpload(u);
+  const { blob, name, type, width, height } = isVideoFile(u.file) ? await prepareVideo(u.file) : await preparePhoto(u.file);
+  const total = Math.max(1, Math.ceil(blob.size / CHUNK));
+  const started = await withRetry(u, 'start', () =>
+    api('upload/start', { method: 'POST', body: { entryId: u.entryId, filename: name, type } }),
+  );
+  try {
     const parts = [];
     const t0 = Date.now();
     for (let n = 1; n <= total; n++) {
-      const blob = file.slice((n - 1) * CHUNK, Math.min(n * CHUNK, file.size));
-      for (let attempt = 1; ; attempt++) {
-        try {
-          const q = new URLSearchParams({ key: started.key, uploadId: started.uploadId, n: String(n) });
-          parts.push(await api(`upload/part?${q}`, { method: 'PUT', raw: blob }));
-          break;
-        } catch (err) {
-          if (attempt >= 5) throw err;
-          text.textContent = `Connection hiccup, retrying part ${n} (${attempt}/4)…`;
-          await sleep(1500 * attempt);
-        }
-      }
-      const done = Math.min(n * CHUNK, file.size);
-      const rate = done / ((Date.now() - t0) / 1000);
-      const eta = Math.round((file.size - done) / rate);
-      bar.style.width = `${(done / file.size) * 100}%`;
-      text.textContent = `${mb(done)} of ${mb(file.size)} · ${eta > 60 ? `${Math.ceil(eta / 60)} min` : `${eta}s`} left · keep this screen open`;
+      const chunk = blob.slice((n - 1) * CHUNK, Math.min(n * CHUNK, blob.size));
+      const q = new URLSearchParams({ key: started.key, uploadId: started.uploadId, n: String(n) });
+      parts.push(await withRetry(u, `part ${n}`, () => api(`upload/part?${q}`, { method: 'PUT', raw: chunk })));
+      const sent = Math.min(n * CHUNK, blob.size);
+      const eta = Math.round((blob.size - sent) / (sent / ((Date.now() - t0) / 1000)));
+      u.pct = (sent / blob.size) * 100;
+      u.text = `${mb(sent)} of ${mb(blob.size)}${n < total ? ` · ${eta > 60 ? `${Math.ceil(eta / 60)} min` : `${eta}s`} left` : ''}`;
+      paintUpload(u);
     }
-    text.textContent = 'Finishing…';
-    await api('upload/complete', {
-      method: 'POST',
-      body: { key: started.key, uploadId: started.uploadId, parts, entryId, type: file.type || 'video/mp4', size: file.size },
-    });
-    Object.assign(current(entryId), { video_key: started.key, video_type: file.type, video_size: file.size });
-    await showVideo(li, current(entryId));
-    renderHead(li, current(entryId), nextIdOf());
-    toast('Video uploaded');
-    box.hidden = true;
+    const res = await withRetry(u, 'finish', () =>
+      api('upload/complete', { method: 'POST', body: { ...started, parts, entryId: u.entryId, width, height } }),
+    );
+    return res.media;
   } catch (err) {
-    if (started) api('upload/abort', { method: 'POST', body: started }).catch(() => {});
-    text.textContent = `Upload failed: ${err.message}. Pick the file again to retry.`;
-    toast('Upload failed', true);
-  } finally {
-    bar.style.width = '0';
-    fileBtn.style.pointerEvents = '';
-    fileBtn.style.opacity = '';
-    lock?.release?.().catch?.(() => {});
+    api('upload/abort', { method: 'POST', body: started }).catch(() => {});
+    throw err;
   }
+}
+
+// Photos are redrawn as JPEG, at most 2400 px on the long side. That turns iPhone HEIC into
+// something every phone can show, drops the GPS position hidden in the file, and cuts a 5 MB
+// photo to well under 1 MB. GIFs go up untouched or they'd stop moving.
+const PHOTO_MAX = 2400;
+async function preparePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    try {
+      await img.decode();
+    } catch {
+      throw new Error("This browser can't read that photo. If it's an iPhone HEIC file, upload it from your iPhone.");
+    }
+    const { naturalWidth: w, naturalHeight: h } = img; // already includes the camera's rotation
+    if (file.type === 'image/gif') return { blob: file, name: file.name, type: file.type, width: w, height: h };
+    const scale = Math.min(1, PHOTO_MAX / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // JPEG has no transparency
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const { width, height } = canvas;
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.86));
+    canvas.width = canvas.height = 0; // iOS is slow to free canvas memory; a big batch would run out
+    if (!blob) throw new Error("Couldn't process that photo.");
+    return { blob, name: 'photo.jpg', type: 'image/jpeg', width, height };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// Videos go up as they are. The size only reserves the right space on her page, so it's optional.
+async function prepareVideo(file) {
+  const type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4');
+  const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  const dims = await new Promise((resolve) => {
+    v.preload = 'metadata';
+    v.muted = true;
+    v.onloadedmetadata = () => resolve({ width: v.videoWidth, height: v.videoHeight });
+    v.onerror = () => resolve({});
+    setTimeout(() => resolve({}), 4000);
+    v.src = url;
+  });
+  v.removeAttribute('src');
+  URL.revokeObjectURL(url);
+  return { blob: file, name: file.name, type, ...dims };
 }
 
 // ---------------------------------------------------------------- activity
@@ -920,7 +1125,7 @@ async function load() {
 }
 
 window.addEventListener('beforeunload', (e) => {
-  if ($$('.editor').some((f) => f.dataset.dirty) || $('#texts-form').dataset.dirty) e.preventDefault();
+  if (uploads.some((u) => u.state !== 'failed') || $$('.editor').some((f) => f.dataset.dirty) || $('#texts-form').dataset.dirty) e.preventDefault();
 });
 
 // Relative times ("in 3d 4h") drift; refresh heads every minute without touching open editors.

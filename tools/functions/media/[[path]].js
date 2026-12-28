@@ -1,4 +1,4 @@
-// Streams a video from R2, only with a short-lived signed token issued after the
+// Streams a photo or video from R2, only with a short-lived signed token issued after the
 // server has checked the unlock time. Supports Range requests, which iPhone
 // Safari needs to play video at all.
 import { checkToken, getConfig } from '../../lib/core.js';
@@ -18,7 +18,7 @@ export async function onRequestGet({ request, env, params }) {
   const headers = new Headers({
     'content-type': head.httpMetadata?.contentType || 'video/mp4',
     'accept-ranges': 'bytes',
-    'cache-control': 'private, max-age=3600',
+    'cache-control': 'private, max-age=43200',
     'x-robots-tag': 'noindex',
   });
 

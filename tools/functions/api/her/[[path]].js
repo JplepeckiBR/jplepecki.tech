@@ -2,7 +2,7 @@
 // The server is the only thing that decides whether an envelope is open; the
 // countdown in the browser is decoration.
 import { TEXT_KEYS, textOf } from '../../../public/her/texts.js';
-import { json, notFound, safeEqual, makeToken, deviceLabel, normalize, getConfig, isAdmin, getCookie } from '../../../lib/core.js';
+import { json, notFound, safeEqual, mediaUrl, deviceLabel, normalize, getConfig, isAdmin, getCookie } from '../../../lib/core.js';
 
 
 function countdown(ms) {
@@ -103,7 +103,7 @@ export async function onRequest({ request, env, params }) {
 
   if (route === 'state' && request.method === 'GET') {
     const { results } = await env.DB.prepare(
-      'SELECT id, title, unlock_at, password, video_key FROM entries ORDER BY unlock_at ASC, id ASC',
+      'SELECT id, title, unlock_at, password FROM entries ORDER BY unlock_at ASC, id ASC',
     ).all();
     let deviceId = deviceIdOf(request);
     const headers = {};
@@ -123,7 +123,6 @@ export async function onRequest({ request, env, params }) {
         unlock_at: e.unlock_at,
         unlocked: now >= e.unlock_at,
         needs_password: e.password !== '',
-        has_video: Boolean(e.video_key),
       })),
     }, 200, headers);
   }
@@ -205,14 +204,17 @@ export async function onRequest({ request, env, params }) {
       .first();
     if (!opened) await log(previewMode, env, request, entry.id, 'open');
 
-    let video = null;
-    if (entry.video_key) {
-      const t = await makeToken(cfg.sessionSecret, `media:${entry.video_key}`, 12 * 3600 * 1000);
-      video = { url: `/media/${encodeURIComponent(entry.video_key)}?t=${encodeURIComponent(t)}`, type: entry.video_type };
-    }
+    const { results } = await env.DB.prepare(
+      'SELECT id, key, type, width, height FROM media WHERE entry_id = ? ORDER BY position, id',
+    )
+      .bind(entry.id)
+      .all();
+    const media = await Promise.all(
+      results.map(async ({ key: file, ...m }) => ({ ...m, url: await mediaUrl(cfg.sessionSecret, file) })),
+    );
     return json({
       status: 'open',
-      entry: { id: entry.id, title: entry.title, body: entry.body, unlock_at: entry.unlock_at, video },
+      entry: { id: entry.id, title: entry.title, body: entry.body, unlock_at: entry.unlock_at, media },
     });
   }
 

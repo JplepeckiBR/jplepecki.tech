@@ -162,17 +162,19 @@
         </label>
 
         <div class="field">
-          <span>Video</span>
-          <div class="video-slot">
-            <video controls playsinline preload="none" hidden></video>
-            <p class="muted video-empty">No video yet.</p>
-            <div class="progress" hidden><div class="bar"></div><p class="mono progress-text"></p></div>
+          <span>Photos &amp; videos</span>
+          <div class="media-slot">
+            <p class="muted media-note"></p>
+            <ol class="tiles"></ol>
+            <div class="uploads" hidden>
+              <p class="mono uploads-note">Uploading. Keep this screen open.</p>
+              <ol class="uploads-list"></ol>
+            </div>
             <div class="actions-row">
               <label class="btn small file-btn">
-                <span class="file-label">Upload video</span>
-                <input type="file" accept="video/*" class="sr-only">
+                <span class="file-label">Add photos &amp; videos</span>
+                <input type="file" accept="image/*,video/*" multiple class="sr-only">
               </label>
-              <button type="button" class="btn small ghost danger-text remove-video" hidden>Remove video</button>
             </div>
           </div>
         </div>

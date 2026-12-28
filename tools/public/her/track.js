@@ -28,7 +28,7 @@ export function createTracker({ key, precise }) {
   let scrollMax = 0;
   const dwell = {}; // entry id -> ms on screen
   const onScreen = new Map(); // entry id -> since
-  const videos = {}; // entry id -> stats
+  const videos = {}; // media id -> stats
 
   const push = (kind, data, entry_id) => queue.push({ kind, data, entry_id, at: Date.now() });
 
@@ -152,6 +152,7 @@ export function createTracker({ key, precise }) {
     push(
       'video',
       {
+        media_id: Number(id),
         duration,
         watched_s: v.seconds.size,
         watched_pct: duration ? Math.min(100, Math.round((v.seconds.size / Math.ceil(duration)) * 100)) : null,
@@ -165,12 +166,13 @@ export function createTracker({ key, precise }) {
         muted: v.el.muted,
         last_pos: Math.round(v.el.currentTime),
       },
-      Number(id),
+      v.entryId,
     );
   }
 
-  function watchVideo(el, entryId) {
-    const v = (videos[entryId] = { el, seconds: new Set(), playMs: 0, plays: 0, pauses: 0, seeks: 0, finishes: 0, fullscreen: false, lastT: null, lastWall: 0 });
+  function watchVideo(el, entryId, mediaId) {
+    if (videos[mediaId]) return;
+    const v = (videos[mediaId] = { el, entryId, seconds: new Set(), playMs: 0, plays: 0, pauses: 0, seeks: 0, finishes: 0, fullscreen: false, lastT: null, lastWall: 0 });
     el.addEventListener('play', () => {
       v.plays++;
       v.lastWall = Date.now();
@@ -179,12 +181,13 @@ export function createTracker({ key, precise }) {
       if (!el.ended) v.pauses++;
       if (v.lastWall) v.playMs += Date.now() - v.lastWall;
       v.lastWall = 0;
-      emitVideo(entryId);
+      emitVideo(mediaId);
     });
-    el.addEventListener('seeked', () => v.seeks++);
+    // Before the first play, the only seek is the page jumping to the preview frame.
+    el.addEventListener('seeked', () => v.plays && v.seeks++);
     el.addEventListener('ended', () => {
       v.finishes++;
-      emitVideo(entryId);
+      emitVideo(mediaId);
       flush();
     });
     el.addEventListener('timeupdate', () => {
