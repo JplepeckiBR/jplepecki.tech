@@ -172,7 +172,6 @@ mapillary-2871835669746860.jpg: kaart_1, https://www.mapillary.com/app/?pKey=287
 mapillary-288357166356290.jpg: kaart_2, https://www.mapillary.com/app/?pKey=288357166356290, CC BY-SA 4.0, reduzida
 mapillary-290102459274214.jpg: marciosampaio, https://www.mapillary.com/app/?pKey=290102459274214, CC BY-SA 4.0, reduzida
 mapillary-2927190527531938.jpg: kaart_2, https://www.mapillary.com/app/?pKey=2927190527531938, CC BY-SA 4.0, reduzida
-mapillary-2937209259856974.jpg: kaart_2, https://www.mapillary.com/app/?pKey=2937209259856974, CC BY-SA 4.0, reduzida
 mapillary-2945091655724406.jpg: projevias, https://www.mapillary.com/app/?pKey=2945091655724406, CC BY-SA 4.0, reduzida
 mapillary-2963788557275619.jpg: kaart_1, https://www.mapillary.com/app/?pKey=2963788557275619, CC BY-SA 4.0, reduzida
 mapillary-2978192759129546.jpg: kaart_1, https://www.mapillary.com/app/?pKey=2978192759129546, CC BY-SA 4.0, reduzida
